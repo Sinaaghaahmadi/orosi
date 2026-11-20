@@ -50,6 +50,8 @@ export function Hero() {
       raf = 0;
       if (!alive) return;
       const W = canvas.width, H = canvas.height, lw = lightC.width, lh = lightC.height, tt = reduce ? 0 : (now - t0) / 1000;
+      // a zero-size hero (hidden tab or pane, before layout) has nothing to draw; drawImage would throw
+      if (!W || !H || !lw || !lh) return;
       px += (tx - px) * 0.04; py += (ty - py) * 0.04;
       const gain = 0.55 + 0.45 * lightP + (hasPointer ? 0.1 : 0);
       lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lw, lh);

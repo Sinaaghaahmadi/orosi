@@ -5,7 +5,7 @@ Vercel deployment, which keeps the same one-domain layout as nginx:
 
 | Path | Served by | Vercel project (root directory) |
 |---|---|---|
-| `/` , `/en`, … | landing (Next.js 16, next-intl) | `orosi` → `apps/landing` — **owns the domain** |
+| `/` , `/en`, … | landing (Next.js 16, next-intl) | `orosi` → `apps/landing` — **owns the domain** (`orosi-sandy.vercel.app`) |
 | `/app/*` | panel PWA (Next.js 16, `basePath: /app`) | `orosi-panel` → `apps/panel` |
 | `/api/*` | API (NestJS 12 + Prisma 7, one Vercel Function) | `orosi-api` → `apps/api` |
 
@@ -39,7 +39,7 @@ first-party. Each project has a small `vercel.json` in its root directory.
 |---|---|
 | `PANEL_ORIGIN` | `https://orosi-panel.vercel.app` |
 | `API_ORIGIN` | `https://orosi-api.vercel.app` |
-| `NEXT_PUBLIC_SITE_URL` | `https://orosi-sandy.vercel.app` (the landing's production URL) |
+| `NEXT_PUBLIC_SITE_URL` | optional; defaults to the project's production domain (`orosi-sandy.vercel.app`) |
 
 Rewrites are compiled at build time: after changing `PANEL_ORIGIN` / `API_ORIGIN`, redeploy the landing.
 
