@@ -39,7 +39,7 @@ first-party. Each project has a small `vercel.json` in its root directory.
 |---|---|
 | `PANEL_ORIGIN` | `https://orosi-panel.vercel.app` |
 | `API_ORIGIN` | `https://orosi-api.vercel.app` |
-| `NEXT_PUBLIC_SITE_URL` | the landing's production URL |
+| `NEXT_PUBLIC_SITE_URL` | `https://orosi-sandy.vercel.app` (the landing's production URL) |
 
 Rewrites are compiled at build time: after changing `PANEL_ORIGIN` / `API_ORIGIN`, redeploy the landing.
 
@@ -67,5 +67,5 @@ board `…0004/5/6` · admin `…0009`. The API accepts one code request per pho
 pending expense, closes the open month and publishes it:
 
 ```sh
-BASE=https://orosi.vercel.app node e2e/smoke.mjs
+BASE=https://orosi-sandy.vercel.app node e2e/smoke.mjs
 ```
