@@ -1,0 +1,50 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
+import { useSession } from '@/lib/session';
+
+/** Registers the service worker once (never caches /api). */
+export function SwRegister() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
+  }, []);
+  return null;
+}
+
+const TABS = [
+  { href: '/home', label: 'خانه', icon: <path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z" /> },
+  { href: '/statements', label: 'صورت‌حساب‌ها', icon: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /><line x1="9" y1="12" x2="15" y2="12" /><line x1="9" y1="16" x2="15" y2="16" /></> },
+  { href: '/building', label: 'ساختمان', icon: <><rect x="4" y="3" width="16" height="18" rx="1" /><line x1="9.3" y1="3" x2="9.3" y2="21" /><line x1="14.7" y1="3" x2="14.7" y2="21" /><line x1="4" y1="9" x2="20" y2="9" /><line x1="4" y1="15" x2="20" y2="15" /></> },
+  { href: '/console', label: 'مدیریت', icon: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5.5" /><path d="M9.5 12.2l1.8 1.8 3.4-3.6" /></>, staff: true },
+];
+
+export function TabBar() {
+  const pathname = usePathname();
+  const { isStaff } = useSession();
+  const tabs = TABS.filter((t) => !t.staff || isStaff);
+  return (
+    <nav className="tabbar" aria-label="ناوبری اصلی">
+      {tabs.map((t) => {
+        const on = pathname === t.href || pathname.startsWith(t.href + '/');
+        return (
+          <Link key={t.href} href={t.href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{t.icon}</svg>
+            <span>{t.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function TopBar({ title, sub, back }: { title: string; sub?: string; back?: string }) {
+  return (
+    <header className="topbar">
+      {back ? <Link href={back} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <svg className="mini" viewBox="-21 -21 42 42" aria-hidden="true"><circle r="18.5" fill="none" stroke="currentColor" strokeWidth="3" /><rect x="-6" y="-6" width="12" height="12" fill="currentColor" /></svg>}
+      <div className="tt"><b>{title}</b>{sub ? <small>{sub}</small> : null}</div>
+      <Link href="/help" className="help" aria-label="راهنما"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><line x1="12" y1="17" x2="12" y2="17.01" /></svg></Link>
+    </header>
+  );
+}

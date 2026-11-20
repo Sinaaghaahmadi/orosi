@@ -1,0 +1,27 @@
+{
+  "name": "orosi",
+  "private": true,
+  "version": "0.3.1",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter \"./apps/*\" dev",
+    "dev:landing": "pnpm --filter landing dev",
+    "dev:panel": "pnpm --filter panel dev",
+    "dev:api": "pnpm --filter api start:dev",
+    "build": "pnpm -r --filter \"./apps/*\" build",
+    "lint": "pnpm -r --filter \"./apps/*\" lint",
+    "typecheck": "pnpm -r --filter \"./apps/*\" typecheck",
+    "db:up": "docker compose -f docker-compose.dev.yml up -d db",
+    "db:migrate": "pnpm --filter api prisma:migrate",
+    "db:seed": "pnpm --filter api prisma:seed",
+    "db:studio": "pnpm --filter api prisma:studio",
+    "stack:up": "docker compose up -d --build",
+    "stack:down": "docker compose down",
+    "stack:logs": "docker compose logs -f --tail=100",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,css,md,yml,yaml}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  }
+}

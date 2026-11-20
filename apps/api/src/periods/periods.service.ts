@@ -1,0 +1,124 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { AuditService } from '../common/audit.service.js';
+import { chainHash, sha256 } from '../common/hash.js';
+import { periodLabel, toGregorian, toJalali } from '../common/jalali.js';
+import { parseRial, rialToString } from '../common/money.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+export type PaneState = 'none' | 'future' | 'open' | 'closing' | 'closed' | 'latest';
+
+@Injectable()
+export class PeriodsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** The YearLattice: 12 Jalali months with their pane state. Months before the building's first entry are "none" (I-09). */
+  async yearLattice(buildingId: string, year?: number) {
+    const now = toJalali(new Date());
+    const jy = year ?? now.jy;
+    const periods = await this.prisma.fiscalPeriod.findMany({ where: { buildingId, year: jy } });
+    const first = await this.prisma.fiscalPeriod.findFirst({ where: { buildingId }, orderBy: [{ year: 'asc' }, { month: 'asc' }] });
+    const latestClosed = await this.prisma.fiscalPeriod.findFirst({ where: { buildingId, status: 'CLOSED' }, orderBy: [{ year: 'desc' }, { month: 'desc' }] });
+    const months = Array.from({ length: 12 }, (_, i) => {
+      const m = i + 1;
+      const p = periods.find((x) => x.month === m);
+      let state: PaneState;
+      if (p) {
+        state = p.status === 'CLOSED' ? (latestClosed && latestClosed.id === p.id ? 'latest' : 'closed') : p.status === 'CLOSING' ? 'closing' : 'open';
+      } else if (first && (jy < first.year || (jy === first.year && m < first.month))) {
+        state = 'none';
+      } else if (jy > now.jy || (jy === now.jy && m > now.jm)) {
+        state = 'future';
+      } else {
+        state = 'none';
+      }
+      return { year: jy, month: m, label: periodLabel(jy, m, 'fa'), labelEn: periodLabel(jy, m, 'en'), state, periodId: p?.id ?? null, closedAt: p?.closedAt ?? null, hash: p?.hash ?? null };
+    });
+    return { year: jy, months };
+  }
+
+  async get(buildingId: string, year: number, month: number) {
+    const p = await this.prisma.fiscalPeriod.findUnique({ where: { buildingId_year_month: { buildingId, year, month } }, include: { closedBy: { select: { displayName: true } } } });
+    if (!p) throw new NotFoundException('دوره پیدا نشد');
+    return p;
+  }
+
+  /**
+   * Accountant closes a month: the ledger of the period is hashed, the period is locked (DB trigger forbids
+   * later entries), and one immutable statement per unit is issued from the period's CHARGE entries.
+   * Publication (Orosi Hour) is a separate timestamp.
+   */
+  async close(buildingId: string, year: number, month: number, actorId: string, dueDay = 15) {
+    return this.prisma.$transaction(async (tx) => {
+      const p = await tx.fiscalPeriod.findUnique({ where: { buildingId_year_month: { buildingId, year, month } } });
+      if (!p) throw new NotFoundException('دوره پیدا نشد');
+      if (p.status === 'CLOSED') throw new ConflictException('این دوره قبلاً بسته شده است');
+      // forward-only: an earlier open period must close first
+      const earlierOpen = await tx.fiscalPeriod.findFirst({ where: { buildingId, status: { not: 'CLOSED' }, OR: [{ year: { lt: year } }, { year, month: { lt: month } }] } });
+      if (earlierOpen) throw new ConflictException(`ابتدا ${periodLabel(earlierOpen.year, earlierOpen.month)} باید بسته شود`);
+
+      const entries = await tx.journalEntry.findMany({ where: { periodId: p.id }, orderBy: { seq: 'asc' }, include: { lines: true } });
+      const hash = sha256(entries.map((e) => e.hash).join('|'));
+
+      // statements: per unit, sum of receivable debits in CHARGE entries of this period
+      const units = await tx.unit.findMany({ where: { buildingId } });
+      const nextMonth = month === 12 ? { y: year + 1, m: 1 } : { y: year, m: month + 1 };
+      const dueDate = toGregorian(nextMonth.y, nextMonth.m, dueDay);
+      let issued = 0;
+      for (const u of units) {
+        const charge = entries.filter((e) => e.kind === 'CHARGE').flatMap((e) => e.lines).filter((l) => l.unitId === u.id && l.account === 'receivable');
+        if (charge.length === 0) continue;
+        const byFund = new Map<string, bigint>();
+        for (const l of charge) byFund.set(l.fund, (byFund.get(l.fund) ?? 0n) + parseRial(l.debitRial.toString()));
+        const total = [...byFund.values()].reduce((a, b) => a + b, 0n);
+        const lines = [...byFund.entries()].map(([fund, amt]) => ({
+          label: fund === 'OPERATING' ? 'سهم هزینه‌های جاری' : fund === 'RESERVE' ? 'سهم صندوق ذخیره' : 'شارژ ویژه',
+          basis: fund === 'OPERATING' ? `بر اساس متراژ ${u.areaM2.toString()} م²` : 'طبق مصوبه‌ی مجمع',
+          amountRial: rialToString(amt),
+          evidenceCount: 1,
+        }));
+        const stHash = chainHash(hash, { periodId: p.id, unitId: u.id, total: total.toString(), lines });
+        await tx.statement.create({ data: { buildingId, periodId: p.id, unitId: u.id, amountRial: total.toString(), dueDate, lines, hash: stHash } });
+        issued++;
+      }
+
+      const closed = await tx.fiscalPeriod.update({ where: { id: p.id }, data: { status: 'CLOSED', closedAt: new Date(), closedById: actorId, hash } });
+      await this.audit.record(tx, { buildingId, actorId, action: 'period.close', targetType: 'FiscalPeriod', targetId: p.id, payload: { hash, entries: entries.length, statements: issued } });
+      // make sure the next month exists so new entries have somewhere to go
+      await tx.fiscalPeriod.upsert({ where: { buildingId_year_month: { buildingId, year: nextMonth.y, month: nextMonth.m } }, update: {}, create: { buildingId, year: nextMonth.y, month: nextMonth.m } });
+      return { ...closed, statementsIssued: issued };
+    });
+  }
+
+  /** Orosi Hour: mark the closed period as published (owners see the report from this moment). */
+  async publish(buildingId: string, year: number, month: number, actorId: string) {
+    const p = await this.get(buildingId, year, month);
+    if (p.status !== 'CLOSED') throw new ConflictException('فقط دوره‌ی بسته‌شده منتشر می‌شود');
+    if (p.publishedAt) return p;
+    const updated = await this.prisma.fiscalPeriod.update({ where: { id: p.id }, data: { publishedAt: new Date() } });
+    await this.audit.record(this.prisma, { buildingId, actorId, action: 'period.publish', targetType: 'FiscalPeriod', targetId: p.id });
+    return updated;
+  }
+
+  /** Monthly report figures per fund: opening, in, out, closing. Server-computed from the journal. */
+  async report(buildingId: string, year: number, month: number) {
+    const p = await this.get(buildingId, year, month);
+    const before = await this.prisma.journalLine.groupBy({
+      by: ['fund'],
+      where: { account: 'bank', entry: { buildingId, period: { OR: [{ year: { lt: year } }, { year, month: { lt: month } }] } } },
+      _sum: { debitRial: true, creditRial: true },
+    });
+    const during = await this.prisma.journalLine.groupBy({ by: ['fund'], where: { account: 'bank', entry: { periodId: p.id } }, _sum: { debitRial: true, creditRial: true } });
+    const funds = (['OPERATING', 'RESERVE', 'SPECIAL'] as const).map((fund) => {
+      const b = before.find((r) => r.fund === fund);
+      const d = during.find((r) => r.fund === fund);
+      const opening = parseRial(b?._sum.debitRial?.toString() ?? '0') - parseRial(b?._sum.creditRial?.toString() ?? '0');
+      const inflow = parseRial(d?._sum.debitRial?.toString() ?? '0');
+      const outflow = parseRial(d?._sum.creditRial?.toString() ?? '0');
+      return { fund, openingRial: opening.toString(), inRial: inflow.toString(), outRial: outflow.toString(), closingRial: (opening + inflow - outflow).toString() };
+    });
+    return { period: { id: p.id, year, month, label: periodLabel(year, month), status: p.status, closedAt: p.closedAt, publishedAt: p.publishedAt, hash: p.hash }, funds };
+  }
+}

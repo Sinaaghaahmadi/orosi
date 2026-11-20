@@ -1,0 +1,90 @@
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { CurrentMembership, CurrentUser, Roles } from '../auth/decorators.js';
+import type { SessionUser } from '../auth/auth.service.js';
+import { ChargesService } from './charges.service.js';
+import { JournalService } from './journal.service.js';
+
+class IssueChargesDto {
+  @Type(() => Number) @IsInt() @Min(1300) @Max(1500) year!: number;
+  @Type(() => Number) @IsInt() @Min(1) @Max(12) month!: number;
+  /** total operating charge for the whole building this month, integer rials as a string */
+  @IsString() @Matches(/^\d{1,24}$/) operatingTotalRial!: string;
+  /** reserve contribution per unit (equal), integer rials as a string */
+  @IsString() @Matches(/^\d{1,24}$/) reservePerUnitRial!: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(31) dueDay!: number;
+}
+
+class RecordPaymentDto {
+  @IsString() unitId!: string;
+  @IsString() @Matches(/^\d{1,24}$/) amountRial!: string;
+  @IsString() @Length(2, 80) bankReference!: string;
+  @IsOptional() @IsString() @Length(0, 200) memo?: string;
+}
+
+class ReverseDto {
+  @IsString() periodId!: string;
+  @IsString() @Length(10, 500) reason!: string;
+}
+
+@ApiTags('journal')
+@Controller('buildings/:buildingId')
+export class JournalController {
+  constructor(
+    private readonly journal: JournalService,
+    private readonly charges: ChargesService,
+  ) {}
+
+  @Get('ledger')
+  async ledger(
+    @Param('buildingId') buildingId: string,
+    @CurrentUser() user: SessionUser,
+    @Query('periodId') periodId?: string,
+    @Query('audience') audience?: string,
+  ) {
+    const staff = await this.charges.isStaff(user.id, buildingId);
+    const ownUnit = staff ? null : await this.charges.ownUnitId(user.id, buildingId);
+    return this.journal.ledger(buildingId, {
+      periodId,
+      audience: staff && audience !== 'owner' ? 'staff' : 'owner',
+      unitId: ownUnit,
+    });
+  }
+
+  @Get('funds')
+  funds(@Param('buildingId') buildingId: string) {
+    return this.journal.fundBalances(buildingId);
+  }
+
+  @Post('charges')
+  @Roles('MANAGER')
+  issueCharges(@Param('buildingId') buildingId: string, @Body() dto: IssueChargesDto, @CurrentUser() user: SessionUser) {
+    return this.charges.issueMonthlyCharges(buildingId, dto, user.id);
+  }
+
+  @Post('payments')
+  @Roles('ACCOUNTANT', 'MANAGER')
+  recordPayment(
+    @Param('buildingId') buildingId: string,
+    @Body() dto: RecordPaymentDto,
+    @CurrentUser() user: SessionUser,
+    @CurrentMembership() membership: { role: string },
+  ) {
+    return this.charges.recordPayment(buildingId, dto, user.id, membership.role);
+  }
+
+  @Post('entries/:entryId/reverse')
+  @Roles('ACCOUNTANT')
+  reverse(@Param('entryId') entryId: string, @Body() dto: ReverseDto, @CurrentUser() user: SessionUser) {
+    return this.journal.reverse(entryId, dto.periodId, dto.reason, user.id);
+  }
+}
+
+export { IssueChargesDto, RecordPaymentDto };
+export type Audience = 'owner' | 'staff';
+export const AUDIENCES = ['owner', 'staff'] as const;
+export class AudienceDto {
+  @IsOptional() @IsIn(AUDIENCES) audience?: Audience;
+}

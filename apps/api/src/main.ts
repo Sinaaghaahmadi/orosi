@@ -1,0 +1,44 @@
+import 'reflect-metadata';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
+import * as helmetModule from 'helmet';
+
+// helmet ships ESM + CJS typings; Vercel's builder type-checks with the CJS ones, so resolve either shape.
+const helmet = ((helmetModule as unknown as { default?: unknown }).default ?? helmetModule) as (options?: { contentSecurityPolicy?: boolean }) => import('express').RequestHandler;
+import { AppModule } from './app.module.js';
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  const logger = new Logger('bootstrap');
+
+  app.set('trust proxy', 1); // behind nginx
+  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(cookieParser());
+  app.setGlobalPrefix('api');
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+  );
+
+  const origins = (process.env.CORS_ORIGIN ?? 'http://localhost:3000,http://localhost:3002')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  app.enableCors({ origin: origins, credentials: true });
+
+  const doc = new DocumentBuilder()
+    .setTitle('Orosi API')
+    .setDescription('Building fiduciary finance. Amounts are integer rials as decimal strings.')
+    .setVersion('0.3.0')
+    .addCookieAuth('orosi_session')
+    .build();
+  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, doc));
+
+  const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3001);
+  await app.listen(port, '0.0.0.0');
+  logger.log(`Orosi API listening on :${port} (docs at /api/docs)`);
+}
+
+await bootstrap();

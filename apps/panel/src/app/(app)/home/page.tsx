@@ -1,0 +1,95 @@
+'use client';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { TopBar } from '@/components/Shell';
+import { Amount, Card, Empty, ErrorNote, Eyebrow, Pips, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
+import { YearLattice } from '@/components/YearLattice';
+import { api, type BuildingSummary, type Expense, type LatticeMonth, type Statement } from '@/lib/api';
+import { faDigits, jalaliDate, periodLabel, tomanCompact } from '@/lib/format';
+import { useSession } from '@/lib/session';
+
+/** OA-01 Home: my statement, the building's funds, recent spend, the named account manager. */
+export default function HomePage() {
+  const { me, loading, buildingId, unit, isStaff } = useSession();
+  const [summary, setSummary] = useState<BuildingSummary | null>(null);
+  const [statements, setStatements] = useState<Statement[] | null>(null);
+  const [lattice, setLattice] = useState<LatticeMonth[] | null>(null);
+  const [expenses, setExpenses] = useState<Expense[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!buildingId) return;
+    Promise.all([
+      api<BuildingSummary>(`/buildings/${buildingId}`),
+      api<Statement[]>('/statements'),
+      api<{ months: LatticeMonth[] }>(`/buildings/${buildingId}/periods`),
+      api<Expense[]>(`/buildings/${buildingId}/expenses`),
+    ])
+      .then(([s, st, l, ex]) => { setSummary(s); setStatements(st); setLattice(l.months); setExpenses(ex.slice(0, 3)); })
+      .catch((e) => setError(e.message));
+  }, [buildingId]);
+
+  if (loading || !me) return <main className="screen"><Skeleton h={56} /><Skeleton h={180} /><Skeleton h={140} /></main>;
+  const mine = statements?.find((s) => s.unit.id === unit?.id) ?? statements?.[0] ?? null;
+
+  return (
+    <>
+      <TopBar title={summary?.name ?? '…'} sub={unit ? `واحد ${faDigits(unit.number)}` : me.displayName ?? undefined} />
+      <main className="screen">
+        {error ? <ErrorNote message={error} /> : null}
+
+        {/* StatementCard */}
+        {statements === null ? <Skeleton h={190} /> : mine ? (
+          <Card>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="lbl">صورت‌حساب {mine.period.label}</span>
+              <StatusChip status={mine.status} />
+            </div>
+            <Amount rial={mine.amountRial} size="hero" />
+            <span className="lbl">مهلت پرداخت: {jalaliDate(mine.dueDate)}</span>
+            {mine.status !== 'PAID' ? <Link className="btn" href={`/statements/${mine.id}`}>پرداخت <Amount rial={mine.amountRial} /></Link> : <Link className="btn sec" href={`/statements/${mine.id}`}>مشاهده‌ی صورت‌حساب</Link>}
+            <Seal text={`بسته‌شده توسط حسابدار${mine.period.closedAt ? ' · ' + jalaliDate(mine.period.closedAt) : ''}`} />
+          </Card>
+        ) : (
+          <Card><Empty text={summary?.openPeriod ? `اولین صورت‌حساب پس از بستن ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)} منتشر می‌شود.` : 'هنوز صورت‌حسابی منتشر نشده است.'} /></Card>
+        )}
+
+        {/* Building finance */}
+        {summary ? (
+          <Card>
+            <Eyebrow brand="حیاط">مالی ساختمان</Eyebrow>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'grid', gap: 2 }}>
+                <b style={{ fontSize: '1.25rem' }} className="num">{tomanCompact(summary.funds.OPERATING)} تومان</b>
+                <small className="lbl">صندوق جاری · حساب جداگانه‌ی ساختمان{summary.bankName ? ` · ${summary.bankName}` : ''}</small>
+              </div>
+              {lattice ? <YearLattice mini months={lattice} year={lattice[0]?.year ?? 1405} /> : null}
+            </div>
+            {summary.latestClosed ? <span className="lbl">آخرین بستن ماه: {periodLabel(summary.latestClosed.year, summary.latestClosed.month)}{summary.collectionPct !== null ? ` · وصول ${faDigits(summary.collectionPct)}٪` : ''}</span> : null}
+            <Link className="btn sec" href="/building">مشاهده‌ی مالی ساختمان</Link>
+          </Card>
+        ) : <Skeleton h={160} />}
+
+        {/* Recent expenses */}
+        <Card>
+          <span className="lbl">هزینه‌های اخیر</span>
+          <div className="list">
+            {expenses === null ? <Skeleton h={56} n={3} /> : expenses.length === 0 ? <Empty text="هنوز هزینه‌ای ثبت نشده است." /> : expenses.map((e) => (
+              <Row key={e.id} title={e.title} sub={`${e.evidence.length} سند${e.vendor ? ' · ' + e.vendor : ''}`} trailing={<><Amount rial={e.amountRial} size="table" /><Pips required={e.policy.required} received={e.policy.received} /></>} />
+            ))}
+          </div>
+          {isStaff ? <Link className="btn sec" href="/console">صندوق تأیید</Link> : null}
+        </Card>
+
+        {/* Ostadkar */}
+        <Card className="sunk">
+          <div className="ostadkar">
+            <div className="mono" aria-hidden="true">ک</div>
+            <div className="nm"><b>کاوه نمونه</b><small>استادکار شما · مدیر حساب ساختمان</small></div>
+          </div>
+          <span className="lbl">شنبه تا چهارشنبه، ۹ تا ۱۷ · پاسخ به سؤال درباره‌ی هر قلم تا یک روز کاری</span>
+        </Card>
+      </main>
+    </>
+  );
+}

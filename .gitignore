@@ -1,0 +1,17 @@
+node_modules
+.pnpm-store
+.next
+dist
+out
+coverage
+*.log
+.env
+.env.*
+!.env.example
+!.env.development
+.DS_Store
+apps/api/src/generated
+infra/certs
+
+# vercel (local builds)
+.vercel

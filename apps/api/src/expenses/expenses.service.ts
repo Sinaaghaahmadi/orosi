@@ -1,0 +1,146 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { AuditService } from '../common/audit.service.js';
+import { parseRial, rialToString } from '../common/money.js';
+import type { EvidenceKind, ExpenseBand, Fund } from '../generated/prisma/enums.js';
+import { JournalService } from '../journal/journal.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+/** Approval policy (D-47/51). Thresholds in rials; configurable per building later. */
+export const BANDS = {
+  A: { maxRial: 20_000_000n * 10n, approvals: 1, approverRoles: ['MANAGER', 'BOARD'] as const, quotes: 0 }, // ≤ 20M toman
+  B: { maxRial: 100_000_000n * 10n, approvals: 1, approverRoles: ['BOARD'] as const, quotes: 1 }, // ≤ 100M toman
+  C: { maxRial: null, approvals: 2, approverRoles: ['BOARD'] as const, quotes: 2 }, // above: 2 of 3 + 2 quotes
+};
+
+export function bandFor(amountRial: bigint): ExpenseBand {
+  if (amountRial <= BANDS.A.maxRial) return 'A';
+  if (amountRial <= BANDS.B.maxRial) return 'B';
+  return 'C';
+}
+
+@Injectable()
+export class ExpensesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly journal: JournalService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async list(buildingId: string, status?: string) {
+    const rows = await this.prisma.expense.findMany({
+      where: { buildingId, ...(status ? { status: status as never } : {}) },
+      orderBy: { createdAt: 'desc' },
+      include: { evidence: true, approvals: { include: { approver: { select: { id: true, displayName: true } } } }, maker: { select: { id: true, displayName: true } } },
+    });
+    return rows.map((e) => this.view(e));
+  }
+
+  async get(buildingId: string, id: string) {
+    const e = await this.prisma.expense.findFirst({
+      where: { id, buildingId },
+      include: { evidence: true, approvals: { include: { approver: { select: { id: true, displayName: true } } } }, maker: { select: { id: true, displayName: true } }, entry: { select: { id: true, seq: true, hash: true } } },
+    });
+    if (!e) throw new NotFoundException('هزینه پیدا نشد');
+    return this.view(e);
+  }
+
+  /** Maker creates the expense. Evidence is required: an invoice always, quotes per band. */
+  async create(
+    buildingId: string,
+    input: { title: string; vendor?: string; category: string; fund: Fund; amountRial: string; evidence: { kind: EvidenceKind; fileKey: string; sha256: string }[] },
+    makerId: string,
+  ) {
+    const amount = parseRial(input.amountRial);
+    if (amount <= 0n) throw new BadRequestException('مبلغ باید بزرگ‌تر از صفر باشد');
+    const band = bandFor(amount);
+    const invoices = input.evidence.filter((v) => v.kind === 'INVOICE').length;
+    const quotes = input.evidence.filter((v) => v.kind === 'QUOTE').length;
+    if (invoices < 1) throw new BadRequestException('فاکتور الزامی است');
+    if (quotes < BANDS[band].quotes) throw new BadRequestException(`برای این مبلغ ${BANDS[band].quotes} پیش‌فاکتور لازم است`);
+
+    // insufficient-fund guard: the fund must cover the amount today
+    const funds = await this.journal.fundBalances(buildingId);
+    if (parseRial(funds[input.fund]) < amount) throw new ConflictException('موجودی صندوق برای این هزینه کافی نیست');
+
+    return this.prisma.$transaction(async (tx) => {
+      const e = await tx.expense.create({
+        data: { buildingId, title: input.title, vendor: input.vendor, category: input.category, fund: input.fund, amountRial: rialToString(amount), band, makerId, evidence: { create: input.evidence } },
+        include: { evidence: true, approvals: true, maker: { select: { id: true, displayName: true } } },
+      });
+      await this.audit.record(tx, { buildingId, actorId: makerId, action: 'expense.create', targetType: 'Expense', targetId: e.id, payload: { band, amountRial: rialToString(amount) } });
+      return this.view(e);
+    });
+  }
+
+  /** Checker decides. The maker can never approve their own expense ("no knot stands alone"). */
+  async decide(buildingId: string, id: string, approverId: string, approverRole: string, decision: 'APPROVED' | 'REJECTED', reason?: string) {
+    const e = await this.prisma.expense.findFirst({ where: { id, buildingId }, include: { approvals: true, evidence: true } });
+    if (!e) throw new NotFoundException('هزینه پیدا نشد');
+    if (e.status !== 'PENDING') throw new ConflictException('این هزینه قبلاً تعیین تکلیف شده است');
+    if (e.makerId === approverId) throw new ForbiddenException('ثبت‌کننده نمی‌تواند هزینه‌ی خودش را تأیید کند');
+    const policy = BANDS[e.band];
+    if (!(policy.approverRoles as readonly string[]).includes(approverRole) && approverRole !== 'ADMIN') {
+      throw new ForbiddenException('این نقش برای این سطح هزینه تأییدکننده نیست');
+    }
+    if (decision === 'REJECTED' && (!reason || reason.trim().length < 10)) throw new BadRequestException('دلیل رد دست‌کم ۱۰ کاراکتر است');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.approval.create({ data: { expenseId: e.id, approverId, decision, reason } });
+      await this.audit.record(tx, { buildingId, actorId: approverId, action: `expense.${decision.toLowerCase()}`, targetType: 'Expense', targetId: e.id, payload: { reason: reason ?? null } });
+
+      if (decision === 'REJECTED') {
+        await tx.expense.update({ where: { id: e.id }, data: { status: 'REJECTED' } });
+        return;
+      }
+      const approvals = e.approvals.filter((a) => a.decision === 'APPROVED').length + 1;
+      if (approvals < policy.approvals) return;
+
+      // final approval → post Dr expense:category / Cr bank in the earliest open period
+      const period = await tx.fiscalPeriod.findFirst({ where: { buildingId, status: 'OPEN' }, orderBy: [{ year: 'asc' }, { month: 'asc' }] });
+      if (!period) throw new ConflictException('دوره‌ی بازی برای ثبت هزینه وجود ندارد');
+      const entry = await this.journal.post(
+        {
+          buildingId,
+          periodId: period.id,
+          kind: 'EXPENSE',
+          memo: `${e.title}${e.vendor ? ' · ' + e.vendor : ''}`,
+          createdById: approverId,
+          lines: [
+            { fund: e.fund, account: `expense:${e.category}`, debitRial: e.amountRial.toString() },
+            { fund: e.fund, account: 'bank', creditRial: e.amountRial.toString() },
+          ],
+        },
+        tx,
+      );
+      await tx.expense.update({ where: { id: e.id }, data: { status: 'POSTED', entryId: entry.id } });
+    });
+    // read after commit so the response reflects the committed state
+    return this.get(buildingId, e.id);
+  }
+
+  private view(e: {
+    id: string; title: string; vendor: string | null; category: string; fund: Fund; amountRial: { toString(): string }; band: ExpenseBand; status: string; createdAt: Date;
+    maker: { id: string; displayName: string | null };
+    evidence: { id: string; kind: EvidenceKind; sha256: string; createdAt: Date }[];
+    approvals: { id: string; decision: string; reason: string | null; createdAt: Date; approver?: { id: string; displayName: string | null } }[];
+    entry?: { id: string; seq: number; hash: string } | null;
+  }) {
+    const policy = BANDS[e.band];
+    return {
+      id: e.id,
+      title: e.title,
+      vendor: e.vendor,
+      category: e.category,
+      fund: e.fund,
+      amountRial: e.amountRial.toString(),
+      band: e.band,
+      status: e.status,
+      createdAt: e.createdAt,
+      maker: e.maker,
+      evidence: e.evidence.map((v) => ({ id: v.id, kind: v.kind, sha256: v.sha256, createdAt: v.createdAt })),
+      approvals: e.approvals.map((a) => ({ id: a.id, decision: a.decision, reason: a.reason, createdAt: a.createdAt, approver: a.approver ?? null })),
+      policy: { required: policy.approvals, received: e.approvals.filter((a) => a.decision === 'APPROVED').length, quotesRequired: policy.quotes, approverRoles: policy.approverRoles },
+      entry: e.entry ?? null,
+    };
+  }
+}

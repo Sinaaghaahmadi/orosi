@@ -1,0 +1,58 @@
+'use client';
+import { use, useEffect, useState } from 'react';
+import { TopBar } from '@/components/Shell';
+import { Amount, Card, ErrorNote, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
+import { api, type Statement } from '@/lib/api';
+import { faDigits, jalaliDate } from '@/lib/format';
+
+/** OA-05 Statement detail: every line with its basis and evidence; the closing seal; pay. */
+export default function StatementPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const [s, setS] = useState<Statement | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { api<Statement>(`/statements/${id}`).then(setS).catch((e) => setError(e.message)); }, [id]);
+
+  return (
+    <>
+      <TopBar title={s ? `صورت‌حساب ${s.period.label}` : 'صورت‌حساب'} sub={s ? `واحد ${faDigits(s.unit.number)} · ${s.building.name}` : undefined} back="/statements" />
+      <main className="screen">
+        {error ? <ErrorNote message={error} /> : null}
+        {!s ? <><Skeleton h={120} /><Skeleton h={200} /></> : (
+          <>
+            {s.status === 'OVERDUE' ? <div className="banner crit">شارژ {s.period.label} از {jalaliDate(s.dueDate)} سررسید گذشته است. برای پرداخت یا گفت‌وگو با مدیر ساختمان، از همین‌جا اقدام کنید.</div> : null}
+            <Card>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="lbl">قابل پرداخت</span><StatusChip status={s.status} /></div>
+              <Amount rial={s.amountRial} size="hero" />
+              <span className="lbl">مهلت پرداخت: {jalaliDate(s.dueDate, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+            </Card>
+            <Card>
+              <span className="lbl">ریز شارژ</span>
+              <div className="list">
+                {s.lines.map((l, i) => (
+                  <Row key={i} title={l.label} sub={l.basis} trailing={<><Amount rial={l.amountRial} size="table" /><span className="ev">{Array.from({ length: l.evidenceCount }, (_, k) => <i key={k}>سند</i>)}</span></>} />
+                ))}
+              </div>
+            </Card>
+            <Card className="sunk">
+              <Seal text={`بسته‌شده توسط حسابدار${s.period.closedBy ? ` (${s.period.closedBy})` : ''}${s.period.closedAt ? ' · ' + jalaliDate(s.period.closedAt) : ''}`} />
+              <dl className="kv">
+                <dt>شناسه‌ی صورت‌حساب</dt><dd><bdi className="ltr">{s.id.slice(-8).toUpperCase()}</bdi></dd>
+                <dt>اثر انگشت</dt><dd><bdi className="ltr">{s.hash.slice(0, 4).toUpperCase()}·{s.hash.slice(4, 8).toUpperCase()}·{s.hash.slice(-4).toUpperCase()}</bdi></dd>
+                <dt>پرداخت به</dt><dd>حساب {s.building.name}{s.building.bankName ? ` · ${s.building.bankName}` : ''}</dd>
+                {s.building.ibanMasked ? <><dt>شماره‌ی شبا</dt><dd><bdi className="ltr">{s.building.ibanMasked}</bdi></dd></> : null}
+              </dl>
+            </Card>
+            {s.status !== 'PAID' ? (
+              <>
+                <button className="btn" type="button" disabled title="درگاه بانک در نسخه‌ی ۰٫۳ فعال می‌شود">پرداخت <Amount rial={s.amountRial} /></button>
+                <p className="lbl" style={{ textAlign: 'center', fontSize: '.8125rem', color: 'var(--text2)' }}>درگاه پرداخت بانک در مرحله‌ی بعد فعال می‌شود. فعلاً پرداخت شما را حسابدار ثبت می‌کند.</p>
+              </>
+            ) : null}
+            <button className="btn sec" type="button">سؤال درباره‌ی یک قلم</button>
+            <p className="lbl" style={{ fontSize: '.75rem', color: 'var(--text3)' }}>معادل رسمی: {faDigits(s.amountRial.replace(/\B(?=(\d{3})+(?!\d))/g, '٬'))} ریال</p>
+          </>
+        )}
+      </main>
+    </>
+  );
+}

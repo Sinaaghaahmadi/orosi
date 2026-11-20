@@ -1,0 +1,34 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { AuthModule } from './auth/auth.module.js';
+import { AuthGuard } from './auth/auth.guard.js';
+import { RolesGuard } from './auth/roles.guard.js';
+import { BuildingsModule } from './buildings/buildings.module.js';
+import { CommonModule } from './common/common.module.js';
+import { ExpensesModule } from './expenses/expenses.module.js';
+import { HealthModule } from './health/health.module.js';
+import { JournalModule } from './journal/journal.module.js';
+import { PeriodsModule } from './periods/periods.module.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { StatementsModule } from './statements/statements.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env', '../../.env'] }),
+    PrismaModule,
+    CommonModule,
+    AuthModule,
+    BuildingsModule,
+    PeriodsModule,
+    JournalModule,
+    ExpensesModule,
+    StatementsModule,
+    HealthModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
+})
+export class AppModule {}

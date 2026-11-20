@@ -1,0 +1,322 @@
+// Orosi — fiduciary-grade building finance.
+// Amounts are integer rials stored as DECIMAL(24,0) and cross JSON as decimal strings (I-07).
+// Journal, lines, statements and audit are append-only (enforced by DB triggers in migrations).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- people & access ----------
+
+model User {
+  id          String       @id @default(cuid())
+  phone       String       @unique // E.164, e.g. +989123456789
+  displayName String?
+  locale      String       @default("fa")
+  createdAt   DateTime     @default(now())
+  memberships Membership[]
+  invitesSent Invite[]     @relation("InviteSender")
+  approvals   Approval[]
+  expenses    Expense[]    @relation("ExpenseMaker")
+  entries     JournalEntry[] @relation("EntryAuthor")
+  closedPeriods FiscalPeriod[] @relation("PeriodCloser")
+  audits      AuditEvent[]
+}
+
+enum Role {
+  OWNER
+  TENANT
+  PROXY
+  BOARD
+  MANAGER
+  ACCOUNTANT
+  STAFF
+  ADMIN
+}
+
+model Building {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  nameEn      String?
+  bankName    String?
+  ibanMasked  String? // shown to owners, e.g. IR•• •••• 4417
+  orosiHourDay Int     @default(6) // Jalali day-of-month the report is published
+  createdAt   DateTime @default(now())
+  units       Unit[]
+  memberships Membership[]
+  invites     Invite[]
+  periods     FiscalPeriod[]
+  entries     JournalEntry[]
+  expenses    Expense[]
+  statements  Statement[]
+  audits      AuditEvent[]
+}
+
+model Unit {
+  id         String   @id @default(cuid())
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id])
+  number     String // "1204"
+  floor      Int
+  areaM2     Decimal  @db.Decimal(8, 2)
+  createdAt  DateTime @default(now())
+  memberships Membership[]
+  lines      JournalLine[]
+  statements Statement[]
+  invites    Invite[]
+
+  @@unique([buildingId, number])
+}
+
+model Membership {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id])
+  unitId     String?
+  unit       Unit?    @relation(fields: [unitId], references: [id])
+  role       Role
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, buildingId, unitId, role])
+  @@index([buildingId, role])
+}
+
+model Invite {
+  id         String    @id @default(cuid())
+  buildingId String
+  building   Building  @relation(fields: [buildingId], references: [id])
+  unitId     String?
+  unit       Unit?     @relation(fields: [unitId], references: [id])
+  phone      String
+  role       Role
+  code       String    @unique
+  invitedById String?
+  invitedBy  User?     @relation("InviteSender", fields: [invitedById], references: [id])
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone])
+}
+
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+// ---------- fiscal periods ----------
+
+enum PeriodStatus {
+  OPEN
+  CLOSING
+  CLOSED
+}
+
+model FiscalPeriod {
+  id         String       @id @default(cuid())
+  buildingId String
+  building   Building     @relation(fields: [buildingId], references: [id])
+  year       Int // Jalali year, e.g. 1405
+  month      Int // 1..12
+  status     PeriodStatus @default(OPEN)
+  closedAt   DateTime?
+  closedById String?
+  closedBy   User?        @relation("PeriodCloser", fields: [closedById], references: [id])
+  hash       String? // SHA-256 of the period's ledger at close
+  publishedAt DateTime?
+  entries    JournalEntry[]
+  statements Statement[]
+
+  @@unique([buildingId, year, month])
+}
+
+// ---------- journal (double-entry, per-fund balanced, append-only) ----------
+
+enum Fund {
+  OPERATING
+  RESERVE
+  SPECIAL
+}
+
+enum EntryKind {
+  OPENING
+  CHARGE
+  PAYMENT
+  EXPENSE
+  REVERSAL
+  ADJUSTMENT
+}
+
+model JournalEntry {
+  id          String        @id @default(cuid())
+  buildingId  String
+  building    Building      @relation(fields: [buildingId], references: [id])
+  periodId    String
+  period      FiscalPeriod  @relation(fields: [periodId], references: [id])
+  seq         Int // per-building sequence, assigned by the service
+  kind        EntryKind
+  memo        String
+  reversesId  String?       @unique
+  reverses    JournalEntry? @relation("Reversal", fields: [reversesId], references: [id])
+  reversedBy  JournalEntry? @relation("Reversal")
+  createdById String?
+  createdBy   User?         @relation("EntryAuthor", fields: [createdById], references: [id])
+  prevHash    String?
+  hash        String
+  createdAt   DateTime      @default(now())
+  lines       JournalLine[]
+  expense     Expense?
+
+  @@unique([buildingId, seq])
+  @@index([periodId])
+}
+
+model JournalLine {
+  id         String       @id @default(cuid())
+  entryId    String
+  entry      JournalEntry @relation(fields: [entryId], references: [id])
+  fund       Fund
+  account    String // e.g. "bank", "receivable", "charges", "expense:maintenance"
+  unitId     String?
+  unit       Unit?        @relation(fields: [unitId], references: [id])
+  debitRial  Decimal      @default(0) @db.Decimal(24, 0)
+  creditRial Decimal      @default(0) @db.Decimal(24, 0)
+
+  @@index([entryId])
+  @@index([unitId])
+}
+
+// ---------- expenses: maker–checker ----------
+
+enum ExpenseBand {
+  A // under threshold: manager approves
+  B // board: 1 approval
+  C // board: 2 of 3 + 2 quotes
+}
+
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  POSTED
+}
+
+enum EvidenceKind {
+  INVOICE
+  QUOTE
+  PHOTO
+  MINUTES
+  OTHER
+}
+
+model Expense {
+  id         String        @id @default(cuid())
+  buildingId String
+  building   Building      @relation(fields: [buildingId], references: [id])
+  title      String
+  vendor     String?
+  category   String
+  fund       Fund          @default(OPERATING)
+  amountRial Decimal       @db.Decimal(24, 0)
+  band       ExpenseBand
+  status     ExpenseStatus @default(PENDING)
+  makerId    String
+  maker      User          @relation("ExpenseMaker", fields: [makerId], references: [id])
+  entryId    String?       @unique
+  entry      JournalEntry? @relation(fields: [entryId], references: [id])
+  createdAt  DateTime      @default(now())
+  evidence   Evidence[]
+  approvals  Approval[]
+
+  @@index([buildingId, status])
+}
+
+model Evidence {
+  id        String       @id @default(cuid())
+  expenseId String
+  expense   Expense      @relation(fields: [expenseId], references: [id])
+  kind      EvidenceKind
+  fileKey   String
+  sha256    String
+  createdAt DateTime     @default(now())
+}
+
+enum Decision {
+  APPROVED
+  REJECTED
+}
+
+model Approval {
+  id         String   @id @default(cuid())
+  expenseId  String
+  expense    Expense  @relation(fields: [expenseId], references: [id])
+  approverId String
+  approver   User     @relation(fields: [approverId], references: [id])
+  decision   Decision
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  @@unique([expenseId, approverId])
+}
+
+// ---------- statements (issued at close, immutable) ----------
+
+enum StatementStatus {
+  DUE
+  PARTIAL
+  PAID
+  OVERDUE
+}
+
+model Statement {
+  id         String          @id @default(cuid())
+  buildingId String
+  building   Building        @relation(fields: [buildingId], references: [id])
+  periodId   String
+  period     FiscalPeriod    @relation(fields: [periodId], references: [id])
+  unitId     String
+  unit       Unit            @relation(fields: [unitId], references: [id])
+  amountRial Decimal         @db.Decimal(24, 0)
+  dueDate    DateTime
+  status     StatementStatus @default(DUE)
+  lines      Json // [{ label, basis, amountRial, evidenceCount }]
+  hash       String
+  issuedAt   DateTime        @default(now())
+
+  @@unique([periodId, unitId])
+}
+
+// ---------- audit (append-only, hash-chained) ----------
+
+model AuditEvent {
+  id         String    @id @default(cuid())
+  buildingId String?
+  building   Building? @relation(fields: [buildingId], references: [id])
+  actorId    String?
+  actor      User?     @relation(fields: [actorId], references: [id])
+  action     String // "expense.approve", "period.close", ...
+  targetType String
+  targetId   String
+  payload    Json?
+  prevHash   String?
+  hash       String
+  createdAt  DateTime  @default(now())
+
+  @@index([buildingId, createdAt])
+}

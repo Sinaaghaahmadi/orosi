@@ -1,0 +1,62 @@
+/** Thin API client. Money arrives as decimal strings of rials and is never turned into a JS number. */
+
+const BASE = (process.env.NEXT_PUBLIC_API_URL ?? '/api').replace(/\/$/, '');
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+  const { json, ...rest } = init ?? {};
+  const res = await fetch(`${BASE}${path}`, {
+    ...rest,
+    method: rest.method ?? (json ? 'POST' : 'GET'),
+    credentials: 'include',
+    headers: { ...(json ? { 'content-type': 'application/json' } : {}), ...(rest.headers ?? {}) },
+    body: json ? JSON.stringify(json) : rest.body,
+    cache: 'no-store',
+  });
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = Array.isArray(data?.message) ? data.message.join('، ') : data?.message ?? 'خطای ناشناخته';
+    throw new ApiError(res.status, msg);
+  }
+  return data as T;
+}
+
+export type Role = 'OWNER' | 'TENANT' | 'PROXY' | 'BOARD' | 'MANAGER' | 'ACCOUNTANT' | 'STAFF' | 'ADMIN';
+export type Fund = 'OPERATING' | 'RESERVE' | 'SPECIAL';
+
+export interface Me {
+  id: string; phone: string; displayName: string | null; locale: string;
+  memberships: { id: string; role: Role; building: { id: string; slug: string; name: string }; unit: { id: string; number: string; floor: number; areaM2: string } | null }[];
+}
+export interface BuildingSummary {
+  id: string; slug: string; name: string; nameEn: string | null; bankName: string | null; ibanMasked: string | null; orosiHourDay: number; unitCount: number;
+  funds: Record<Fund, string>;
+  latestClosed: { id: string; year: number; month: number; closedAt: string | null; hash: string | null; publishedAt: string | null } | null;
+  openPeriod: { id: string; year: number; month: number } | null;
+  collectionPct: number | null;
+}
+export interface Statement {
+  id: string; amountRial: string; dueDate: string; status: 'DUE' | 'PARTIAL' | 'PAID' | 'OVERDUE'; hash: string; issuedAt: string;
+  lines: { label: string; basis: string; amountRial: string; evidenceCount: number }[];
+  period: { id: string; year: number; month: number; label: string; labelEn: string; closedAt: string | null; publishedAt: string | null; closedBy: string | null };
+  unit: { id: string; number: string };
+  building: { id: string; name: string; ibanMasked: string | null; bankName: string | null };
+}
+export interface LatticeMonth { year: number; month: number; label: string; labelEn: string; state: 'none' | 'future' | 'open' | 'closing' | 'closed' | 'latest'; periodId: string | null; closedAt: string | null; hash: string | null }
+export interface Expense {
+  id: string; title: string; vendor: string | null; category: string; fund: Fund; amountRial: string; band: 'A' | 'B' | 'C'; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'POSTED'; createdAt: string;
+  maker: { id: string; displayName: string | null };
+  evidence: { id: string; kind: string; sha256: string }[];
+  approvals: { id: string; decision: 'APPROVED' | 'REJECTED'; reason: string | null; createdAt: string; approver: { id: string; displayName: string | null } | null }[];
+  policy: { required: number; received: number; quotesRequired: number; approverRoles: readonly string[] };
+  entry: { id: string; seq: number; hash: string } | null;
+}
+export interface LedgerEntry { id: string; seq: number; kind: string; memo: string; createdAt: string; hash: string; lines: { fund: Fund; account: string; unitId: string | null; debitRial: string; creditRial: string }[] }
+export interface UnitRow { id: string; number: string; floor: number; areaM2: string; occupancy: 'owner' | 'tenant' | 'proxy'; latestStatement: { id: string; status: Statement['status']; amountRial: string; dueDate: string } | null }
+export interface Report { period: { id: string; year: number; month: number; label: string; status: string; closedAt: string | null; publishedAt: string | null; hash: string | null }; funds: { fund: Fund; openingRial: string; inRial: string; outRial: string; closingRial: string }[] }
