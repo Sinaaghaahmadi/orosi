@@ -41,4 +41,9 @@ async function bootstrap() {
   logger.log(`Orosi API listening on :${port} (docs at /api/docs)`);
 }
 
-await bootstrap();
+// Not awaited at the top level: on Vercel the NestJS preset intercepts listen(), and a module that never
+// finishes evaluating fails every invocation.
+bootstrap().catch((err: unknown) => {
+  console.error(err);
+  process.exit(1);
+});
