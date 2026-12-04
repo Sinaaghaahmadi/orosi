@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { toGregorian } from '../common/jalali.js';
+import { periodLabel, toGregorian } from '../common/jalali.js';
 import { lockBuildingLedger } from '../common/locks.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { allocateByWeight, parseRial, rialToString } from '../common/money.js';
@@ -25,9 +25,21 @@ export class ChargesService {
     return m?.unitId ?? null;
   }
 
+  /**
+   * The period to charge. Periods only move forward and a building has one open month at a time:
+   * a new period may be created only when none is open, and only as the month right after the latest one
+   * (or as the very first period). Call under lockBuildingLedger.
+   */
   async getOrCreateOpenPeriod(buildingId: string, year: number, month: number, tx: Prisma.TransactionClient = this.prisma) {
     const existing = await tx.fiscalPeriod.findUnique({ where: { buildingId_year_month: { buildingId, year, month } } });
     if (existing) return existing;
+    const open = await tx.fiscalPeriod.findFirst({ where: { buildingId, status: { not: 'CLOSED' } }, orderBy: [{ year: 'asc' }, { month: 'asc' }] });
+    if (open) throw new ConflictException(`دوره‌ی باز ${periodLabel(open.year, open.month)} است؛ شارژ فقط برای دوره‌ی باز صادر می‌شود`);
+    const latest = await tx.fiscalPeriod.findFirst({ where: { buildingId }, orderBy: [{ year: 'desc' }, { month: 'desc' }] });
+    if (latest) {
+      const next = latest.month === 12 ? { y: latest.year + 1, m: 1 } : { y: latest.year, m: latest.month + 1 };
+      if (year !== next.y || month !== next.m) throw new ConflictException(`دوره‌ی بعدی ${periodLabel(next.y, next.m)} است`);
+    }
     return tx.fiscalPeriod.create({ data: { buildingId, year, month } });
   }
 

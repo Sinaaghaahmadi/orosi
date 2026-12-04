@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../common/audit.service.js';
 import { chainHash, sha256 } from '../common/hash.js';
 import { lockBuildingLedger } from '../common/locks.js';
@@ -106,8 +106,9 @@ export class PeriodsService {
   }
 
   /** Monthly report figures per fund: opening, in, out, closing. Server-computed from the journal. */
-  async report(buildingId: string, year: number, month: number) {
+  async report(buildingId: string, year: number, month: number, audience: 'owner' | 'staff' = 'staff') {
     const p = await this.get(buildingId, year, month);
+    if (audience === 'owner' && !p.publishedAt) throw new ForbiddenException('گزارش این ماه هنوز منتشر نشده است');
     const before = await this.prisma.journalLine.groupBy({
       by: ['fund'],
       where: { account: 'bank', entry: { buildingId, period: { OR: [{ year: { lt: year } }, { year, month: { lt: month } }] } } },

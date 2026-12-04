@@ -135,8 +135,14 @@ export class JournalService {
 
   /** Ledger for an audience. Owners never see other units' lines; unit-level rows are aggregated. */
   async ledger(buildingId: string, opts: { periodId?: string; audience: 'owner' | 'staff'; unitId?: string | null; take?: number }) {
+    const owner = opts.audience !== 'staff';
     const entries = await this.prisma.journalEntry.findMany({
-      where: { buildingId, ...(opts.periodId ? { periodId: opts.periodId } : {}) },
+      where: {
+        buildingId,
+        ...(opts.periodId ? { periodId: opts.periodId } : {}),
+        // owners see a month only after it is closed and published (Orosi Hour), like their statements
+        ...(owner ? { period: { publishedAt: { not: null } } } : {}),
+      },
       orderBy: { seq: 'desc' },
       take: opts.take ?? 100,
       include: { lines: true, expense: { select: { id: true, title: true, status: true } } },
@@ -145,7 +151,7 @@ export class JournalService {
       id: e.id,
       seq: e.seq,
       kind: e.kind,
-      memo: e.memo,
+      memo: owner ? ownerMemo(e, opts.unitId ?? null) : e.memo,
       createdAt: e.createdAt,
       hash: e.hash,
       reversesId: e.reversesId,
@@ -156,6 +162,23 @@ export class JournalService {
           : aggregateForOwner(e.lines, opts.unitId ?? null),
     }));
   }
+}
+
+const OWNER_MEMO: Partial<Record<EntryKind, string>> = {
+  CHARGE: 'شارژ ماهانه‌ی یک واحد',
+  PAYMENT: 'پرداخت شارژ یک واحد',
+  REVERSAL: 'سند اصلاحی',
+  ADJUSTMENT: 'سند اصلاحی',
+};
+
+/**
+ * Owners never learn which other unit was charged or paid: memos of entries that touch another unit
+ * (they carry the unit number and the bank reference) are replaced with a neutral label.
+ */
+export function ownerMemo(e: { kind: EntryKind; memo: string; lines: { unitId: string | null }[] }, ownUnitId: string | null): string {
+  const touchesOtherUnit = e.lines.some((l) => l.unitId && l.unitId !== ownUnitId);
+  if (!touchesOtherUnit) return e.memo;
+  return OWNER_MEMO[e.kind] ?? 'سند مربوط به یک واحد';
 }
 
 function aggregateForOwner(
