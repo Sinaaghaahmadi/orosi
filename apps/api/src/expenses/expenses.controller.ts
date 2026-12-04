@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMinSize, IsArray, IsEnum, IsOptional, IsString, Length, Matches, ValidateNested } from 'class-validator';
 import type { SessionUser } from '../auth/auth.service.js';
-import { CurrentMembership, CurrentUser, Roles } from '../auth/decorators.js';
+import { CurrentRoles, CurrentUser, Roles } from '../auth/decorators.js';
 import { EvidenceKind, Fund } from '../generated/prisma/enums.js';
 import { ExpensesService } from './expenses.service.js';
 
@@ -49,13 +49,13 @@ export class ExpensesController {
 
   @Post(':id/approve')
   @Roles('MANAGER', 'BOARD')
-  approve(@Param('buildingId') buildingId: string, @Param('id') id: string, @CurrentUser() user: SessionUser, @CurrentMembership() m: { role: string }) {
-    return this.expenses.decide(buildingId, id, user.id, m.role, 'APPROVED');
+  approve(@Param('buildingId') buildingId: string, @Param('id') id: string, @CurrentUser() user: SessionUser, @CurrentRoles() roles: string[]) {
+    return this.expenses.decide(buildingId, id, user.id, roles, 'APPROVED');
   }
 
   @Post(':id/reject')
   @Roles('MANAGER', 'BOARD')
-  reject(@Param('buildingId') buildingId: string, @Param('id') id: string, @Body() dto: DecideDto, @CurrentUser() user: SessionUser, @CurrentMembership() m: { role: string }) {
-    return this.expenses.decide(buildingId, id, user.id, m.role, 'REJECTED', dto.reason);
+  reject(@Param('buildingId') buildingId: string, @Param('id') id: string, @Body() dto: DecideDto, @CurrentUser() user: SessionUser, @CurrentRoles() roles: string[]) {
+    return this.expenses.decide(buildingId, id, user.id, roles, 'REJECTED', dto.reason);
   }
 }

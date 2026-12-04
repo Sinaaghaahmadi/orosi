@@ -77,8 +77,8 @@ export class JournalController {
 
   @Post('entries/:entryId/reverse')
   @Roles('ACCOUNTANT')
-  reverse(@Param('entryId') entryId: string, @Body() dto: ReverseDto, @CurrentUser() user: SessionUser) {
-    return this.journal.reverse(entryId, dto.periodId, dto.reason, user.id);
+  reverse(@Param('buildingId') buildingId: string, @Param('entryId') entryId: string, @Body() dto: ReverseDto, @CurrentUser() user: SessionUser) {
+    return this.journal.reverse(buildingId, entryId, dto.periodId, dto.reason, user.id);
   }
 }
 

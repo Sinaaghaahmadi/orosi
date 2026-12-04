@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../common/audit.service.js';
 import { chainHash } from '../common/hash.js';
+import { lockBuildingLedger } from '../common/locks.js';
 import { parseRial, rialToString, type Rial } from '../common/money.js';
 import type { EntryKind, Fund, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -51,6 +52,8 @@ export class JournalService {
   async post(input: PostEntryInput, tx?: Prisma.TransactionClient) {
     assertBalanced(input.lines);
     const run = async (t: Prisma.TransactionClient) => {
+      // one writer per building: the period check, the seq and the hash chain below must see committed state
+      await lockBuildingLedger(t, input.buildingId);
       const period = await t.fiscalPeriod.findUnique({ where: { id: input.periodId } });
       if (!period || period.buildingId !== input.buildingId) throw new NotFoundException('دوره پیدا نشد');
       if (period.status !== 'OPEN') throw new ConflictException('این دوره بسته شده است؛ اصلاح فقط با سند معکوس در دوره‌ی باز');
@@ -99,8 +102,8 @@ export class JournalService {
   }
 
   /** Reversal = the mirror image of an entry, posted into the given OPEN period, with a recorded reason. */
-  async reverse(entryId: string, periodId: string, reason: string, actorId: string) {
-    const original = await this.prisma.journalEntry.findUnique({ where: { id: entryId }, include: { lines: true, reversedBy: true } });
+  async reverse(buildingId: string, entryId: string, periodId: string, reason: string, actorId: string) {
+    const original = await this.prisma.journalEntry.findFirst({ where: { id: entryId, buildingId }, include: { lines: true, reversedBy: true } });
     if (!original) throw new NotFoundException('سند پیدا نشد');
     if (original.reversedBy) throw new ConflictException('این سند قبلاً معکوس شده است');
     return this.post({

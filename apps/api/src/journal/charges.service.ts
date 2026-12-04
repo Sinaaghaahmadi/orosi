@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { toGregorian } from '../common/jalali.js';
+import { lockBuildingLedger } from '../common/locks.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { allocateByWeight, parseRial, rialToString } from '../common/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { JournalService, type LineInput } from './journal.service.js';
@@ -23,10 +25,10 @@ export class ChargesService {
     return m?.unitId ?? null;
   }
 
-  async getOrCreateOpenPeriod(buildingId: string, year: number, month: number) {
-    const existing = await this.prisma.fiscalPeriod.findUnique({ where: { buildingId_year_month: { buildingId, year, month } } });
+  async getOrCreateOpenPeriod(buildingId: string, year: number, month: number, tx: Prisma.TransactionClient = this.prisma) {
+    const existing = await tx.fiscalPeriod.findUnique({ where: { buildingId_year_month: { buildingId, year, month } } });
     if (existing) return existing;
-    return this.prisma.fiscalPeriod.create({ data: { buildingId, year, month } });
+    return tx.fiscalPeriod.create({ data: { buildingId, year, month } });
   }
 
   /**
@@ -38,11 +40,6 @@ export class ChargesService {
     dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number },
     actorId: string,
   ) {
-    const period = await this.getOrCreateOpenPeriod(buildingId, dto.year, dto.month);
-    if (period.status !== 'OPEN') throw new ConflictException('دوره بسته است');
-    const already = await this.prisma.journalEntry.count({ where: { periodId: period.id, kind: 'CHARGE' } });
-    if (already > 0) throw new ConflictException('شارژ این دوره قبلاً صادر شده است');
-
     const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
     if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
     const weights = units.map((u) => BigInt(Math.round(Number(u.areaM2) * 100)));
@@ -56,7 +53,13 @@ export class ChargesService {
     const dueDate = toGregorian(dto.year, dto.month, dto.dueDay);
 
     const results: { unitId: string; number: string; amountRial: string }[] = [];
-    await this.prisma.$transaction(async (tx) => {
+    const periodId = await this.prisma.$transaction(async (tx) => {
+      // the "already issued?" check and the inserts happen under one building lock: a double click cannot charge twice
+      await lockBuildingLedger(tx, buildingId);
+      const period = await this.getOrCreateOpenPeriod(buildingId, dto.year, dto.month, tx);
+      if (period.status !== 'OPEN') throw new ConflictException('دوره بسته است');
+      const already = await tx.journalEntry.count({ where: { periodId: period.id, kind: 'CHARGE' } });
+      if (already > 0) throw new ConflictException('شارژ این دوره قبلاً صادر شده است');
       for (let i = 0; i < units.length; i++) {
         const u = units[i];
         const lines: LineInput[] = [
@@ -73,8 +76,9 @@ export class ChargesService {
         );
         results.push({ unitId: u.id, number: u.number, amountRial: rialToString(operating[i] + reserve) });
       }
+      return period.id;
     });
-    return { periodId: period.id, dueDate, units: results };
+    return { periodId, dueDate, units: results };
   }
 
   /**
