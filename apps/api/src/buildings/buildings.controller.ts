@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMinSize, IsArray, IsEnum, IsInt, IsOptional, IsString, Length, Matches, Min, ValidateNested } from 'class-validator';
 import type { SessionUser } from '../auth/auth.service.js';
-import { CurrentUser, Roles } from '../auth/decorators.js';
+import { CurrentRoles, CurrentUser, Roles } from '../auth/decorators.js';
 import { Role } from '../generated/prisma/enums.js';
 import { BuildingsService } from './buildings.service.js';
 
@@ -66,7 +66,7 @@ export class BuildingsController {
 
   @Post(':buildingId/invites')
   @Roles('MANAGER', 'ADMIN')
-  invite(@Param('buildingId') buildingId: string, @Body() dto: InviteDto, @CurrentUser() user: SessionUser) {
-    return this.buildings.invite(buildingId, dto, user.id);
+  invite(@Param('buildingId') buildingId: string, @Body() dto: InviteDto, @CurrentUser() user: SessionUser, @CurrentRoles() roles: Role[]) {
+    return this.buildings.invite(buildingId, dto, user.id, roles);
   }
 }

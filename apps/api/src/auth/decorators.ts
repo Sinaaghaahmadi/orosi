@@ -18,3 +18,8 @@ export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionC
 export const CurrentMembership = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
   return ctx.switchToHttp().getRequest().membership;
 });
+
+/** Every role the caller holds in the route's building (set by RolesGuard). */
+export const CurrentRoles = createParamDecorator((_data: unknown, ctx: ExecutionContext): Role[] => {
+  return ctx.switchToHttp().getRequest().roles ?? [];
+});

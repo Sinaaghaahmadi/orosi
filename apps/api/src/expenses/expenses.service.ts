@@ -73,18 +73,22 @@ export class ExpensesService {
   }
 
   /** Checker decides. The maker can never approve their own expense ("no knot stands alone"). */
-  async decide(buildingId: string, id: string, approverId: string, approverRole: string, decision: 'APPROVED' | 'REJECTED', reason?: string) {
-    const e = await this.prisma.expense.findFirst({ where: { id, buildingId }, include: { approvals: true, evidence: true } });
-    if (!e) throw new NotFoundException('هزینه پیدا نشد');
-    if (e.status !== 'PENDING') throw new ConflictException('این هزینه قبلاً تعیین تکلیف شده است');
-    if (e.makerId === approverId) throw new ForbiddenException('ثبت‌کننده نمی‌تواند هزینه‌ی خودش را تأیید کند');
-    const policy = BANDS[e.band];
-    if (!(policy.approverRoles as readonly string[]).includes(approverRole) && approverRole !== 'ADMIN') {
-      throw new ForbiddenException('این نقش برای این سطح هزینه تأییدکننده نیست');
-    }
+  async decide(buildingId: string, id: string, approverId: string, approverRoles: readonly string[], decision: 'APPROVED' | 'REJECTED', reason?: string) {
     if (decision === 'REJECTED' && (!reason || reason.trim().length < 10)) throw new BadRequestException('دلیل رد دست‌کم ۱۰ کاراکتر است');
 
     await this.prisma.$transaction(async (tx) => {
+      // Lock the expense row, then read it and its approvals: two checkers deciding at once are serialized,
+      // so the second one sees the first one's approval (and a reject can never land on a posted expense).
+      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Expense" WHERE "id" = ${id} AND "buildingId" = ${buildingId} FOR UPDATE`;
+      if (locked.length === 0) throw new NotFoundException('هزینه پیدا نشد');
+      const e = await tx.expense.findUniqueOrThrow({ where: { id }, include: { approvals: true } });
+      if (e.status !== 'PENDING') throw new ConflictException('این هزینه قبلاً تعیین تکلیف شده است');
+      if (e.makerId === approverId) throw new ForbiddenException('ثبت‌کننده نمی‌تواند هزینه‌ی خودش را تأیید کند');
+      if (e.approvals.some((a) => a.approverId === approverId)) throw new ConflictException('تصمیم شما قبلاً ثبت شده است');
+      const policy = BANDS[e.band];
+      const eligible = approverRoles.some((r) => (policy.approverRoles as readonly string[]).includes(r)) || approverRoles.includes('ADMIN');
+      if (!eligible) throw new ForbiddenException('این نقش برای این سطح هزینه تأییدکننده نیست');
+
       await tx.approval.create({ data: { expenseId: e.id, approverId, decision, reason } });
       await this.audit.record(tx, { buildingId, actorId: approverId, action: `expense.${decision.toLowerCase()}`, targetType: 'Expense', targetId: e.id, payload: { reason: reason ?? null } });
 
@@ -115,7 +119,7 @@ export class ExpensesService {
       await tx.expense.update({ where: { id: e.id }, data: { status: 'POSTED', entryId: entry.id } });
     });
     // read after commit so the response reflects the committed state
-    return this.get(buildingId, e.id);
+    return this.get(buildingId, id);
   }
 
   private view(e: {

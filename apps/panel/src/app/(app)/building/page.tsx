@@ -62,7 +62,7 @@ export default function BuildingPage() {
         {months && year ? (
           <Card>
             <span className="lbl">شبکه‌ی سال {faDigits(year)} · شیشه‌ی روشن: آخرین گزارش منتشرشده</span>
-            <YearLattice months={months} year={year} onPick={(m) => (m.state === 'closed' || m.state === 'latest' || m.state === 'open') && pick(m)} />
+            <YearLattice months={months} year={year} onPick={(m) => (m.state === 'closed' || m.state === 'latest' || (isStaff && m.state === 'open')) && pick(m)} />
           </Card>
         ) : <Skeleton h={320} />}
 

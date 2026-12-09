@@ -1,6 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
+import { canInvite, UNIT_ROLES } from '../auth/invite-policy.js';
 import { AuditService } from '../common/audit.service.js';
+import { normalizePhone } from '../common/phone.js';
 import type { Role } from '../generated/prisma/enums.js';
 import { JournalService } from '../journal/journal.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -93,10 +95,17 @@ export class BuildingsService {
     });
   }
 
-  async invite(buildingId: string, input: { phone: string; role: Role; unitId?: string }, actorId: string) {
+  async invite(buildingId: string, input: { phone: string; role: Role; unitId?: string }, actorId: string, inviterRoles: readonly Role[]) {
+    if (!canInvite(inviterRoles, input.role)) throw new ForbiddenException('نقش شما اجازه‌ی دعوت با این نقش را ندارد');
+    if (input.unitId) {
+      const unit = await this.prisma.unit.findFirst({ where: { id: input.unitId, buildingId } });
+      if (!unit) throw new NotFoundException('واحد در این ساختمان پیدا نشد');
+    } else if (UNIT_ROLES.includes(input.role)) {
+      throw new BadRequestException('برای مالک، مستأجر یا نماینده باید واحد مشخص شود');
+    }
     const code = randomBytes(6).toString('base64url');
     const inv = await this.prisma.invite.create({
-      data: { buildingId, phone: input.phone, role: input.role, unitId: input.unitId ?? null, code, invitedById: actorId, expiresAt: new Date(Date.now() + 14 * 24 * 3600 * 1000) },
+      data: { buildingId, phone: normalizePhone(input.phone), role: input.role, unitId: input.unitId ?? null, code, invitedById: actorId, expiresAt: new Date(Date.now() + 14 * 24 * 3600 * 1000) },
     });
     await this.audit.record(this.prisma, { buildingId, actorId, action: 'invite.create', targetType: 'Invite', targetId: inv.id, payload: { role: input.role } });
     return { id: inv.id, code: inv.code, expiresAt: inv.expiresAt };

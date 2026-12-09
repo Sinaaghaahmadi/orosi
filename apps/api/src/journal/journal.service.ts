@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../common/audit.service.js';
 import { chainHash } from '../common/hash.js';
+import { lockBuildingLedger } from '../common/locks.js';
 import { parseRial, rialToString, type Rial } from '../common/money.js';
 import type { EntryKind, Fund, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -51,6 +52,8 @@ export class JournalService {
   async post(input: PostEntryInput, tx?: Prisma.TransactionClient) {
     assertBalanced(input.lines);
     const run = async (t: Prisma.TransactionClient) => {
+      // one writer per building: the period check, the seq and the hash chain below must see committed state
+      await lockBuildingLedger(t, input.buildingId);
       const period = await t.fiscalPeriod.findUnique({ where: { id: input.periodId } });
       if (!period || period.buildingId !== input.buildingId) throw new NotFoundException('دوره پیدا نشد');
       if (period.status !== 'OPEN') throw new ConflictException('این دوره بسته شده است؛ اصلاح فقط با سند معکوس در دوره‌ی باز');
@@ -99,8 +102,8 @@ export class JournalService {
   }
 
   /** Reversal = the mirror image of an entry, posted into the given OPEN period, with a recorded reason. */
-  async reverse(entryId: string, periodId: string, reason: string, actorId: string) {
-    const original = await this.prisma.journalEntry.findUnique({ where: { id: entryId }, include: { lines: true, reversedBy: true } });
+  async reverse(buildingId: string, entryId: string, periodId: string, reason: string, actorId: string) {
+    const original = await this.prisma.journalEntry.findFirst({ where: { id: entryId, buildingId }, include: { lines: true, reversedBy: true } });
     if (!original) throw new NotFoundException('سند پیدا نشد');
     if (original.reversedBy) throw new ConflictException('این سند قبلاً معکوس شده است');
     return this.post({
@@ -132,8 +135,14 @@ export class JournalService {
 
   /** Ledger for an audience. Owners never see other units' lines; unit-level rows are aggregated. */
   async ledger(buildingId: string, opts: { periodId?: string; audience: 'owner' | 'staff'; unitId?: string | null; take?: number }) {
+    const owner = opts.audience !== 'staff';
     const entries = await this.prisma.journalEntry.findMany({
-      where: { buildingId, ...(opts.periodId ? { periodId: opts.periodId } : {}) },
+      where: {
+        buildingId,
+        ...(opts.periodId ? { periodId: opts.periodId } : {}),
+        // owners see a month only after it is closed and published (Orosi Hour), like their statements
+        ...(owner ? { period: { publishedAt: { not: null } } } : {}),
+      },
       orderBy: { seq: 'desc' },
       take: opts.take ?? 100,
       include: { lines: true, expense: { select: { id: true, title: true, status: true } } },
@@ -142,7 +151,7 @@ export class JournalService {
       id: e.id,
       seq: e.seq,
       kind: e.kind,
-      memo: e.memo,
+      memo: owner ? ownerMemo(e, opts.unitId ?? null) : e.memo,
       createdAt: e.createdAt,
       hash: e.hash,
       reversesId: e.reversesId,
@@ -153,6 +162,23 @@ export class JournalService {
           : aggregateForOwner(e.lines, opts.unitId ?? null),
     }));
   }
+}
+
+const OWNER_MEMO: Partial<Record<EntryKind, string>> = {
+  CHARGE: 'شارژ ماهانه‌ی یک واحد',
+  PAYMENT: 'پرداخت شارژ یک واحد',
+  REVERSAL: 'سند اصلاحی',
+  ADJUSTMENT: 'سند اصلاحی',
+};
+
+/**
+ * Owners never learn which other unit was charged or paid: memos of entries that touch another unit
+ * (they carry the unit number and the bank reference) are replaced with a neutral label.
+ */
+export function ownerMemo(e: { kind: EntryKind; memo: string; lines: { unitId: string | null }[] }, ownUnitId: string | null): string {
+  const touchesOtherUnit = e.lines.some((l) => l.unitId && l.unitId !== ownUnitId);
+  if (!touchesOtherUnit) return e.memo;
+  return OWNER_MEMO[e.kind] ?? 'سند مربوط به یک واحد';
 }
 
 function aggregateForOwner(

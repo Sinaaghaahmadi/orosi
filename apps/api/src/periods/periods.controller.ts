@@ -3,8 +3,11 @@ import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 import type { SessionUser } from '../auth/auth.service.js';
-import { CurrentUser, Roles } from '../auth/decorators.js';
+import { CurrentRoles, CurrentUser, Roles } from '../auth/decorators.js';
+import type { Role } from '../generated/prisma/enums.js';
 import { PeriodsService } from './periods.service.js';
+
+const STAFF_ROLES: readonly Role[] = ['MANAGER', 'ACCOUNTANT', 'BOARD', 'ADMIN'];
 
 class CloseDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(31) dueDay?: number;
@@ -21,8 +24,9 @@ export class PeriodsController {
   }
 
   @Get(':year/:month/report')
-  report(@Param('buildingId') buildingId: string, @Param('year', ParseIntPipe) year: number, @Param('month', ParseIntPipe) month: number) {
-    return this.periods.report(buildingId, year, month);
+  report(@Param('buildingId') buildingId: string, @Param('year', ParseIntPipe) year: number, @Param('month', ParseIntPipe) month: number, @CurrentRoles() roles: Role[]) {
+    const staff = roles.some((r) => STAFF_ROLES.includes(r));
+    return this.periods.report(buildingId, year, month, staff ? 'staff' : 'owner');
   }
 
   @Post(':year/:month/close')
