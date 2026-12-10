@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, ErrorNote, Row, Skeleton, StatusChip } from '@/components/ui';
 import { api, type UnitRow } from '@/lib/api';
-import { faDigits } from '@/lib/format';
+import { area, faDigits } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
 const OCC: Record<UnitRow['occupancy'], string> = { owner: 'مالک‌نشین', tenant: 'مستأجر', proxy: 'نماینده' };
@@ -34,7 +34,7 @@ export default function UnitsPage() {
         <Card>
           <div className="list">
             {list === null ? <Skeleton h={56} n={6} /> : list.length === 0 ? <Empty text="واحدی با این وضعیت نیست." /> : list.map((u) => (
-              <Row key={u.id} lead={<span className="lead brass" aria-hidden="true">{faDigits(u.number)}</span>} title={`واحد ${faDigits(u.number)}`} sub={`${faDigits(u.areaM2)} م² · طبقه ${faDigits(u.floor)} · ${OCC[u.occupancy]}`} trailing={u.latestStatement ? <><Amount rial={u.latestStatement.amountRial} size="table" /><StatusChip status={u.latestStatement.status} /></> : <span className="chip neutral">بدون صورت‌حساب</span>} />
+              <Row key={u.id} lead={<span className="lead brass" aria-hidden="true">{faDigits(u.number)}</span>} title={`واحد ${faDigits(u.number)}`} sub={`${area(u.areaM2)} م² · طبقه ${faDigits(u.floor)} · ${OCC[u.occupancy]}`} trailing={u.latestStatement ? <><Amount rial={u.latestStatement.amountRial} size="table" /><StatusChip status={u.latestStatement.status} /></> : <span className="chip neutral">بدون صورت‌حساب</span>} />
             ))}
           </div>
         </Card>

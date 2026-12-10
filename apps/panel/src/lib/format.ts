@@ -53,4 +53,9 @@ export const STATUS_FA: Record<string, { label: string; tone: 'info' | 'ok' | 'w
 
 export const FUND_FA: Record<string, string> = { OPERATING: 'جاری', RESERVE: 'ذخیره', SPECIAL: 'ویژه' };
 export const ROLE_FA: Record<string, string> = { OWNER: 'مالک', TENANT: 'مستأجر', PROXY: 'نماینده', BOARD: 'هیئت‌مدیره', MANAGER: 'مدیر ساختمان', ACCOUNTANT: 'حسابدار', STAFF: 'کارکنان', ADMIN: 'ادمین ارسی' };
+/** Ledger account codes in plain Persian; an unknown code is shown as it is. */
+const ACCOUNT_FA: Record<string, string> = { bank: 'حساب بانک', receivable: 'بدهی واحدها', charges: 'درآمد شارژ', contributions: 'سهم مالکان', 'equity:opening': 'مانده‌ی آغاز' };
+export const accountName = (code: string) => ACCOUNT_FA[code] ?? (code.startsWith('expense:') ? 'هزینه' : code);
+/** Areas arrive as decimals ("210.00"); whole numbers lose the zeros. */
+export const area = (m2: string) => faDigits(m2.replace(/\.0+(?!\d)/, '').replace('.', '٫'));
 export const KIND_FA: Record<string, string> = { OPENING: 'مانده‌ی آغاز', CHARGE: 'شارژ', PAYMENT: 'پرداخت', EXPENSE: 'هزینه', REVERSAL: 'سند معکوس', ADJUSTMENT: 'اصلاح' };

@@ -856,10 +856,10 @@
     }
     .months {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      border-radius: 120px 120px 6px 6px;
+      border-radius: 50% 50% 6px 6px / 92px 92px 6px 6px;
     }
     .months::before {
-      border-radius: 112px 112px 3px 3px;
+      border-radius: 50% 50% 3px 3px / 70px 70px 3px 3px;
     }
   }
   /* roles */
@@ -1099,6 +1099,19 @@
   @media (max-width: 600px) {
     #globe text {
       font-size: 34px;
+    }
+    /* keep neighbouring cities' names apart */
+    #globe .c0 {
+      transform: translate(50px, -58px);
+    }
+    #globe .c1 {
+      transform: translate(45px, 0);
+    }
+    #globe .c2 {
+      transform: translate(-50px, 16px);
+    }
+    #globe .c3 {
+      transform: translate(40px, -58px);
     }
     #globe circle[r='4'] {
       r: 8;

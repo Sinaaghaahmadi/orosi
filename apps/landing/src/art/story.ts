@@ -59,7 +59,7 @@ export function storyArt(num: (n: number) => string): StoryArt {
     s += `<g transform="translate(0 ${-lift * sh})">`;
     for (let i = 0; i < n; i++) s += grid(x + i * lw, y + ah + sh, lw, sh);
     s += `<rect x="${x}" y="${y + ah + sh - 2}" width="${w}" height="4" fill="#4a2814"/></g>`;
-    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#sheen)" opacity=".6" clip-path="none"/>`;
+    s += `<path d="${arch.replace('Z', '')}L${x + w} ${y + h}L${x} ${y + h}Z" fill="url(#sheen)" opacity=".6"/>`;
     s += `<path d="${arch.replace('Z', '')}L${x + w} ${y + h}L${x} ${y + h}Z" fill="none" stroke="url(#wood)" stroke-width="${Math.max(4, w * 0.05)}"/><path d="${arch.replace('Z', '')}L${x + w} ${y + h}L${x} ${y + h}Z" fill="none" stroke="#d8b46a" stroke-width="1.2"/>`;
     for (let i = 1; i < n; i++)
       s += `<line x1="${x + i * lw}" y1="${y + ah}" x2="${x + i * lw}" y2="${y + h}" stroke="#4a2814" stroke-width="3"/>`;
@@ -181,7 +181,7 @@ export function storyArt(num: (n: number) => string): StoryArt {
   /* 7 colour room */
   {
     let s = `<defs><radialGradient id="rl" cx=".5" cy=".75" r=".6"><stop offset="0" stop-color="var(--rc)" stop-opacity=".7"/><stop offset="1" stop-color="var(--rc)" stop-opacity="0"/></radialGradient></defs>
-<rect width="500" height="400" fill="#141128"/><rect x="170" y="40" width="160" height="230" fill="var(--rc)" opacity=".85"/>`;
+<rect width="500" height="400" fill="#141128"/><rect x="170" y="100" width="160" height="170" fill="var(--rc)" opacity=".85"/>`;
     for (let r = 0; r < 5; r++)
       for (let c = 0; c < 3; c++)
         s += `<rect x="${170 + c * 53}" y="${100 + r * 34}" width="53" height="34" fill="none" stroke="#d8b46a" stroke-width="2"/><polygon points="${196 + c * 53},${102 + r * 34} ${221 + c * 53},${117 + r * 34} ${196 + c * 53},${132 + r * 34} ${171 + c * 53},${117 + r * 34}" fill="none" stroke="#d8b46a" stroke-width="1.2"/>`;
@@ -196,7 +196,7 @@ export function storyArt(num: (n: number) => string): StoryArt {
   {
     let s =
       `<defs><linearGradient id="dsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1,#0a0c1f)"/><stop offset="1" stop-color="var(--sky2,#26306a)"/></linearGradient></defs>
-<rect width="600" height="500" fill="#18132c"/><rect x="120" y="40" width="360" height="270" fill="url(#dsky)"/><circle id="sun" cx="300" cy="300" r="22" fill="#f4dea2"/>
+<rect width="600" height="500" fill="#18132c"/><path d="M120 115.6C120 66.5 228 47.6 300 40C372 47.6 480 66.5 480 115.6V310H120Z" fill="url(#dsky)"/><clipPath id="dview"><path d="M120 115.6C120 66.5 228 47.6 300 40C372 47.6 480 66.5 480 115.6V310H120Z"/></clipPath><g clip-path="url(#dview)"><circle id="sun" cx="300" cy="300" r="22" fill="#f4dea2"/></g>
 <g id="dsash">` +
       orosi(120, 40, 360, 270, 3, 0) +
       `</g><rect id="dark" width="600" height="500" fill="#05060f" opacity=".5"/>
@@ -204,7 +204,7 @@ export function storyArt(num: (n: number) => string): StoryArt {
 <g id="patches">`;
     for (let i = 0; i < 6; i++)
       s += `<polygon points="${0},0 60,0 40,70 -20,70" fill="${GL[i]}" opacity=".55" transform="translate(${130 + i * 60} 365)"/>`;
-    s += `</g><g id="glow" opacity="0"><rect x="120" y="40" width="360" height="270" fill="#ffd27a" opacity=".25"/></g>`;
+    s += `</g><g id="glow" opacity="0"><path d="M120 115.6C120 66.5 228 47.6 300 40C372 47.6 480 66.5 480 115.6V310H120Z" fill="#ffd27a" opacity=".25"/></g>`;
     A.p8 = s;
   }
 

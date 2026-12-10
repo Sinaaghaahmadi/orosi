@@ -4,7 +4,7 @@ import { TopBar } from '@/components/Shell';
 import { Card, Empty, ErrorNote, Eyebrow, Seal, Skeleton } from '@/components/ui';
 import { YearLattice } from '@/components/YearLattice';
 import { api, type BuildingSummary, type LatticeMonth, type LedgerEntry, type Report } from '@/lib/api';
-import { faDigits, FUND_FA, jalaliDate, KIND_FA, periodLabel, toman, tomanCompact } from '@/lib/format';
+import { accountName, faDigits, FUND_FA, jalaliDate, KIND_FA, periodLabel, toman, tomanCompact } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
 /** OA-10 Building finance: segregated account, FundPanes, YearLattice, monthly report, owner-audience ledger. */
@@ -94,8 +94,8 @@ export default function BuildingPage() {
               <div className="ledger">
                 {ledger.slice(0, 30).map((e) => (
                   <div key={e.id} className="e">
-                    <div className="h"><b>{e.memo}</b><span className="chip neutral">{KIND_FA[e.kind] ?? e.kind}</span></div>
-                    {e.lines.map((l, i) => <div key={i} className="l"><span>{FUND_FA[l.fund]} · {l.account}{l.unitId ? ' · واحد من' : ''}</span><span>{l.debitRial !== '0' ? toman(l.debitRial) : ''}</span><span>{l.creditRial !== '0' ? toman(l.creditRial) : ''}</span></div>)}
+                    <div className="h"><b>{faDigits(e.memo)}</b><span className="chip neutral">{KIND_FA[e.kind] ?? e.kind}</span></div>
+                    {e.lines.map((l, i) => <div key={i} className="l"><span>{FUND_FA[l.fund]} · {accountName(l.account)}{l.unitId ? ' · واحد من' : ''}</span><span>{l.debitRial !== '0' ? toman(l.debitRial) : ''}</span><span>{l.creditRial !== '0' ? toman(l.creditRial) : ''}</span></div>)}
                     <span className="hash">#{e.seq} · {e.hash.slice(0, 12)}</span>
                   </div>
                 ))}

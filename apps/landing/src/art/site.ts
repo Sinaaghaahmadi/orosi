@@ -236,7 +236,7 @@ export function globeSvg(names: string[], tehran: string) {
   }
   C.forEach((c, i) => {
     const [mx, my] = ctrl(c);
-    g += `<path class="arc" pathLength="1" d="M${TH[0]} ${TH[1]}Q${mx} ${my} ${c[0]} ${c[1]}"/><circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#d8b46a"/><text x="${c[0]}" y="${c[1] + 28}" text-anchor="middle" fill="#efe6d2" font-size="17" style="font-family:var(--font-ui);paint-order:stroke;stroke:#080a1a;stroke-width:4px">${names[i]}</text>`;
+    g += `<path class="arc" pathLength="1" d="M${TH[0]} ${TH[1]}Q${mx} ${my} ${c[0]} ${c[1]}"/><circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#d8b46a"/><text class="c${i}" x="${c[0]}" y="${c[1] + 28}" text-anchor="middle" fill="#efe6d2" font-size="17" style="font-family:var(--font-ui);paint-order:stroke;stroke:#080a1a;stroke-width:4px">${names[i]}</text>`;
   });
   g += `<circle cx="${TH[0]}" cy="${TH[1]}" r="18" fill="#e3a628" opacity=".18"/><circle cx="${TH[0]}" cy="${TH[1]}" r="8" fill="#f4dea2"/><text x="${TH[0]}" y="${TH[1] - 24}" text-anchor="middle" fill="#f4dea2" font-size="20" font-weight="700" style="font-family:var(--font-ui);paint-order:stroke;stroke:#080a1a;stroke-width:4px">${tehran}</text><g id="pings"></g><g id="pkt" opacity="0"><circle r="16" fill="#f4dea2" opacity=".18"/><circle r="6" fill="#fff4cf"/></g>`;
   return g;

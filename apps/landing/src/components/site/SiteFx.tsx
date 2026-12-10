@@ -50,7 +50,7 @@ export function SiteFx({ locale }: { locale: string }) {
       year(_, p) {
         const s = seg(p, 0.15, 0.7);
         months.forEach((m, i) =>
-          m.toggleAttribute('data-lit', i < CLOSED_MONTHS && s >= (i + 1) / CLOSED_MONTHS),
+          m.toggleAttribute('data-lit', i < CLOSED_MONTHS && s >= (i + 0.5) / CLOSED_MONTHS),
         );
       },
       roles(el, p) {

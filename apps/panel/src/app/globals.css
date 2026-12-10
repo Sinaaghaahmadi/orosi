@@ -159,3 +159,4 @@ main.screen{padding-top:26px}
 .ostadkar .mono{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--gold)}
 .row .lead{width:42px; height:48px} .row:has(.lead){gap:10px} .row .t{text-wrap:balance}
 .signin h1:not(.wordmark){line-height:2.6; padding-inline:6px}
+.signin .banner{display:block}

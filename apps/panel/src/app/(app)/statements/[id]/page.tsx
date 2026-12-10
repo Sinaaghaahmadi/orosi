@@ -3,7 +3,7 @@ import { use, useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, ErrorNote, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
 import { api, type Statement } from '@/lib/api';
-import { faDigits, jalaliDate } from '@/lib/format';
+import { area, faDigits, jalaliDate } from '@/lib/format';
 
 /** OA-05 Statement detail: every line with its basis and evidence; the closing seal; pay. */
 export default function StatementPage({ params }: { params: Promise<{ id: string }> }) {
@@ -21,7 +21,7 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
           <>
             {s.status === 'OVERDUE' ? <div className="banner crit">شارژ {s.period.label} از {jalaliDate(s.dueDate)} سررسید گذشته است. برای پرداخت یا گفت‌وگو با مدیر ساختمان، از همین‌جا اقدام کنید.</div> : null}
             <Card className="royal">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="lbl cardh">قابل پرداخت</span><StatusChip status={s.status} /></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="lbl cardh">{s.status === 'PAID' ? 'پرداخت‌شده' : 'قابل پرداخت'}</span><StatusChip status={s.status} /></div>
               <Amount rial={s.amountRial} size="hero" />
               <span className="lbl">مهلت پرداخت: {jalaliDate(s.dueDate, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
             </Card>
@@ -29,7 +29,7 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
               <span className="lbl cardh">ریز شارژ</span>
               <div className="list">
                 {s.lines.map((l, i) => (
-                  <Row key={i} title={l.label} sub={l.basis} trailing={<><Amount rial={l.amountRial} size="table" /><span className="ev">{Array.from({ length: l.evidenceCount }, (_, k) => <i key={k}>سند</i>)}</span></>} />
+                  <Row key={i} title={l.label} sub={area(l.basis)} trailing={<><Amount rial={l.amountRial} size="table" /><span className="ev">{Array.from({ length: l.evidenceCount }, (_, k) => <i key={k}>سند</i>)}</span></>} />
                 ))}
               </div>
             </Card>

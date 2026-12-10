@@ -76,7 +76,7 @@ export default function ClosePage() {
             ) : (
               <Card className="sunk">
                 <b>این کار برگشت‌ناپذیر است.</b>
-                <span className="lbl">دفتر این دوره هش می‌شود، دوره قفل می‌شود و برای هر واحد یک صورت‌حساب تغییرناپذیر صادر می‌شود (مهلت پرداخت: ۱۵ ماه بعد).</span>
+                <span className="lbl">دفتر این دوره هش می‌شود، دوره قفل می‌شود و برای هر واحد یک صورت‌حساب تغییرناپذیر صادر می‌شود (مهلت پرداخت: روز پانزدهم ماه بعد).</span>
                 <button className="btn sec" type="button" autoFocus onClick={() => setConfirm(false)}>انصراف</button>
                 <button className="btn" type="button" disabled={busy} onClick={() => void close()}>{busy ? '…' : 'قفل کردن دوره'}</button>
               </Card>

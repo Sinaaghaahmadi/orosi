@@ -495,7 +495,11 @@
     line-height: 1.9;
   }
   .src ol {
+    list-style-type: persian;
     padding-inline-start: 20px;
+  }
+  html[lang="en"] & .src ol {
+    list-style-type: decimal;
   }
   .src a {
     color: var(--mute);
