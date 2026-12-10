@@ -1,342 +1,682 @@
 {
- "nav": {
-  "home": "Orosi, home",
-  "sections": "Site sections",
-  "links": "Links",
-  "what": "What Orosi is",
-  "name": "Name and mark",
-  "month": "A month with Orosi",
-  "buildings": "Buildings",
-  "lang": "Language",
-  "signin": "Sign in"
- },
- "cta": {
-  "talk": "Let’s talk",
-  "month": "A month with Orosi",
-  "see": "See the example",
-  "name": "The name and the mark",
-  "allb": "All buildings",
-  "home": "Back to the home page"
- },
- "hero": {
-  "aria": "Introducing Orosi",
-  "eyebrow": "For Tehran’s residential towers",
-  "medAria": "The Orosi medallion: a circle, a three-by-three lattice and one lit pane at the centre",
-  "tag": "Every rial, in plain sight.",
-  "sub": "Orosi keeps a building’s accounts clear for everyone who lives there.",
-  "cue": "Raise the sash to enter"
- },
- "what": {
-  "eb": "Part one",
-  "h": "What is Orosi?",
-  "1": "One platform for running a residential tower.",
-  "2": "Service charges, funds and expenses, in the building’s own account.",
-  "3": "Repairs, guests and deliveries, each with a set time and a named person.",
-  "4": "And a report any owner, anywhere, can follow down to the document.",
-  "knotsAria": "A wooden lattice assembling knot by knot as you scroll",
-  "cap": "Joinery without nails: each piece holds the next. Orosi is built the same way."
- },
- "why": {
-  "eb": "Part two",
-  "h": "How is it different?",
-  "lead": "Ordinary apps calculate and collect. Orosi builds trust, with six promises."
- },
- "pr": {
-  "1": "A separate account, in the building’s name.",
-  "2": "No expense is recorded without evidence.",
-  "3": "Large expenses need several signatures.",
-  "4": "An accountant closes every month.",
-  "5": "No entry is ever erased or edited.",
-  "6": "Open to all, private to each unit."
- },
- "mt": {
-  "eb": "Example",
-  "h": "One month in Example Tower.",
-  "p": "Thirty days, six moments. See what Orosi does in a month."
- },
- "nt": {
-  "eb": "Name and mark",
-  "h": "Orosi: a window that lets light in and keeps strangers’ eyes out.",
-  "p": "The story of the name, and the meaning of every line in the mark.",
-  "time": "09:00",
-  "date": "Dec 27, 2026",
-  "app": "Orosi · now",
-  "sub": "The Azar 1405 report is published"
- },
- "rit": {
-  "h": "Orosi rituals",
-  "lead": "Three fixed moments in every Orosi building.",
-  "1w": "Opening",
-  "1h": "Day one, with the board",
-  "1": "The opening balance is recorded with everyone’s signature, and the building’s account manager is introduced by name.",
-  "2w": "Orosi Hour",
-  "2h": "One fixed moment each month",
-  "2": "The report is always published on the morning of a set day. The message is one sentence: “Azar is in plain sight.”",
-  "3w": "The Orosi plaque",
-  "3h": "A plaque by the entrance",
-  "3": "After three consecutive months closed without dispute, the building receives a brass plaque. The next buyer and tenant see it too.",
-  "plate": "This building’s accounts are in plain sight.",
-  "plateAria": "The Orosi plaque",
-  "1c": "The opening-balance sheet: three signatures and the Orosi seal",
-  "2c": "The Orosi Hour notification, on the morning of the sixth each month",
-  "3c": "The brass Orosi plaque, beside the building entrance",
-  "f1a": "The opening-balance sheet with three signatures and a seal",
-  "f2a": "A phone lock screen with the Orosi Hour notification",
-  "f3a": "The brass Orosi plaque on a wall beside a wooden door"
- },
- "ob": {
-  "title": "Opening balance",
-  "date": "Sep 23, 2026 · Example Tower",
-  "s1": "Board chair",
-  "s2": "Board member",
-  "s3": "Accountant"
- },
- "bt": {
-  "eb": "Buildings",
-  "h": "Orosi buildings",
-  "p": "Tehran’s high-end residential towers, with dozens of units and large funds."
- },
- "aw": {
-  "h": "From Tehran, or anywhere else.",
-  "lead": "Orosi shows owners abroad the same report and the same evidence, in their language and on their calendar.",
-  "1h": "An English interface",
-  "1": "Gregorian dates beside the fiscal month; times in Tehran and in your own time zone.",
-  "2h": "Sign in without an Iranian SIM",
-  "2": "Passkey, authenticator app or an email code.",
-  "3h": "A proxy payer and remote voting",
-  "3": "Someone you trust pays; the owner votes in person.",
-  "boxH": "هر ریال، روشن.",
-  "boxP": "حساب ساختمان جدا می‌ماند. هر هزینه سندش را دارد. هر ماه پیش از انتشار به دست حسابدار بسته می‌شود. و همه‌ی این‌ها برای هر مالک، هر جا که باشد، دیدنی است."
- },
- "tk": {
-  "h": "Let’s talk.",
-  "lead": "If you manage, sit on the board of, or are developing a residential tower, leave a number. We call within three working days.",
-  "s1h": "First conversation",
-  "s1": "Your building, the number of units, and how charges and services are run today.",
-  "s2h": "Preparation",
-  "s2": "The building’s own account, units and owners, charge rules and the approval policy.",
-  "s3h": "Opening",
-  "s3": "An in-person start with the board and the first monthly report.",
-  "fName": "Building name",
-  "req": "(required)",
-  "fUnits": "Number of units",
-  "fArea": "Neighbourhood",
-  "fPhone": "Mobile number",
-  "hint": "For the first call only. Orosi never asks for passwords or card details.",
-  "role": "I manage, sit on the board of, or am developing this building.",
-  "send": "Leave my number",
-  "doneH": "Your number is recorded.",
-  "done": "Orosi will call you within three working days."
- },
- "ft": {
-  "motto": "A home’s accounts, as clear as an orosi.",
-  "place": "Tehran · 2026",
-  "draft": "Introductory draft. Name and mark pending registration."
- },
- "nm": {
-  "eb": "Name and mark",
-  "sub": "A window that was not only a window.",
-  "wallCap": "Lattice shadow on plaster, morning",
-  "winAria": "Line drawing of an orosi window with three sashes, wooden lattice and coloured glass; the middle sash is raised and a courtyard with a pool and two cypresses shows through",
-  "s1": "In the old houses of Iran, between the room and the courtyard, there was a window that ran from floor to ceiling.",
-  "s2": "A lattice of wood, joined without nails or glue, that let light into the house and kept strangers’ eyes out.",
-  "s3": "Above it, panes of lapis and amber coloured the morning light and spilled it over the carpet.",
-  "s4": "When you raised its sash, the room joined the courtyard.",
-  "name": "It was called an orosi.",
-  "nameH": "The name",
-  "name1": "The architect Pirnia reads the word as Persian, meaning “open”. Some dictionaries trace it to “Rus”. We take the first reading as the brand’s, and do not hide the second.",
-  "name2": "By either reading, an orosi is a window that opens. That is what we do with a building’s accounts.",
-  "lesH": "Five lessons from the window",
-  "lesL": "What the window did, the product does.",
-  "l1a": "The glass",
-  "l1b": "Lets light in, not strangers’ eyes.",
-  "l1c": "The building’s accounts are clear to every owner; each person’s details stay private.",
-  "l2a": "Joinery without nails",
-  "l2b": "No piece carries the load alone.",
-  "l2c": "No signature stands alone; large expenses need several approvals.",
-  "l3a": "The drawing before the wood",
-  "l3b": "The pattern is drawn on paper first.",
-  "l3c": "Evidence before payment; no expense is recorded without an invoice.",
-  "l4a": "The rising sash",
-  "l4b": "Opens without taking anyone’s place.",
-  "l4c": "Service without intrusion; unseen until needed.",
-  "l5a": "Facing the courtyard",
-  "l5b": "Between the private room and the shared yard.",
-  "l5c": "Between the unit and the common areas, where private life and shared property meet.",
-  "markH": "The mark: the Orosi medallion",
-  "markL": "A circle, a three-by-three lattice, and one lit pane at the centre.",
-  "m1h": "The circle",
-  "m1": "A seal and a medal. Wholeness and accountability.",
-  "m2h": "The lattice",
-  "m2": "Joinery without nails, and the lines of a ledger. Each knot is an approval.",
-  "m3h": "The lit pane",
-  "m3": "Light passing through a document. Always one, because it marks one plain truth, not an ornament.",
-  "geoH": "The geometry of the mark",
-  "geoL": "Base unit u. Ring 2u, lines 1.5u, knots 3u, pane 12u. The inner diameter of 36u divides into exactly three equal bands: nine cells, and only the middle one lit.",
-  "geoAria": "Technical drawing of the medallion with measurements",
-  "verH": "Versions",
-  "verL": "From a 16-pixel icon to a brass plaque.",
-  "v1": "Primary",
-  "v2": "Dark",
-  "v3": "Lapis",
-  "v4": "Mono",
-  "v5": "Reduced",
-  "motH": "The mark in motion",
-  "motL": "The ring is drawn, the knots close, the pane lights, the name rises. About three seconds; only on first launch.",
-  "replay": "Play again",
-  "mo1": "Ring · 0.9 s",
-  "mo2": "Knots · 0.8 s",
-  "mo3": "Pane · 0.6 s",
-  "mo4": "Name · 0.6 s",
-  "palH": "Colour and type",
-  "palL": "Four colours, two typefaces, three lines.",
-  "c1": "Plaster",
-  "c2": "Ink",
-  "c3": "Lapis",
-  "c4": "Amber",
-  "type": "Vazirmatn for Persian, Inter for Latin. Persian numerals throughout.",
-  "q1": "Every rial, in plain sight.",
-  "q2": "Light, not exposure.",
-  "q3": "No knot stands alone."
- },
- "mo": {
-  "eb": "Example Tower · 64 units",
-  "h": "One month in Example Tower.",
-  "lead": "Thirty days, six moments. The data is a fixture.",
-  "phoneAria": "An Orosi app screen in a phone frame",
-  "note": "Every screen exists in the approved product design."
- },
- "b1": {
-  "d": "Nov 27, 09:00",
-  "h": "Orosi Hour.",
-  "p": "The Aban report is published and every unit receives its statement, itemised. Each line carries its own evidence.",
-  "q": "Every line with evidence"
- },
- "b2": {
-  "d": "Nov 28",
-  "h": "Paid in a minute.",
-  "p": "Through the bank gateway, straight into the building’s own account. The receipt lands in the ledger at once.",
-  "q": "The building’s account, not a personal one"
- },
- "b3": {
-  "d": "Dec 1",
-  "h": "The water pump fails.",
-  "p": "The manager records the repair with an invoice and two quotes. The board approves with two signatures; whoever recorded it cannot approve it.",
-  "q": "No knot stands alone"
- },
- "b4": {
-  "d": "Dec 9",
-  "h": "A kitchen tap drips.",
-  "p": "The request is logged in the app, with a four-hour response time and a named person. Near the deadline, Orosi follows up itself.",
-  "q": "A set time, a real person"
- },
- "b5": {
-  "d": "Dec 10",
-  "h": "The assembly, from Tehran and Toronto.",
-  "p": "The lobby-renovation vote is open. Each owner votes with their own weight, from anywhere. The result and the minutes stay linked to the approved expense.",
-  "q": "A vote from anywhere"
- },
- "b6": {
-  "d": "Dec 27, 09:00",
-  "h": "Azar is in plain sight.",
-  "p": "The accountant has closed Azar and the report goes out. Azar’s pane lights up in the app, and every owner sees exactly what the board sees.",
-  "q": "A closed month is never rewritten"
- },
- "fx": {
-  "bldg": "Example Tower",
-  "unit": "Unit 1204",
-  "stmtAban": "Statement · Aban 1405",
-  "due": "Due",
-  "amt": "4,850,000 Toman",
-  "dueDate": "Due Dec 6, 2026",
-  "payBtn": "Pay 4,850,000 Toman",
-  "closedBy": "Closed by the accountant · Nov 26",
-  "li1": "Operating share",
-  "li1s": "By area, 210 m²",
-  "li1a": "3,150,000",
-  "li2": "Reserve contribution",
-  "li2s": "Per assembly resolution",
-  "li2a": "1,200,000",
-  "li3": "Lift service",
-  "li3s": "Equal split",
-  "li3a": "500,000",
-  "askLine": "Ask about a line",
-  "payTitle": "Payment",
-  "payOk": "Your payment is recorded.",
-  "payTo": "To Example Tower’s account · Sample Bank",
-  "payTime": "Nov 28, 2026 · 10:32 Tehran",
-  "viewLedger": "View in ledger",
-  "expTitle": "Water-pump repair",
-  "expAmt": "180,000,000 Toman",
-  "evidence": "Evidence (3): invoice and 2 photos",
-  "apprTitle": "Expense approval",
-  "appr": "1 of 2 approvals",
-  "firstAppr": "First approval: board chair · Dec 1, 09:15",
-  "knot": "No knot stands alone.",
-  "approveBtn": "Approve with passkey",
-  "rejectBtn": "Decline, with a reason",
-  "makerNote": "The maker of this expense (the building manager) cannot approve it.",
-  "svcTitle": "Plumbing repair",
-  "slaAt": "At risk · 48 minutes left",
-  "assignee": "Facilities · Navid",
-  "assigneeS": "Committed response time: 4 hours",
-  "t1": "Request recorded",
-  "t1s": "Dec 9 · 10:00",
-  "t2": "Assigned to facilities",
-  "t2s": "Dec 9 · 10:12",
-  "t3": "In progress",
-  "t3s": "Dec 9 · 11:30",
-  "svcAsk": "Message the building manager",
-  "voteTitle": "Vote",
-  "voteOpen": "Open",
-  "voteQ": "Renovate the lobby according to the first quote?",
-  "yes": "In favour",
-  "no": "Against",
-  "abstain": "Abstain",
-  "weight": "Your voting weight",
-  "weightV": "2.4%",
-  "deadline": "Deadline",
-  "deadlineV": "Dec 11, 18:00 Tehran · 09:30 Toronto",
-  "particSoFar": "Turnout so far",
-  "particSoFarV": "41%",
-  "castVote": "Cast vote",
-  "lightAzar": "Azar is in plain sight.",
-  "lightAzarS": "The Azar 1405 report is published · closed by the accountant on Dec 26",
-  "yearLat": "Year lattice",
-  "panesL": "Panes · Building funds",
-  "p1": "412.7M",
-  "p1l": "Operating",
-  "p2": "2.41B",
-  "p2l": "Reserve",
-  "p3": "95M",
-  "p3l": "Special",
-  "sealAzar": "Closed · Azar 1405",
-  "tabHome": "Home",
-  "tabStmt": "Statements",
-  "tabAi": "Roshana",
-  "tabBldg": "Building",
-  "tabSvc": "Services"
- },
- "bd": {
-  "eb": "Buildings",
-  "h": "The towers Orosi is built for.",
-  "lead": "Tehran’s high-end residential towers: dozens of units, a large reserve fund and owners who live far away. For each one we drew the floors.",
-  "skyAria": "Skyline of seventeen towers, each with its number of floors",
-  "skyCap": "Seventeen towers, from 11 to 37 floors. The floors are drawn as lines.",
-  "filterAria": "Choose a neighbourhood",
-  "all": "All",
-  "floors": "floors",
-  "units": "units",
-  "na": "Floor count not in public sources",
-  "fdEb": "Founders’ wall",
-  "fdH": "Room for the first ten.",
-  "fdP": "The first ten towers, with their permission, keep their names here and receive the Orosi plaque before anyone else.",
-  "slot": "Your building’s name",
-  "badgeH": "The Orosi plaque for your building",
-  "badgeP": "After three consecutive months closed without dispute, the brass plaque goes up by the entrance. It belongs to the building, not to people, and is renewed each year."
- },
  "meta": {
   "title": "Orosi",
-  "desc": "A building’s accounts, in plain sight for everyone who lives there."
+  "desc": "Orosi runs the funds, the spending and the daily life of luxury towers in one place. Every rial in plain sight."
+ },
+ "site": {
+  "nav": {
+   "home": "Orosi",
+   "sections": "Site sections",
+   "charge": "Charges",
+   "ledger": "Ledger",
+   "seals": "Expenses",
+   "year": "Reports",
+   "roles": "Three views",
+   "plaque": "Plaque",
+   "tale": "The story",
+   "invite": "Request invitation",
+   "signin": "Sign in",
+   "other": "فا"
+  },
+  "hero": {
+   "h": "A building worthy of you, accounts worthy of the building",
+   "lead": "Orosi runs the funds, the spending and the daily life of luxury towers in one place. Every rial is in plain sight: for the manager, the board, the resident, and the owner thousands of kilometres away.",
+   "cta": "Request an invitation",
+   "how": "See how it works",
+   "aria": "An orosi window of coloured glass whose sash rises as you scroll",
+   "hint": "Scroll",
+   "story": [
+    "The orosi was the sash window of Iran’s palaces and great houses: its sash slid up and the hall opened onto the garden.",
+    "Its coloured glass broke the light and left no corner of the house in the dark.",
+    "We brought that same light to a building’s accounts. The window is up; now everything can be seen."
+   ]
+  },
+  "tower": {
+   "kicker": "Charges and funds",
+   "h": "Every unit that pays lights a window",
+   "lead": "Charges go out with a single command, and the receipt arrives the same moment.",
+   "aria": "A neoclassical stone tower in Tehran with the Alborz behind it; each unit’s windows light up as its charge is paid",
+   "cap": "of Azar’s charges collected",
+   "minis": [
+    [
+     "24",
+     "units"
+    ],
+    [
+     "9–36M",
+     "each unit’s share"
+    ],
+    [
+     "432M",
+     "month’s charges"
+    ]
+   ],
+   "fundsCap": "Three funds, three separate accounts",
+   "funds": [
+    [
+     "Operating",
+     "120M toman"
+    ],
+    [
+     "Capital works",
+     "480M toman"
+    ],
+    [
+     "Depreciation",
+     "260M toman"
+    ]
+   ]
+  },
+  "ledger": {
+   "kicker": "The journal",
+   "h": "A ledger with no eraser",
+   "lead": "No line is ever deleted or edited. A mistake is corrected by a reversal entry, and both stay forever.",
+   "badge": "The bank account is in the building’s name, not the manager’s",
+   "title": "Building ledger, Azar 1405",
+   "note": " · reversed, entry 1049",
+   "lock": "Sealed by the building’s accountant, 5 Dey 1405",
+   "rows": [
+    [
+     "1 Azar",
+     "Azar charges, 24 units",
+     "Operating",
+     "+432,000,000"
+    ],
+    [
+     "3 Azar",
+     "Lift servicing",
+     "Operating",
+     "−28,000,000"
+    ],
+    [
+     "8 Azar",
+     "Concierge and guards’ wages",
+     "Operating",
+     "−145,000,000"
+    ],
+    [
+     "12 Azar",
+     "Lobby stone renewal",
+     "Capital",
+     "−96,000,000"
+    ],
+    [
+     "14 Azar",
+     "Roof garden upkeep",
+     "Operating",
+     "−18,000,000"
+    ],
+    [
+     "16 Azar",
+     "Pool cleaning",
+     "Operating",
+     "−24,000,000"
+    ],
+    [
+     "18 Azar",
+     "Boiler room gas",
+     "Operating",
+     "−46,000,000"
+    ],
+    [
+     "19 Azar",
+     "Reversal 1049: duplicate of 16 Azar",
+     "Operating",
+     "+24,000,000"
+    ]
+   ]
+  },
+  "seals": {
+   "kicker": "Expense approval",
+   "h": "Large expenses take three seals",
+   "lead": "Over the limit? Nothing is paid until three seals are pressed.",
+   "tiles": [
+    "No invoice, no expense",
+    "The board sets the limit",
+    "A refusal needs a reason too"
+   ],
+   "paid": "Paid",
+   "title": "Boiler burner replacement",
+   "doc": "Expense 1052 · Capital works fund",
+   "amount": "380,000,000 toman",
+   "attached": "Pro forma and three price quotes attached",
+   "who": [
+    "Manager",
+    "Board",
+    "Accountant"
+   ],
+   "wax": [
+    "MANAGER · OROSI",
+    "BOARD · OROSI",
+    "ACCOUNTANT · OROSI"
+   ]
+  },
+  "year": {
+   "kicker": "Monthly report",
+   "h": "Twelve months, twelve panes",
+   "lead": "On the sixth morning of each month, the previous month’s report is published to everyone. Tap any month.",
+   "legend": [
+    "Closed",
+    "This month",
+    "Ahead"
+   ],
+   "months": [
+    "Farvardin",
+    "Ordibehesht",
+    "Khordad",
+    "Tir",
+    "Mordad",
+    "Shahrivar",
+    "Mehr",
+    "Aban",
+    "Azar",
+    "Dey",
+    "Bahman",
+    "Esfand"
+   ],
+   "signs": [
+    "Aries",
+    "Taurus",
+    "Gemini",
+    "Cancer",
+    "Leo",
+    "Virgo",
+    "Libra",
+    "Scorpio",
+    "Sagittarius",
+    "Capricorn",
+    "Aquarius",
+    "Pisces"
+   ],
+   "signOf": "{s}",
+   "closedH": "{m} 1405 report, {s}",
+   "closedBy": "Closed by the accountant, published on the morning of 6 {n}",
+   "in": "In",
+   "out": "Out",
+   "gap": "Discrepancy",
+   "zero": "None",
+   "carry": "Carried forward",
+   "amt": "{v}M toman",
+   "closedNote": "Each resident sees their own unit’s share separately. Sample figures.",
+   "nowH": "{m} 1405, {s}, in progress",
+   "nowSt": "The ledger is open; it closes after the month ends",
+   "issued": "Charges issued",
+   "collected": "Collected to date",
+   "waiting": "Expenses awaiting seals",
+   "docs": "2 entries",
+   "nowNote": "Sample figures.",
+   "nextH": "{m} 1405, {s}",
+   "nextSt": "Not here yet",
+   "nextNote": "This month’s pane lights up when the accountant closes its ledger."
+  },
+  "roles": {
+   "kicker": "Three views, one account",
+   "h": "Each from their own window",
+   "lead": "The building’s account is open to everyone; a unit’s account, only to its owner.",
+   "panes": [
+    {
+     "h": "Manager",
+     "sub": "and the board",
+     "li": [
+      "Issue the month’s charges with one command",
+      "Multi-signature expense approval",
+      "Invite residents by SMS and set their roles",
+      "Assembly reports ready, no Excel"
+     ]
+    },
+    {
+     "h": "Resident",
+     "sub": "tenant or owner-occupier",
+     "li": [
+      "Their own unit’s statement, nothing more",
+      "Online payment, instant receipt",
+      "Repair requests with a slot and a name",
+      "Guests and parcels at a set time"
+     ]
+    },
+    {
+     "h": "Owner",
+     "sub": "in Tehran or across the world",
+     "li": [
+      "See every rial, from anywhere",
+      "English edition with Gregorian dates",
+      "Sign in with a passkey",
+      "Vote in the assembly remotely"
+     ]
+    }
+   ]
+  },
+  "abroad": {
+   "kicker": "Owners far from home",
+   "h": "A home in Elahieh, an owner in Toronto",
+   "lead": "From anywhere in the world: pay, vote, read the report. Live, right now.",
+   "aria": "Messages travelling between Tehran and the owners’ cities",
+   "live": "Right now in the example tower",
+   "tehran": "Tehran",
+   "cities": [
+    "Toronto",
+    "Vancouver",
+    "London",
+    "Hamburg",
+    "Dubai",
+    "Sydney"
+   ],
+   "events": [
+    [
+     "Unit 12 paid the Dey charge",
+     "18,000,000 toman · Toronto"
+    ],
+    [
+     "Azar report reached the owner of unit 7",
+     "London · in English, Gregorian dates"
+    ],
+    [
+     "Vote on the lift renewal recorded",
+     "Dey assembly · Dubai"
+    ],
+    [
+     "Official payment receipt issued",
+     "Vancouver · unit 19"
+    ],
+    [
+     "Board member sealed the burner expense",
+     "Hamburg · entry 1052"
+    ],
+    [
+     "Passkey sign-in to view Dey’s ledger",
+     "Sydney · unit 4"
+    ]
+   ],
+   "facts": [
+    [
+     "English interface",
+     "Gregorian dates and bilingual amounts"
+    ],
+    [
+     "Sign in without a password",
+     "Passkey, authenticator app or email code"
+    ],
+    [
+     "Pay from abroad",
+     "Through a trusted proxy, with an official receipt"
+    ],
+    [
+     "Vote in the assembly",
+     "The vote always stays with the owner, never the proxy"
+    ]
+   ]
+  },
+  "plaque": {
+   "kicker": "The building’s mark",
+   "h": "Three clean months, one brass plaque",
+   "path": [
+    "Mehr",
+    "Aban",
+    "Azar",
+    "Plaque"
+   ],
+   "lead": "A mark beside the front door that a future buyer will see too.",
+   "ritualH": "The opening-day ritual",
+   "ritual": "The first balance is recorded with the board’s signatures, and the accountant is introduced to the residents.",
+   "brass": [
+    "This building keeps clear accounts",
+    "اُرُسی",
+    "No discrepancies since autumn 1405"
+   ]
+  },
+  "invite": {
+   "kicker": "By invitation",
+   "h": "Orosi is not for every building",
+   "lead": "We take on only a few new buildings each month, so each one is set up with care.",
+   "steps": [
+    [
+     "First conversation.",
+     "We call within three working days."
+    ],
+    [
+     "Setup.",
+     "A separate account, residents’ access, charge rules and approval limits."
+    ],
+    [
+     "The opening session and the first monthly report.",
+     ""
+    ]
+   ],
+   "formH": "Request an invitation",
+   "name": "Building name",
+   "units": "Number of units",
+   "area": "Neighbourhood",
+   "phone": "Mobile number",
+   "role": "I manage, sit on the board of, or am developing this building",
+   "send": "Send request",
+   "missing": "Please complete: ",
+   "missName": "building name",
+   "missUnits": "number of units",
+   "missPhone": "a valid mobile number",
+   "missRole": "your role",
+   "sep": ", ",
+   "doneName": "{v}",
+   "done": "Your request draft is ready. This is a preview and the form is not connected yet.",
+   "again": "Edit request"
+  },
+  "tale": {
+   "h": "The story of the orosi",
+   "lead": "Four centuries ago, in Safavid halls, a wooden window of coloured glass slid up and gave light its colours. Read the story of this Iranian emblem: from its name and its craftsmen to the day it came home again.",
+   "cta": "Read the story of the orosi"
+  },
+  "foot": {
+   "line": "A building’s accounts, clear as light through an orosi. Tehran, 2026",
+   "made": "Made with",
+   "heart": "love",
+   "by": "by Iranians around the world"
+  }
+ },
+ "story": {
+  "title": "The story of the orosi",
+  "lead": "The tale of a window that coloured the light in Iranian homes for four centuries, from Safavid halls to today’s towers.",
+  "desc": "The tale of a window that coloured the light in Iranian homes for four centuries, from Safavid halls to today’s towers.",
+  "back": "Back to Orosi",
+  "tocLabel": "Chapters",
+  "toc": [
+   {
+    "href": "#c1",
+    "t": "House and light"
+   },
+   {
+    "href": "#c2",
+    "t": "The name"
+   },
+   {
+    "href": "#c3",
+    "t": "Safavid"
+   },
+   {
+    "href": "#c4",
+    "t": "Qajar"
+   },
+   {
+    "href": "#c5",
+    "t": "The parts"
+   },
+   {
+    "href": "#c6",
+    "t": "The knot"
+   },
+   {
+    "href": "#c7",
+    "t": "Colours"
+   },
+   {
+    "href": "#day",
+    "t": "One day"
+   },
+   {
+    "href": "#c9",
+    "t": "Silence"
+   },
+   {
+    "href": "#today",
+    "t": "Today"
+   }
+  ],
+  "c1": {
+   "no": "1",
+   "label": "Chapter one",
+   "h": "A house that faced its courtyard",
+   "p": [
+    "In the dry, sunlit cities of the Iranian plateau, a house turned its back on the street and gave its heart to the courtyard: a pool in the middle, garden beds, and rooms all around. The sun of this land is generous and sometimes merciless; the Iranian architect had to find a way to let the light in without its sting.",
+    "The answer appeared in the loveliest room of the house: the hall, or shah-neshin, whose courtyard wall was one continuous window. A wooden window, full of geometric knots and coloured glass, whose sashes slid up and joined the hall to the courtyard. Its name was orosi."
+   ],
+   "cap": "An Iranian courtyard house; the hall with its orosi faces the pool.",
+   "aria": "An Iranian courtyard house with a pool and a hall that has an orosi"
+  },
+  "c2": {
+   "no": "2",
+   "label": "Chapter two",
+   "h": "One name, three accounts",
+   "p": [
+    "No one knows for certain where “orosi” comes from. Three accounts survive in the books, and each lights a corner of this window’s identity."
+   ],
+   "cards": [
+    {
+     "h": "A door that opens upward",
+     "p": "The Dehkhoda dictionary defines orosi as a kind of door that opens vertically: those sliding sashes that rise and open the hall to the courtyard."
+    },
+    {
+     "h": "Oros, meaning Russian",
+     "p": "Dehkhoda gives another meaning too: orosi as Russian, as in “orosi sugar”. Some say the glass, or the manner of the window, arrived from Russia and took its name from there."
+    },
+    {
+     "h": "Open and wide",
+     "p": "Mohammad Karim Pirnia, the father of Iranian architectural history, held the word to be Persian and to mean “open”: a room that becomes wide and open when its sashes rise."
+    }
+   ],
+   "quote": "«تو چو بحری، همه سیل‌اند و فرات و ارسی»",
+   "quoteBy": "Rumi, Divan-e Shams, ghazal 2864. In old poetry “Aras” is the name of a river, centuries before a window took the name."
+  },
+  "c3": {
+   "no": "3",
+   "label": "Chapter three",
+   "h": "Isfahan and its precious glass",
+   "p": [
+    "The oldest orosis we know come from the Safavid age. In those centuries flat coloured glass was a rare commodity. Scholars write that the Safavid shahs, Shah Abbas among them, loved glass, and that master glassmakers came to Iran from Venice.",
+    "Coloured glass was so costly that the orosi became a sign of rank: found only in palaces and the houses of nobles and governors. From the very beginning, the orosi was the window of the great."
+   ],
+   "cap": "A glass furnace and the Isfahan sky; metal oxides gave the glass its colour.",
+   "aria": "A furnace melting coloured glass, with an Isfahan dome behind it"
+  },
+  "c4": {
+   "no": "4",
+   "label": "Chapter four",
+   "h": "Qajar, the age of splendour",
+   "p": [
+    "The orosi reached its height in the Qajar era. Sashes multiplied, knots grew more intricate and glass more colourful. The halls of Golestan Palace and Shams-ol-Emareh in Tehran, Zinat-ol-Molk House in Shiraz, Dowlatabad Garden in Yazd and the great houses of Kashan and Isfahan are known by their orosis.",
+    "At Shah Cheragh in Shiraz, Qajar orosis sit beside mirror work; light passes through the coloured glass, breaks on thousands of mirror shards and drowns the space in colour."
+   ],
+   "cap": "A Qajar hall: a five-sash orosi, a coloured frieze and the glitter of mirror work.",
+   "aria": "A Qajar hall with a large five-sash orosi and mirror work"
+  },
+  "c5": {
+   "no": "5",
+   "label": "Chapter five",
+   "h": "The anatomy of an orosi",
+   "p": [
+    "Every orosi is made of parts that have names of their own. Tap a name to see its place on the window."
+   ],
+   "aria": "A numbered diagram of the parts of an orosi",
+   "parts": [
+    {
+     "h": "Katibeh, the frieze",
+     "p": "The fixed upper part, arched or triangular, usually filled with coloured glass."
+    },
+    {
+     "h": "Kolah, the cap",
+     "p": "The horizontal beam that parts the fixed frieze from the moving sashes."
+    },
+    {
+     "h": "Lengeh, the sashes",
+     "p": "The lower sliding parts that move up and down; from one sash to several."
+    },
+    {
+     "h": "Tonokeh, the panel",
+     "p": "The fine wooden framing that holds the glass; the home of the knotwork."
+    },
+    {
+     "h": "Bazu, the post",
+     "p": "The upright wooden columns that divide the orosi into equal bays."
+    },
+    {
+     "h": "Rukub, the runner",
+     "p": "Thin strips beside the post that form the groove the sash slides in."
+    },
+    {
+     "h": "Pakhor, the sill",
+     "p": "The lowest beam, resting on the floor, some ten to fifteen centimetres high."
+    },
+    {
+     "h": "Chefte-rizeh, the latch",
+     "p": "The small catch that holds a raised sash in place."
+    }
+   ]
+  },
+  "c6": {
+   "no": "6",
+   "label": "Chapter six",
+   "h": "An art without nails or glue",
+   "p": [
+    "The wonder of the orosi is its gereh-chini, the joinery of knots. The master drew the pattern in geometry on paper, cut hundreds of small pieces of wood and locked them together with tongue and groove; no nails, no glue. The glass sat in grooves in those same pieces.",
+    "The wood followed the climate: damp-resistant timber in the humid north, mostly plane wood in the dry centre and south. The patterns carried meaning too: star knots, floral arabesques, and the jegheh, drawn from the cypress, the emblem of freedom."
+   ],
+   "cap": "Piece by piece they lock together until an eight-pointed knot is complete.",
+   "aria": "Pieces of wood forming a star knot"
+  },
+  "c7": {
+   "no": "7",
+   "label": "Chapter seven",
+   "h": "The language of colours",
+   "p": [
+    "Orosi glass was mostly red, lapis blue, green and yellow. The colours were not only for beauty: they took the edge off the sun and gave the room a gentle light. Stories say coloured light kept insects away, and that each colour gave the room a mood."
+   ],
+   "cap": "Choose a colour to change the light of the room.",
+   "aria": "A room whose light changes with the chosen glass colour",
+   "colors": [
+    {
+     "h": "Red",
+     "p": "Warm and passionate; in winter it made the room seem warmer."
+    },
+    {
+     "h": "Lapis",
+     "p": "Calm and deep; it soothed the fierce summer sun."
+    },
+    {
+     "h": "Green",
+     "p": "The colour of gardens and life; it tied the room to the courtyard and its trees."
+    },
+    {
+     "h": "Yellow",
+     "p": "The colour of sun and gold; it brought the warmth of light indoors without its burn."
+    }
+   ]
+  },
+  "day": {
+   "no": "8",
+   "label": "Chapter eight",
+   "h": "One day in the shah-neshin",
+   "p": [],
+   "aria": "A hall where patches of coloured light move across the carpet as the day passes",
+   "hours": [
+    {
+     "h": "Dawn.",
+     "p": "The sashes are down and the hall is still in shadow. The old lady of the house lights the samovar."
+    },
+    {
+     "h": "Morning.",
+     "p": "The sun climbs from behind the roof and the first patches of red and lapis fall on the carpet."
+    },
+    {
+     "h": "Noon.",
+     "p": "The sun is fierce, but the glass takes its edge. Children play on the coloured patterns."
+    },
+    {
+     "h": "Afternoon.",
+     "p": "The sashes go up and the breeze off the pool enters the hall. Guests arrive."
+    },
+    {
+     "h": "Night.",
+     "p": "Lamps are lit and now the orosi glows from outside: a coloured lantern facing the courtyard."
+    }
+   ]
+  },
+  "c9": {
+   "no": "9",
+   "label": "Chapter nine",
+   "h": "Silence",
+   "p": [
+    "By the late Qajar years, hand workshops could no longer meet demand, and imported industrial glass replaced the handmade. Then came iron windows: cheap, quick and colourless. Courtyard houses gave way to apartments, and the master joiners dwindled one by one.",
+    "The orosi withdrew to museums and historic houses. Light that had been coloured for four centuries turned white and lifeless again."
+   ],
+   "cap": "From knots and colour to an iron frame and clear glass.",
+   "aria": "A coloured orosi losing its colour beside a grey iron window"
+  },
+  "tl": {
+   "h": "Four centuries at a glance",
+   "items": [
+    {
+     "h": "Safavid",
+     "p": "The oldest known orosis; coloured glass is rare and kept for palaces."
+    },
+    {
+     "h": "Afsharid and Zand",
+     "p": "Dowlatabad Garden in Yazd (1160 AH) and the Karim Khan Citadel in Shiraz."
+    },
+    {
+     "h": "Qajar",
+     "p": "The height of the craft: Golestan Palace, Shams-ol-Emareh, Zinat-ol-Molk, Shah Cheragh."
+    },
+    {
+     "h": "The 14th century (SH)",
+     "p": "Industrial glass and iron windows; a quiet forgetting."
+    },
+    {
+     "h": "Today",
+     "p": "Historic houses restored, and the orosi’s return to architecture and design."
+    }
+   ]
+  },
+  "today": {
+   "no": "10",
+   "label": "The last chapter",
+   "h": "The orosi today",
+   "p": [
+    "The orosi was never just a window. It was a belief that a home should be bright, but with a measured and beautiful light; that no corner should be left in the dark; and that splendour lives in the details.",
+    "We brought that belief to today’s homes. Towers no longer have a courtyard and a pool, but they still need that same light: accounts where every rial can be seen, decisions sealed by several hands, and residents who see their home clearly from anywhere in the world.",
+    "Orosi is that same window, this time opening onto a building’s accounts."
+   ],
+   "cap": "A tower in today’s Tehran; the orosi still brings light.",
+   "aria": "A modern tower in Tehran at night with a coloured orosi glowing at its top",
+   "cta": "Enter Orosi"
+  },
+  "src": {
+   "h": "Sources",
+   "items": [
+    {
+     "t": "Dehkhoda dictionary, “orosi” (Persian)",
+     "href": "https://www.vajehyab.com/dehkhoda/%D8%A7%D8%B1%D8%B3%DB%8C-2",
+     "link": "vajehyab.com"
+    },
+    {
+     "t": "Rumi, Divan-e Shams, ghazal 2864 (Persian)",
+     "href": "https://ganjoor.net/moulavi/shams/ghazalsh/sh2864",
+     "link": "ganjoor.net"
+    },
+    {
+     "t": "An introduction to orosi making: Pirnia’s view, parts, wood, the jegheh motif (Persian)",
+     "href": "https://www.beytoote.com/art/handicrafts/meet1-sash-art.html",
+     "link": "beytoote.com"
+    },
+    {
+     "t": "Orosi-Sazi Art in Iranian Architecture (parts, buildings, Safavid and Qajar)",
+     "href": "https://destinationiran.com/?p=29315",
+     "link": "destinationiran.com"
+    },
+    {
+     "t": "Flat coloured glass in Safavid and Qajar architecture, Journal of Iranian Handicrafts Studies",
+     "href": "https://hsi.kashanu.ac.ir/article_113635_en.html",
+     "link": "hsi.kashanu.ac.ir"
+    },
+    {
+     "t": "The orosis of Shah Cheragh, University of Michigan",
+     "href": "https://khamseen-emamzadeh-yahya-varamin.web.itd.umich.edu/EYV4KO&CG/en_sash_window.php",
+     "link": "umich.edu"
+    },
+    {
+     "t": "Dowlatabad Garden, Yazd",
+     "href": "https://en.wikipedia.org/wiki/Dowlatabad_Garden",
+     "link": "wikipedia.org"
+    }
+   ],
+   "note": "“One day in the shah-neshin” is an imagined tale based on life in houses with orosis."
+  },
+  "footer": "Made by Iranians around the world · Orosi"
  }
 }

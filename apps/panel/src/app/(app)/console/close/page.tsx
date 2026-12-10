@@ -59,11 +59,11 @@ export default function ClosePage() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
-        {months ? <Card><span className="lbl">شبکه‌ی سال</span><YearLattice months={months} year={months[0]?.year ?? 1405} /></Card> : <Skeleton h={300} />}
+        {months ? <Card><span className="lbl cardh">شبکه‌ی سال</span><YearLattice months={months} year={months[0]?.year ?? 1405} /></Card> : <Skeleton h={300} />}
 
         {summary?.openPeriod ? (
           <Card>
-            <span className="lbl">دوره‌ی باز</span>
+            <span className="lbl cardh">دوره‌ی باز</span>
             <b style={{ fontSize: '1.25rem' }}>{periodLabel(summary.openPeriod.year, summary.openPeriod.month)}</b>
             {report ? (
               <dl className="kv">

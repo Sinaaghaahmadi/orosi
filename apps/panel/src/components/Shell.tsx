@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { useSession } from '@/lib/session';
+import { Mark } from './Emblem';
 
 /** Registers the service worker once (never caches /api). */
 export function SwRegister() {
@@ -42,7 +43,7 @@ export function TabBar() {
 export function TopBar({ title, sub, back }: { title: string; sub?: string; back?: string }) {
   return (
     <header className="topbar">
-      {back ? <Link href={back} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <svg className="mini" viewBox="-21 -21 42 42" aria-hidden="true"><circle r="18.5" fill="none" stroke="currentColor" strokeWidth="3" /><rect x="-6" y="-6" width="12" height="12" fill="currentColor" /></svg>}
+      {back ? <Link href={back} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <Mark className="mini" />}
       <div className="tt"><b>{title}</b>{sub ? <small>{sub}</small> : null}</div>
       <Link href="/help" className="help" aria-label="راهنما"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><line x1="12" y1="17" x2="12" y2="17.01" /></svg></Link>
     </header>

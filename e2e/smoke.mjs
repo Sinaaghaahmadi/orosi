@@ -41,7 +41,7 @@ async function signIn(page, phone) {
 // ---- landing ----
 {
   const { c, page, errors } = await ctx({ width: 1440, height: 900 });
-  for (const path of ['/', '/en', '/month', '/buildings', '/name', '/en/month']) {
+  for (const path of ['/', '/en', '/story', '/en/story', '/month', '/buildings', '/name']) {
     const r = await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
     r?.status() === 200 ? ok(`landing ${path}`) : fail(`landing ${path}`, String(r?.status()));
   }

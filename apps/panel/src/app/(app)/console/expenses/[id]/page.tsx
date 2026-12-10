@@ -54,7 +54,7 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
             </Card>
 
             <Card>
-              <span className="lbl">مستندات ({faDigits(e.evidence.length)})</span>
+              <span className="lbl cardh">مستندات ({faDigits(e.evidence.length)})</span>
               <div className="ev">{e.evidence.map((v) => <i key={v.id} title={v.sha256}>{KIND[v.kind] ?? v.kind}</i>)}</div>
               <span className="lbl">هر سند با اثر انگشت SHA-256 ثبت شده است. بازکردن فایل‌ها در نسخه‌ی بعد.</span>
             </Card>

@@ -21,3 +21,30 @@ export const inter = localFont({
   display: 'swap',
   fallback: ['system-ui', 'sans-serif'],
 });
+
+/** Noto Nastaliq Urdu (OFL): Persian headlines. `lang="fa"` on <html> selects the Persian letter and digit forms. */
+export const nastaliq = localFont({
+  src: [{ path: './fonts/noto-nastaliq-urdu-arabic-700-normal.woff2', style: 'normal' }],
+  variable: '--font-nastaliq',
+  weight: '700',
+  display: 'swap',
+  adjustFontFallback: false,
+});
+
+/** Aref Ruqaa (OFL): the اُرُسی wordmark only. */
+export const ruqaa = localFont({
+  src: [{ path: './fonts/aref-ruqaa-arabic-700-normal.woff2', style: 'normal' }],
+  variable: '--font-ruqaa',
+  weight: '700',
+  display: 'swap',
+  adjustFontFallback: false,
+});
+
+/** Amiri (OFL), Latin only: English headlines, where Nastaliq has no letters. */
+export const amiri = localFont({
+  src: [{ path: './fonts/amiri-latin-700-normal.woff2', style: 'normal' }],
+  variable: '--font-amiri',
+  weight: '700',
+  display: 'swap',
+  adjustFontFallback: false,
+});

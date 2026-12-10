@@ -12,6 +12,14 @@ const nextConfig: NextConfig = {
   images: { formats: ['image/avif', 'image/webp'] },
   // One domain, path based (same layout as infra/nginx): / landing · /app panel · /api API.
   // On Vercel the panel and the API are separate projects; PANEL_ORIGIN / API_ORIGIN are their URLs.
+  // Pages the redesign folded into the main page and the story. Temporary, so they can come back.
+  async redirects() {
+    return ['', '/en'].flatMap((l) => [
+      { source: `${l}/name`, destination: `${l}/story`, permanent: false },
+      { source: `${l}/month`, destination: `${l || '/'}#year`, permanent: false },
+      { source: `${l}/buildings`, destination: l || '/', permanent: false },
+    ]);
+  },
   async rewrites() {
     const panel = process.env.PANEL_ORIGIN?.replace(/\/$/, '');
     const api = process.env.API_ORIGIN?.replace(/\/$/, '');

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { faDigits, STATUS_FA, toman } from '@/lib/format';
+import { Mark, WaxSeal } from './Emblem';
 
 /** Amount: the only way money is shown. Unit always visible, never ellipsized, never a JS number. */
 export function Amount({ rial, size = 'body', unit = 'تومان' }: { rial: string; size?: 'hero' | 'title' | 'body' | 'table'; unit?: string }) {
@@ -26,7 +27,7 @@ export function Eyebrow({ brand, children }: { brand?: string; children: ReactNo
 export function Seal({ text }: { text: string }) {
   return (
     <div className="seal">
-      <svg viewBox="-21 -21 42 42" aria-hidden="true"><circle r="19" fill="none" stroke="currentColor" strokeWidth="2" /><rect x="-6" y="-6" width="12" height="12" fill="currentColor" /></svg>
+      <WaxSeal />
       <span>{text}</span>
     </div>
   );
@@ -47,7 +48,7 @@ export function Skeleton({ h = 72, n = 1 }: { h?: number; n?: number }) {
 }
 
 export function Empty({ text }: { text: string }) {
-  return <div className="empty"><svg viewBox="-21 -21 42 42" aria-hidden="true"><circle r="18.5" fill="none" stroke="currentColor" strokeWidth="2" /><g stroke="currentColor" strokeWidth="1.2" fill="none"><line x1="-6" y1="-17" x2="-6" y2="17" /><line x1="6" y1="-17" x2="6" y2="17" /><line x1="-17" y1="-6" x2="17" y2="-6" /><line x1="-17" y1="6" x2="17" y2="6" /></g></svg><p>{text}</p></div>;
+  return <div className="empty"><Mark /><p>{text}</p></div>;
 }
 
 export function ErrorNote({ message }: { message: string }) {
@@ -55,7 +56,7 @@ export function ErrorNote({ message }: { message: string }) {
 }
 
 export function Pips({ required, received }: { required: number; received: number }) {
-  return <span className="pips" aria-hidden="true">{Array.from({ length: required }, (_, i) => <i key={i} className={i < received ? 'f' : ''} />)}</span>;
+  return <span className="pips" aria-hidden="true">{Array.from({ length: required }, (_, i) => <i key={i} className={i < received ? 'f' : ''}>{i < received ? <WaxSeal color={(['ruby', 'emerald', 'lapis'] as const)[i % 3]} /> : null}</i>)}</span>;
 }
 
 export const n = faDigits;
