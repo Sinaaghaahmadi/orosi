@@ -1,8 +1,11 @@
+'use client';
 import { TopBar } from '@/components/Shell';
 import { Card } from '@/components/ui';
+import { useSession } from '@/lib/session';
 
 /** SY-09 Help & your Ostadkar. Help lives in the same place on every screen (WCAG 3.2.6). */
 export default function HelpPage() {
+  const { signOut } = useSession();
   return (
     <>
       <TopBar title="راهنما" back="/home" />
@@ -23,6 +26,7 @@ export default function HelpPage() {
           <b className="cardh">مالک دور هستم. چطور وارد شوم؟</b>
           <p className="lbl">ورود با کد پیامکی است. passkey، اپ احراز هویت و کد ایمیلی در نسخه‌ی بعد اضافه می‌شوند.</p>
         </Card>
+        <button type="button" className="btn sec" onClick={() => void signOut()}>خروج از حساب</button>
       </main>
     </>
   );

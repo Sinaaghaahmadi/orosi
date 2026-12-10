@@ -19,7 +19,7 @@ export function Invite({ c, seal }: { c: SiteCopy['invite']; seal: string }) {
     const b = el('name').value.trim();
     const miss: string[] = [];
     if (!b) miss.push(c.missName);
-    if (!(Number(el('units').value) >= 1)) miss.push(c.missUnits);
+    if (!(Number(latin(el('units').value)) >= 1)) miss.push(c.missUnits);
     if (!/^(\+98|0)?9\d{9}$/.test(latin(el('phone').value).replace(/\s/g, '')))
       miss.push(c.missPhone);
     if (!el('role').checked) miss.push(c.missRole);
@@ -58,7 +58,7 @@ export function Invite({ c, seal }: { c: SiteCopy['invite']; seal: string }) {
               </label>
               <label htmlFor="f-units">
                 {c.units} *
-                <input type="number" id="f-units" name="units" inputMode="numeric" min="1" />
+                <input type="text" id="f-units" name="units" inputMode="numeric" />
               </label>
               <label htmlFor="f-area">
                 {c.area}

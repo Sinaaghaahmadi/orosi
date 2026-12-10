@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, ErrorNote, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
@@ -48,7 +49,7 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
                 <p className="lbl" style={{ textAlign: 'center', fontSize: '.8125rem', color: 'var(--text2)' }}>درگاه پرداخت بانک در مرحله‌ی بعد فعال می‌شود. فعلاً پرداخت شما را حسابدار ثبت می‌کند.</p>
               </>
             ) : null}
-            <button className="btn sec" type="button">سؤال درباره‌ی یک قلم</button>
+            <Link className="btn sec" href="/help">سؤال درباره‌ی یک قلم</Link>
             <p className="lbl" style={{ fontSize: '.75rem', color: 'var(--text3)' }}>معادل رسمی: {faDigits(s.amountRial.replace(/\B(?=(\d{3})+(?!\d))/g, '٬'))} ریال</p>
           </>
         )}
