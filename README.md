@@ -75,7 +75,7 @@ Seed the Dockerized database once: `docker compose exec api pnpm prisma:seed`.
 apps/
   api/        NestJS — src/{auth,buildings,periods,journal,expenses,statements,health,common,prisma}
               prisma/{schema.prisma,migrations,seed.ts}
-  landing/    Next.js — src/app/[locale]/{page,month,buildings,name}, messages/{fa,en}.json
+  landing/    Next.js — src/app/[locale]/{page,story}, messages/{fa,en}.json
   panel/      Next.js — src/app/{page (sign-in),(app)/{home,statements,building,console,help},offline}
 packages/
   tokens/     tokens.css

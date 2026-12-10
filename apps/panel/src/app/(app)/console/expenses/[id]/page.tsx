@@ -1,7 +1,7 @@
 'use client';
 import { use, useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
-import { Amount, Card, ErrorNote, Pips, Row, Skeleton, StatusChip } from '@/components/ui';
+import { Amount, Card, ErrorNote, Pips, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
 import { api, ApiError, type Expense } from '@/lib/api';
 import { faDigits, FUND_FA, jalaliDateTime } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -47,14 +47,14 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
         {!e ? <><Skeleton h={140} /><Skeleton h={120} /></> : (
           <>
-            <Card>
+            <Card className="royal">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="lbl">صندوق {FUND_FA[e.fund]} · سطح {e.band}</span><StatusChip status={e.status} /></div>
               <Amount rial={e.amountRial} size="hero" />
               <span className="lbl">ثبت‌کننده: {e.maker.displayName ?? 'مدیر ساختمان'} · {jalaliDateTime(e.createdAt)}</span>
             </Card>
 
             <Card>
-              <span className="lbl">مستندات ({faDigits(e.evidence.length)})</span>
+              <span className="lbl cardh">مستندات ({faDigits(e.evidence.length)})</span>
               <div className="ev">{e.evidence.map((v) => <i key={v.id} title={v.sha256}>{KIND[v.kind] ?? v.kind}</i>)}</div>
               <span className="lbl">هر سند با اثر انگشت SHA-256 ثبت شده است. بازکردن فایل‌ها در نسخه‌ی بعد.</span>
             </Card>
@@ -67,7 +67,7 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
               </div>
             </Card>
 
-            {e.entry ? <Card className="sunk"><span className="lbl">ثبت در دفتر</span><b>سند #{faDigits(e.entry.seq)}</b><bdi className="ltr lbl">{e.entry.hash.slice(0, 24)}…</bdi></Card> : null}
+            {e.entry ? <Card className="sunk"><Seal color="emerald" label="ثبت شد" text="ثبت در دفتر" /><b>سند #{faDigits(e.entry.seq)}</b><bdi className="ltr lbl">{e.entry.hash.slice(0, 24)}…</bdi></Card> : null}
 
             {e.status === 'PENDING' ? (
               isMaker ? <div className="banner info">شما ثبت‌کننده‌ی این هزینه هستید و نمی‌توانید آن را تأیید کنید.</div>

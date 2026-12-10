@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Mark, WaxSeal } from '@/components/Emblem';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, ErrorNote, Pips, Row, Skeleton, StatusChip } from '@/components/ui';
 import { api, type BuildingSummary, type Expense } from '@/lib/api';
@@ -43,7 +44,7 @@ export default function ConsolePage() {
         ) : <Skeleton h={80} />}
 
         <Card>
-          <span className="lbl">صندوق تأیید · هیچ گره‌ای تنها نیست</span>
+          <span className="lbl cardh">صندوق تأیید · هیچ گره‌ای تنها نیست</span>
           <div className="list">
             {pending === null ? <Skeleton h={56} n={2} /> : pending.length === 0 ? <Empty text="هزینه‌ای در انتظار تأیید نیست." /> : pending.map((e) => (
               <Row key={e.id} onClick={() => router.push(`/console/expenses/${e.id}`)} title={e.title} sub={`${faDigits(e.evidence.length)} سند · سطح ${e.band}${e.vendor ? ' · ' + e.vendor : ''}`} trailing={<><Amount rial={e.amountRial} size="table" /><Pips required={e.policy.required} received={e.policy.received} /></>} />
@@ -53,17 +54,17 @@ export default function ConsolePage() {
         </Card>
 
         <Card>
-          <span className="lbl">عملیات</span>
+          <span className="lbl cardh">عملیات</span>
           <div className="list">
-            <Row onClick={() => router.push('/console/units')} title="واحدها و افراد" sub={summary ? `${faDigits(summary.unitCount)} واحد` : undefined} trailing={<span className="chip neutral">مدیر</span>} />
-            <Row onClick={() => router.push('/console/close')} title="بستن ماه" sub={summary?.openPeriod ? `دوره‌ی باز: ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)}` : undefined} trailing={<span className={`chip ${canClose ? 'info' : 'neutral'}`}>{canClose ? 'حسابدار' : 'فقط حسابدار'}</span>} />
-            <Row onClick={() => router.push('/building')} title="مالی ساختمان و دفتر" sub="نمای مالکان" />
+            <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/units')} title="واحدها و افراد" sub={summary ? `${faDigits(summary.unitCount)} واحد` : undefined} trailing={<span className="chip neutral">مدیر</span>} />
+            <Row lead={<span className="lead bare" aria-hidden="true"><WaxSeal /></span>} onClick={() => router.push('/console/close')} title="بستن ماه" sub={summary?.openPeriod ? `دوره‌ی باز: ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)}` : undefined} trailing={<span className={`chip ${canClose ? 'info' : 'neutral'}`}>{canClose ? 'حسابدار' : 'فقط حسابدار'}</span>} />
+            <Row lead={<span className="lead bare" aria-hidden="true"><WaxSeal color="lapis" /></span>} onClick={() => router.push('/building')} title="مالی ساختمان و دفتر" sub="نمای مالکان" />
           </div>
         </Card>
 
         {summary?.latestClosed ? (
           <Card className="sunk">
-            <span className="lbl">آخرین بستن ماه</span>
+            <span className="lbl cardh">آخرین بستن ماه</span>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b>{periodLabel(summary.latestClosed.year, summary.latestClosed.month)}</b><StatusChip status={summary.latestClosed.publishedAt ? 'POSTED' : 'CLOSED'} /></div>
             {summary.latestClosed.hash ? <bdi className="ltr lbl">{summary.latestClosed.hash.slice(0, 24)}…</bdi> : null}
           </Card>

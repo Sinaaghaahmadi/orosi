@@ -59,11 +59,11 @@ export default function ClosePage() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
-        {months ? <Card><span className="lbl">شبکه‌ی سال</span><YearLattice months={months} year={months[0]?.year ?? 1405} /></Card> : <Skeleton h={300} />}
+        {months ? <Card><span className="lbl cardh">شبکه‌ی سال</span><YearLattice months={months} year={months[0]?.year ?? 1405} /></Card> : <Skeleton h={300} />}
 
         {summary?.openPeriod ? (
-          <Card>
-            <span className="lbl">دوره‌ی باز</span>
+          <Card className="royal">
+            <span className="lbl cardh">دوره‌ی باز</span>
             <b style={{ fontSize: '1.25rem' }}>{periodLabel(summary.openPeriod.year, summary.openPeriod.month)}</b>
             {report ? (
               <dl className="kv">
@@ -86,7 +86,7 @@ export default function ClosePage() {
 
         {summary?.latestClosed ? (
           <Card className="sunk">
-            <Seal text={`بسته‌شده · ${periodLabel(summary.latestClosed.year, summary.latestClosed.month)}`} />
+            <Seal label="بسته شد" text={`بسته‌شده · ${periodLabel(summary.latestClosed.year, summary.latestClosed.month)}`} />
             <bdi className="ltr lbl">{summary.latestClosed.hash?.slice(0, 32)}…</bdi>
             {summary.latestClosed.publishedAt ? <span className="chip ok">منتشرشده · ساعت ارسی</span> : canPublish ? <button className="btn" type="button" disabled={busy} onClick={() => void publish()}>انتشار گزارش (ساعت ارسی)</button> : <span className="chip warn">در انتظار انتشار</span>}
           </Card>

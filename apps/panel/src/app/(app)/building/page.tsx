@@ -51,7 +51,7 @@ export default function BuildingPage() {
               {summary.ibanMasked ? <bdi className="ltr lbl">{summary.ibanMasked}</bdi> : null}
             </Card>
             <div>
-              <span className="lbl" style={{ display: 'block', marginBottom: 6, fontSize: '.8125rem', color: 'var(--text2)' }}>شیشه‌ها · صندوق‌های ساختمان</span>
+              <span className="lbl cardh" style={{ display: 'block', marginBottom: 6 }}>شیشه‌ها · صندوق‌های ساختمان</span>
               <div className="panes">
                 {(['OPERATING', 'RESERVE', 'SPECIAL'] as const).map((f) => <div key={f}><b className="num">{tomanCompact(summary.funds[f])}</b><small>{FUND_FA[f]}</small></div>)}
               </div>
@@ -61,7 +61,7 @@ export default function BuildingPage() {
 
         {months && year ? (
           <Card>
-            <span className="lbl">شبکه‌ی سال {faDigits(year)} · شیشه‌ی روشن: آخرین گزارش منتشرشده</span>
+            <span className="lbl cardh">شبکه‌ی سال {faDigits(year)} · شیشه‌ی روشن: آخرین گزارش منتشرشده</span>
             <YearLattice months={months} year={year} onPick={(m) => (m.state === 'closed' || m.state === 'latest' || (isStaff && m.state === 'open')) && pick(m)} />
           </Card>
         ) : <Skeleton h={320} />}
@@ -73,7 +73,7 @@ export default function BuildingPage() {
               <div className="list">
                 {report.funds.map((f) => (
                   <div key={f.fund} className="kv" style={{ padding: '10px 0', borderBottom: '1px solid var(--divider)' }}>
-                    <dt style={{ gridColumn: '1 / -1', color: 'var(--text)', fontWeight: 600 }}>{FUND_FA[f.fund]}</dt>
+                    <dt style={{ gridColumn: '1 / -1', color: 'var(--gold2)', fontWeight: 600 }}>{FUND_FA[f.fund]}</dt>
                     <dt>مانده‌ی ابتدای دوره</dt><dd className="num">{toman(f.openingRial)}</dd>
                     <dt>ورودی</dt><dd className="num">{toman(f.inRial)}</dd>
                     <dt>خروجی</dt><dd className="num">{toman(f.outRial)}</dd>
@@ -82,14 +82,14 @@ export default function BuildingPage() {
                 ))}
               </div>
             ) : <Skeleton h={160} />}
-            {picked.hash ? <Seal text={`بسته‌شده · ${periodLabel(picked.year, picked.month)}`} /> : null}
+            {picked.hash ? <Seal label="بسته شد" text={`بسته‌شده · ${periodLabel(picked.year, picked.month)}`} /> : null}
             {picked.hash ? <span className="ledger hash" style={{ display: 'block', background: 'none', border: 0 }}>{picked.hash.slice(0, 16)}…</span> : null}
           </Card>
         ) : months ? <Card><Empty text="هنوز ماهی بسته نشده است. اولین گزارش پس از بستن ماه منتشر می‌شود." /></Card> : null}
 
         {picked && ledger ? (
           <Card>
-            <span className="lbl">دفتر {periodLabel(picked.year, picked.month)} · {isStaff ? 'نمای مالک' : 'آنچه هر مالک می‌بیند'}</span>
+            <span className="lbl cardh">دفتر {periodLabel(picked.year, picked.month)} · {isStaff ? 'نمای مالک' : 'آنچه هر مالک می‌بیند'}</span>
             {ledger.length === 0 ? <Empty text="سندی در این دوره نیست." /> : (
               <div className="ledger">
                 {ledger.slice(0, 30).map((e) => (

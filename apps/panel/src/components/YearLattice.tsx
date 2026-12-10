@@ -1,7 +1,8 @@
 import { faDigits, monthName } from '@/lib/format';
 import type { LatticeMonth } from '@/lib/api';
+import { ZODIAC } from './Emblem';
 
-/** شبکه‌ی سال: 12 Jalali months in 3×4. The only amber pane on the screen is the latest published month. */
+/** شبکه‌ی سال: 12 Jalali months as an orosi of zodiac panes. Closed months are lit glass; the latest published one glows gold. */
 export function YearLattice({ months, year, onPick, mini = false }: { months: LatticeMonth[]; year: number; onPick?: (m: LatticeMonth) => void; mini?: boolean }) {
   const stateFa: Record<LatticeMonth['state'], string> = { none: '', future: '', open: 'در جریان', closing: 'در حال بستن', closed: 'بسته‌شده', latest: 'منتشرشده' };
   return (
@@ -15,7 +16,7 @@ export function YearLattice({ months, year, onPick, mini = false }: { months: La
           onClick={() => onPick?.(m)}
           aria-label={`${monthName(m.month)} ${faDigits(year)}${stateFa[m.state] ? '، ' + stateFa[m.state] : ''}`}
         >
-          {!mini && <><span className="dot" /><b>{monthName(m.month)}</b><small>{stateFa[m.state] || ' '}</small></>}
+          {!mini && <><svg viewBox="0 0 40 40" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ZODIAC[m.month - 1] }} /><b>{monthName(m.month)}</b><small>{stateFa[m.state] || ' '}</small></>}
         </button>
       ))}
     </div>

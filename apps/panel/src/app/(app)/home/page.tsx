@@ -40,15 +40,15 @@ export default function HomePage() {
 
         {/* StatementCard */}
         {statements === null ? <Skeleton h={190} /> : mine ? (
-          <Card>
+          <Card className="royal">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="lbl">صورت‌حساب {mine.period.label}</span>
+              <span className="lbl cardh">صورت‌حساب {mine.period.label}</span>
               <StatusChip status={mine.status} />
             </div>
             <Amount rial={mine.amountRial} size="hero" />
             <span className="lbl">مهلت پرداخت: {jalaliDate(mine.dueDate)}</span>
             {mine.status !== 'PAID' ? <Link className="btn" href={`/statements/${mine.id}`}>پرداخت <Amount rial={mine.amountRial} /></Link> : <Link className="btn sec" href={`/statements/${mine.id}`}>مشاهده‌ی صورت‌حساب</Link>}
-            <Seal text={`بسته‌شده توسط حسابدار${mine.period.closedAt ? ' · ' + jalaliDate(mine.period.closedAt) : ''}`} />
+            <Seal color={mine.status === 'PAID' ? 'emerald' : 'ruby'} label={mine.status === 'PAID' ? 'پرداخت شد' : 'بسته شد'} text={`بسته‌شده توسط حسابدار${mine.period.closedAt ? ' · ' + jalaliDate(mine.period.closedAt) : ''}`} />
           </Card>
         ) : (
           <Card><Empty text={summary?.openPeriod ? `اولین صورت‌حساب پس از بستن ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)} منتشر می‌شود.` : 'هنوز صورت‌حسابی منتشر نشده است.'} /></Card>
@@ -72,7 +72,7 @@ export default function HomePage() {
 
         {/* Recent expenses */}
         <Card>
-          <span className="lbl">هزینه‌های اخیر</span>
+          <span className="lbl cardh">هزینه‌های اخیر</span>
           <div className="list">
             {expenses === null ? <Skeleton h={56} n={3} /> : expenses.length === 0 ? <Empty text="هنوز هزینه‌ای ثبت نشده است." /> : expenses.map((e) => (
               <Row key={e.id} title={e.title} sub={`${e.evidence.length} سند${e.vendor ? ' · ' + e.vendor : ''}`} trailing={<><Amount rial={e.amountRial} size="table" /><Pips required={e.policy.required} received={e.policy.received} /></>} />

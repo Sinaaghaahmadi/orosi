@@ -2,7 +2,7 @@
   "name": "@orosi/tokens",
   "version": "0.1.0",
   "private": true,
-  "description": "Orosi design-system tokens as CSS custom properties (light/dark).",
+  "description": "Orosi design-system tokens as CSS custom properties (lapis night and gold).",
   "exports": {
     "./tokens.css": "./tokens.css"
   },

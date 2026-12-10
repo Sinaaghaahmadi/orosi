@@ -1,50 +1,19 @@
-/* Orosi DS tokens — generated from the Brand Book palette. Semantic tokens only in apps. */
+/* Orosi DS tokens: lapis night, leaf gold, cream ink, jewel glass. One dark theme; semantic tokens only in apps. */
 :root{
-  --plaster-50:#FDFBF7; --plaster-100:#F7F3EC; --plaster-200:#EFE8DC; --plaster-300:#E4DBCB; --plaster-400:#D3C7B2; --plaster-500:#BBAE95;
-  --ink-50:#EDE8DF; --ink-300:#A9A397; --ink-400:#8B867C; --ink-500:#706B62; --ink-600:#5C574E; --ink-700:#3D3A34; --ink-800:#2A2824; --ink-900:#1B1A17; --ink-950:#121210;
-  --lajvard-100:#DCE4F8; --lajvard-200:#BCCBF2; --lajvard-300:#9DB3F2; --lajvard-700:#23408E; --lajvard-800:#1B3170; --lajvard-900:#132250;
-  --amber-100:#F5E3C1; --amber-300:#E3B45C; --amber-400:#D0972F; --amber-500:#B7791F; --amber-700:#8A5A00; --amber-900:#4A3000;
-  --anar-50:#FBEDEB; --anar-300:#F08A80; --anar-600:#A3261F; --anar-900:#47100C;
-  --sarv-50:#E9F5EE; --sarv-300:#6FCF9E; --sarv-600:#1E6B45; --sarv-900:#0B2B1A;
-
-  --canvas:var(--plaster-100); --raised:var(--plaster-50); --sunken:var(--plaster-200);
-  --text:var(--ink-900); --text2:var(--ink-600); --text3:var(--ink-400);
-  --action:var(--lajvard-700); --action-hover:var(--lajvard-800); --action-pressed:var(--lajvard-900); --on-action:#FFFFFF;
-  --accent:var(--amber-500); --pane:var(--amber-500); --accent-subtle:var(--amber-100); --on-accent:var(--ink-900);
-  --divider:var(--plaster-300); --border:var(--ink-400); --border-strong:var(--ink-500); --focus:var(--lajvard-700);
-  --crit:var(--anar-600); --crit-bg:var(--anar-50); --ok:var(--sarv-600); --ok-bg:var(--sarv-50); --warn:var(--amber-700); --warn-bg:var(--amber-100); --info:var(--lajvard-700); --info-bg:var(--lajvard-100);
-  --lajvard-glass:var(--lajvard-700); --amber-glass:var(--amber-500);
-  --shadow-1:0 1px 2px 0 rgba(27,26,23,.12), 0 1px 3px 1px rgba(27,26,23,.06);
-  --phone-shadow:0 30px 60px -20px rgba(27,26,23,.35), 0 8px 20px -8px rgba(27,26,23,.2);
-  --room:var(--ink-950); --room-fg:var(--ink-50); --room-fg2:var(--ink-300); --room-pane:var(--amber-300); --room-action:var(--lajvard-300);
-  --font-ui:"Vazirmatn", Tahoma, system-ui, sans-serif; --font-latin:"Inter", "Vazirmatn", system-ui, sans-serif;
-  --fast:120ms; --base:200ms; --slow:320ms; --ease:cubic-bezier(.2,0,0,1); --rise:8px;
-  --gl:max(16px, env(safe-area-inset-left, 0px)); --gr:max(16px, env(safe-area-inset-right, 0px));
-  --girih:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpolygon points='20,0 40,20 20,40 0,20' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3Crect x='6' y='6' width='28' height='28' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
-  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --grain-blend:multiply; --grain-op:.06;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --canvas:var(--ink-950); --raised:var(--ink-900); --sunken:var(--ink-950);
-    --text:var(--ink-50); --text2:var(--ink-300); --text3:var(--ink-500);
-    --action:var(--lajvard-300); --action-hover:var(--lajvard-200); --action-pressed:#7491E0; --on-action:var(--ink-950);
-    --accent:var(--amber-400); --pane:var(--amber-300); --accent-subtle:var(--amber-900); --on-accent:var(--ink-950);
-    --divider:var(--ink-800); --border:var(--ink-500); --border-strong:var(--ink-400); --focus:var(--lajvard-300);
-    --crit:var(--anar-300); --crit-bg:var(--anar-900); --ok:var(--sarv-300); --ok-bg:var(--sarv-900); --warn:var(--amber-300); --warn-bg:var(--amber-900); --info:var(--lajvard-300); --info-bg:var(--lajvard-900);
-    --lajvard-glass:var(--lajvard-300); --amber-glass:var(--amber-300);
-    --shadow-1:none; --phone-shadow:0 30px 60px -20px rgba(0,0,0,.6); --grain-blend:screen; --grain-op:.035;
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --canvas:var(--ink-950); --raised:var(--ink-900); --sunken:var(--ink-950);
-  --text:var(--ink-50); --text2:var(--ink-300); --text3:var(--ink-500);
-  --action:var(--lajvard-300); --action-hover:var(--lajvard-200); --action-pressed:#7491E0; --on-action:var(--ink-950);
-  --accent:var(--amber-400); --pane:var(--amber-300); --accent-subtle:var(--amber-900); --on-accent:var(--ink-950);
-  --divider:var(--ink-800); --border:var(--ink-500); --border-strong:var(--ink-400); --focus:var(--lajvard-300);
-  --crit:var(--anar-300); --crit-bg:var(--anar-900); --ok:var(--sarv-300); --ok-bg:var(--sarv-900); --warn:var(--amber-300); --warn-bg:var(--amber-900); --info:var(--lajvard-300); --info-bg:var(--lajvard-900);
-  --lajvard-glass:var(--lajvard-300); --amber-glass:var(--amber-300);
-  --shadow-1:none; --phone-shadow:0 30px 60px -20px rgba(0,0,0,.6); --grain-blend:screen; --grain-op:.035;
   color-scheme:dark;
+  --bg:#080a1a; --bg2:#0e0b17; --lac:#12152c; --glass:#0b0d22; --ink:#efe6d2; --mute:#b3aa94;
+  --gold:#d8b46a; --gold2:#f4dea2; --goldd:#7d5d27; --ruby:#a3172f; --turq:#1ba7a8; --lapis:#2546b0; --saff:#e3a628; --emer:#0f7c63; --plum:#6e1f5a;
+  --line:color-mix(in srgb,var(--gold) 28%,transparent);
+  --parchment:#f4ead3; --parchment2:#eadbb6; --sepia:#2a1c0c; --sepia2:#6d4f1d;
+
+  --canvas:var(--bg); --raised:var(--lac); --sunken:var(--glass);
+  --text:var(--ink); --text2:var(--mute); --text3:#918a78;
+  --action:var(--gold); --on-action:#1a1206; --accent:var(--gold2); --focus:var(--gold2);
+  --divider:var(--line); --border:var(--line); --border-strong:color-mix(in srgb,var(--gold) 55%,transparent);
+  --crit:#ff9aa8; --crit-bg:#3a0d1b; --ok:#7fdcb9; --ok-bg:#0a2f29; --warn:#f1c86a; --warn-bg:#362810; --info:#a9bdff; --info-bg:#152255;
+
+  --foil:linear-gradient(180deg,#fff6d8 0%,#f4dea2 38%,#d8b46a 62%,#9c742a 100%);
+  --foil-btn:linear-gradient(180deg,var(--gold2),var(--gold) 55%,#b38c43);
+  --ornament:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 14'%3E%3Cg fill='none' stroke='%23d8b46a' stroke-width='1'%3E%3Cpath d='M0 7H64M96 7H160'/%3E%3Cpath d='M80 1L86 7 80 13 74 7Z' fill='%23d8b46a'/%3E%3Cpath d='M66 7l4-3 4 3-4 3ZM86 7l4-3 4 3-4 3Z'/%3E%3C/g%3E%3C/svg%3E");
+  --girih:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpolygon points='20,0 40,20 20,40 0,20' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3Crect x='6' y='6' width='28' height='28' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
 }

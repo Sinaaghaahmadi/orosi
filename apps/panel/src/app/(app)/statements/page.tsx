@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { MonthPane } from '@/components/Emblem';
 import { TopBar } from '@/components/Shell';
 import { Amount, Empty, ErrorNote, Row, Skeleton, StatusChip } from '@/components/ui';
 import { api, type Statement } from '@/lib/api';
@@ -19,7 +20,7 @@ export default function StatementsPage() {
         {error ? <ErrorNote message={error} /> : null}
         <div className="list card">
           {rows === null ? <Skeleton h={56} n={4} /> : rows.length === 0 ? <Empty text="هنوز صورت‌حسابی منتشر نشده است." /> : rows.map((s) => (
-            <Row key={s.id} onClick={() => router.push(`/statements/${s.id}`)} title={`${s.period.label} · واحد ${faDigits(s.unit.number)}`} sub={`مهلت ${jalaliDate(s.dueDate)}`} trailing={<><Amount rial={s.amountRial} size="table" /><StatusChip status={s.status} /></>} />
+            <Row key={s.id} lead={<MonthPane month={s.period.month} />} onClick={() => router.push(`/statements/${s.id}`)} title={`${s.period.label} · واحد ${faDigits(s.unit.number)}`} sub={`مهلت ${jalaliDate(s.dueDate)}`} trailing={<><Amount rial={s.amountRial} size="table" /><StatusChip status={s.status} /></>} />
           ))}
         </div>
       </main>
