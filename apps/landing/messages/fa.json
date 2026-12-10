@@ -635,47 +635,6 @@
     }
    ]
   },
-  "src": {
-   "h": "منابع",
-   "items": [
-    {
-     "t": "لغت‌نامهٔ دهخدا، مدخل «ارسی»",
-     "href": "https://www.vajehyab.com/dehkhoda/%D8%A7%D8%B1%D8%B3%DB%8C-2",
-     "link": "vajehyab.com"
-    },
-    {
-     "t": "مولوی، دیوان شمس، غزل ۲۸۶۴",
-     "href": "https://ganjoor.net/moulavi/shams/ghazalsh/sh2864",
-     "link": "ganjoor.net"
-    },
-    {
-     "t": "آشنایی با هنر ارسی‌سازی (دیدگاه پیرنیا، اجزا، چوب، نقش جقه)",
-     "href": "https://www.beytoote.com/art/handicrafts/meet1-sash-art.html",
-     "link": "beytoote.com"
-    },
-    {
-     "t": "Orosi-Sazi Art in Iranian Architecture (اجزا، بناها، صفویه و قاجار)",
-     "href": "https://destinationiran.com/?p=29315",
-     "link": "destinationiran.com"
-    },
-    {
-     "t": "شیشهٔ رنگی تخت در معماری صفوی و قاجار، مجلهٔ مطالعات صنایع دستی ایران",
-     "href": "https://hsi.kashanu.ac.ir/article_113635_en.html",
-     "link": "hsi.kashanu.ac.ir"
-    },
-    {
-     "t": "ارسی‌های شاهچراغ، دانشگاه میشیگان",
-     "href": "https://khamseen-emamzadeh-yahya-varamin.web.itd.umich.edu/EYV4KO&CG/en_sash_window.php",
-     "link": "umich.edu"
-    },
-    {
-     "t": "باغ دولت‌آباد یزد",
-     "href": "https://en.wikipedia.org/wiki/Dowlatabad_Garden",
-     "link": "wikipedia.org"
-    }
-   ],
-   "note": "روایت «یک روز در شاه‌نشین» داستانی خیالی بر پایهٔ زندگی در خانه‌های ارسی‌دار است."
-  },
   "footer": "ساخته‌شده به دست ایرانیان سراسر دنیا · اُرُسی",
   "desc": "روایت پنجره‌ای که چهار قرن نور را در خانه‌های ایرانی رنگ کرد؛ از تالارهای صفوی تا برج‌های امروز."
  }

@@ -489,22 +489,6 @@
     color: #1a1206;
     margin-top: 10px;
   }
-  .src {
-    font-size: 14px;
-    color: var(--mute);
-    line-height: 1.9;
-  }
-  .src ol {
-    list-style-type: persian;
-    padding-inline-start: 20px;
-  }
-  html[lang="en"] & .src ol {
-    list-style-type: decimal;
-  }
-  .src a {
-    color: var(--mute);
-    overflow-wrap: anywhere;
-  }
   footer {
     padding: 40px max(5vw, 16px);
     border-top: 1px solid var(--line);

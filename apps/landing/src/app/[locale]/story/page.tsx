@@ -227,20 +227,6 @@ export default async function StoryPage({ params }: Params) {
             {c.today.cta}
           </Link>
         </Page>
-
-        <section className="band src">
-          <div className="wrap">
-            <b style={{ color: 'var(--gold2)' }}>{c.src.h}</b>
-            <ol>
-              {c.src.items.map((x) => (
-                <li key={x.href}>
-                  {x.t}: <a href={x.href}>{x.link}</a>
-                </li>
-              ))}
-            </ol>
-            <p>{c.src.note}</p>
-          </div>
-        </section>
       </main>
       <footer>{c.footer}</footer>
       <StoryFx />
