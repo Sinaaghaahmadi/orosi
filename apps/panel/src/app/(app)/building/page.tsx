@@ -82,7 +82,7 @@ export default function BuildingPage() {
                 ))}
               </div>
             ) : <Skeleton h={160} />}
-            {picked.hash ? <Seal text={`بسته‌شده · ${periodLabel(picked.year, picked.month)}`} /> : null}
+            {picked.hash ? <Seal label="بسته شد" text={`بسته‌شده · ${periodLabel(picked.year, picked.month)}`} /> : null}
             {picked.hash ? <span className="ledger hash" style={{ display: 'block', background: 'none', border: 0 }}>{picked.hash.slice(0, 16)}…</span> : null}
           </Card>
         ) : months ? <Card><Empty text="هنوز ماهی بسته نشده است. اولین گزارش پس از بستن ماه منتشر می‌شود." /></Card> : null}

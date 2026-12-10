@@ -33,7 +33,9 @@ export async function generateMetadata({
       description: t('desc'),
       locale: locale === 'fa' ? 'fa_IR' : 'en_GB',
       type: 'website',
+      images: [{ url: '/brand/og.png', width: 1200, height: 630 }],
     },
+    twitter: { card: 'summary_large_image' },
     icons: { icon: '/brand/favicon.svg' },
   };
 }

@@ -1,5 +1,5 @@
 /* Orosi panel service worker. Shell assets are cached; /api/* is NEVER cached (I-08): money is always live. */
-const VERSION = 'orosi-shell-v2';
+const VERSION = 'orosi-shell-v3';
 const SHELL = ['/app/offline'];
 
 self.addEventListener('install', (e) => {

@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Mark, WaxSeal } from '@/components/Emblem';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, ErrorNote, Pips, Row, Skeleton, StatusChip } from '@/components/ui';
 import { api, type BuildingSummary, type Expense } from '@/lib/api';
@@ -55,9 +56,9 @@ export default function ConsolePage() {
         <Card>
           <span className="lbl cardh">عملیات</span>
           <div className="list">
-            <Row onClick={() => router.push('/console/units')} title="واحدها و افراد" sub={summary ? `${faDigits(summary.unitCount)} واحد` : undefined} trailing={<span className="chip neutral">مدیر</span>} />
-            <Row onClick={() => router.push('/console/close')} title="بستن ماه" sub={summary?.openPeriod ? `دوره‌ی باز: ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)}` : undefined} trailing={<span className={`chip ${canClose ? 'info' : 'neutral'}`}>{canClose ? 'حسابدار' : 'فقط حسابدار'}</span>} />
-            <Row onClick={() => router.push('/building')} title="مالی ساختمان و دفتر" sub="نمای مالکان" />
+            <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/units')} title="واحدها و افراد" sub={summary ? `${faDigits(summary.unitCount)} واحد` : undefined} trailing={<span className="chip neutral">مدیر</span>} />
+            <Row lead={<span className="lead bare" aria-hidden="true"><WaxSeal /></span>} onClick={() => router.push('/console/close')} title="بستن ماه" sub={summary?.openPeriod ? `دوره‌ی باز: ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)}` : undefined} trailing={<span className={`chip ${canClose ? 'info' : 'neutral'}`}>{canClose ? 'حسابدار' : 'فقط حسابدار'}</span>} />
+            <Row lead={<span className="lead bare" aria-hidden="true"><WaxSeal color="lapis" /></span>} onClick={() => router.push('/building')} title="مالی ساختمان و دفتر" sub="نمای مالکان" />
           </div>
         </Card>
 

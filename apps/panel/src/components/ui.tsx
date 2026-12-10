@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { faDigits, STATUS_FA, toman } from '@/lib/format';
-import { Mark, WaxSeal } from './Emblem';
+import { Mark, WaxSeal, type WaxColor } from './Emblem';
 
 /** Amount: the only way money is shown. Unit always visible, never ellipsized, never a JS number. */
 export function Amount({ rial, size = 'body', unit = 'تومان' }: { rial: string; size?: 'hero' | 'title' | 'body' | 'table'; unit?: string }) {
@@ -24,19 +24,20 @@ export function Eyebrow({ brand, children }: { brand?: string; children: ReactNo
   return <p className="eyebrow">{brand ? <><b>{brand}</b><i /></> : null}<span>{children}</span></p>;
 }
 
-export function Seal({ text }: { text: string }) {
+export function Seal({ text, label, color }: { text: string; label?: string; color?: WaxColor }) {
   return (
-    <div className="seal">
-      <WaxSeal />
+    <div className={`seal ${label ? 'big' : ''}`}>
+      <WaxSeal color={color} label={label} />
       <span>{text}</span>
     </div>
   );
 }
 
-export function Row({ title, sub, trailing, onClick }: { title: ReactNode; sub?: ReactNode; trailing?: ReactNode; onClick?: () => void }) {
+export function Row({ lead, title, sub, trailing, onClick }: { lead?: ReactNode; title: ReactNode; sub?: ReactNode; trailing?: ReactNode; onClick?: () => void }) {
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag className="row" onClick={onClick} type={onClick ? 'button' : undefined}>
+      {lead}
       <div className="grow"><span className="t">{title}</span>{sub ? <small>{sub}</small> : null}</div>
       {trailing ? <div className="trail">{trailing}</div> : null}
     </Tag>

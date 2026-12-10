@@ -40,7 +40,7 @@ export default function HomePage() {
 
         {/* StatementCard */}
         {statements === null ? <Skeleton h={190} /> : mine ? (
-          <Card>
+          <Card className="royal">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span className="lbl cardh">صورت‌حساب {mine.period.label}</span>
               <StatusChip status={mine.status} />
@@ -48,7 +48,7 @@ export default function HomePage() {
             <Amount rial={mine.amountRial} size="hero" />
             <span className="lbl">مهلت پرداخت: {jalaliDate(mine.dueDate)}</span>
             {mine.status !== 'PAID' ? <Link className="btn" href={`/statements/${mine.id}`}>پرداخت <Amount rial={mine.amountRial} /></Link> : <Link className="btn sec" href={`/statements/${mine.id}`}>مشاهده‌ی صورت‌حساب</Link>}
-            <Seal text={`بسته‌شده توسط حسابدار${mine.period.closedAt ? ' · ' + jalaliDate(mine.period.closedAt) : ''}`} />
+            <Seal color={mine.status === 'PAID' ? 'emerald' : 'ruby'} label={mine.status === 'PAID' ? 'پرداخت شد' : 'بسته شد'} text={`بسته‌شده توسط حسابدار${mine.period.closedAt ? ' · ' + jalaliDate(mine.period.closedAt) : ''}`} />
           </Card>
         ) : (
           <Card><Empty text={summary?.openPeriod ? `اولین صورت‌حساب پس از بستن ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)} منتشر می‌شود.` : 'هنوز صورت‌حسابی منتشر نشده است.'} /></Card>

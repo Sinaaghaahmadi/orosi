@@ -321,3 +321,30 @@ html[dir='ltr'] .bar {
     scroll-behavior: auto;
   }
 }
+
+.lost {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(60% 50% at 50% 30%, #1d2350, var(--bg));
+}
+.lost-mark {
+  font: 700 64px/1.4 var(--font-mark);
+  color: var(--gold);
+}
+.lost p {
+  margin: 0;
+  color: var(--mute);
+}
+.lost a {
+  padding: 12px 30px;
+  border-radius: 999px;
+  background: var(--foil-btn);
+  color: var(--on-action);
+  font-weight: 700;
+  text-decoration: none;
+}

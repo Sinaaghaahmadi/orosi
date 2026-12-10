@@ -20,12 +20,12 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
         {!s ? <><Skeleton h={120} /><Skeleton h={200} /></> : (
           <>
             {s.status === 'OVERDUE' ? <div className="banner crit">شارژ {s.period.label} از {jalaliDate(s.dueDate)} سررسید گذشته است. برای پرداخت یا گفت‌وگو با مدیر ساختمان، از همین‌جا اقدام کنید.</div> : null}
-            <Card>
+            <Card className="royal">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="lbl cardh">قابل پرداخت</span><StatusChip status={s.status} /></div>
               <Amount rial={s.amountRial} size="hero" />
               <span className="lbl">مهلت پرداخت: {jalaliDate(s.dueDate, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
             </Card>
-            <Card>
+            <Card className="parch">
               <span className="lbl cardh">ریز شارژ</span>
               <div className="list">
                 {s.lines.map((l, i) => (
@@ -34,7 +34,7 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
               </div>
             </Card>
             <Card className="sunk">
-              <Seal text={`بسته‌شده توسط حسابدار${s.period.closedBy ? ` (${s.period.closedBy})` : ''}${s.period.closedAt ? ' · ' + jalaliDate(s.period.closedAt) : ''}`} />
+              <Seal color={s.status === 'PAID' ? 'emerald' : 'ruby'} label={s.status === 'PAID' ? 'پرداخت شد' : 'بسته شد'} text={`بسته‌شده توسط حسابدار${s.period.closedBy ? ` (${s.period.closedBy})` : ''}${s.period.closedAt ? ' · ' + jalaliDate(s.period.closedAt) : ''}`} />
               <dl className="kv">
                 <dt>شناسه‌ی صورت‌حساب</dt><dd><bdi className="ltr">{s.id.slice(-8).toUpperCase()}</bdi></dd>
                 <dt>اثر انگشت</dt><dd><bdi className="ltr">{s.hash.slice(0, 4).toUpperCase()}·{s.hash.slice(4, 8).toUpperCase()}·{s.hash.slice(-4).toUpperCase()}</bdi></dd>
