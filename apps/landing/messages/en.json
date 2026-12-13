@@ -372,7 +372,10 @@
        "soon": true
       },
       {
-       "t": "Notices, repair requests and voting",
+       "t": "Notices to a block or unit, and tracked repair requests"
+      },
+      {
+       "t": "Resident voting with a quorum",
        "soon": true
       }
      ]
@@ -383,8 +386,7 @@
      "inc": "All of Panjereh, plus:",
      "li": [
       {
-       "t": "Pool, hall and gym booking with slots and a waiting list",
-       "soon": true
+       "t": "Pool, hall and gym booking with slots and a waiting list"
       },
       {
        "t": "Maintenance contracts with end-date reminders",
@@ -406,12 +408,14 @@
      "inc": "All of Talar, plus:",
      "li": [
       {
-       "t": "Lobby desk: guest codes, parcels and keys left in trust",
+       "t": "Lobby desk: visitors and parcels"
+      },
+      {
+       "t": "Keys left in trust",
        "soon": true
       },
       {
-       "t": "Guard shift log with a hand-over note",
-       "soon": true
+       "t": "Guard shift log with a hand-over note"
       }
      ]
     }
