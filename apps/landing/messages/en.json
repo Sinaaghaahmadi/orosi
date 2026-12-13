@@ -368,15 +368,13 @@
        "t": "SMS sign-in and resident invitations by role"
       },
       {
-       "t": "Residents report their own transfers, debt reminders, clearance certificates",
-       "soon": true
+       "t": "Residents report their own transfers, debt reminders, clearance certificates"
       },
       {
        "t": "Notices to a block or unit, and tracked repair requests"
       },
       {
-       "t": "Resident voting with a quorum",
-       "soon": true
+       "t": "Resident voting with a quorum"
       }
      ]
     },
@@ -389,12 +387,10 @@
        "t": "Pool, hall and gym booking with slots and a waiting list"
       },
       {
-       "t": "Maintenance contracts with end-date reminders",
-       "soon": true
+       "t": "Maintenance contracts with end-date reminders"
       },
       {
-       "t": "Parking: each unit's space, guest spaces and neighbours' free spaces",
-       "soon": true
+       "t": "Parking: each unit's space, guest space booking and a heads-up to a car's owner"
       },
       {
        "t": "Renovation permits, requested and approved",
