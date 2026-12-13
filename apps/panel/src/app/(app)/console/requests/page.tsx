@@ -15,12 +15,13 @@ type View = 'open' | 'late' | 'me' | 'done';
 
 /** MR-01 Care desk: what is open, what is late, how fast and how well the building answers. */
 export default function CareDeskPage() {
-  return <StaffGate roles={['MANAGER', 'BOARD', 'STAFF', 'ACCOUNTANT']} title="میز رسیدگی"><Desk /></StaffGate>;
+  return <StaffGate roles={['MANAGER', 'BOARD', 'STAFF', 'TECHNICIAN', 'LOBBY', 'ACCOUNTANT']} title="میز رسیدگی"><Desk /></StaffGate>;
 }
 
 function Desk() {
-  const { buildingId, me, roles } = useSession();
-  const [view, setView] = useState<View>('open');
+  const { buildingId, me, roles, worker, crewOnly } = useSession();
+  // the person on the job opens on their own jobs
+  const [view, setView] = useState<View>(worker && !roles.some((r) => r === 'MANAGER' || r === 'BOARD') ? 'me' : 'open');
   const [open, setOpen] = useState<ServiceRequest[] | null>(null);
   const [done, setDone] = useState<ServiceRequest[] | null>(null);
   const [stats, setStats] = useState<RequestStats | null>(null);
@@ -51,7 +52,7 @@ function Desk() {
 
   return (
     <>
-      <TopBar title="میز رسیدگی" sub="خرابی، تعمیر، نظافت" back="/console" />
+      <TopBar title={crewOnly ? "کارها" : "میز رسیدگی"} sub="خرابی، تعمیر، نظافت" back={crewOnly ? undefined : "/console"} />
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {stats ? (

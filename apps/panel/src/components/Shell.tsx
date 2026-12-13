@@ -1,7 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import { faDigits } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { Mark } from './Emblem';
 
@@ -14,19 +16,44 @@ export function SwRegister() {
   return null;
 }
 
-const TABS = [
-  { href: '/home', label: 'خانه', icon: <path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z" /> },
-  { href: '/statements', label: 'صورت‌حساب‌ها', icon: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /><line x1="9" y1="12" x2="15" y2="12" /><line x1="9" y1="16" x2="15" y2="16" /></> },
-  { href: '/requests', label: 'رسیدگی', icon: <><path d="M14.5 5.5a4 4 0 0 0-5.3 5.3L4 16v4h4l5.2-5.2a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.4-.6-.6-2.4z" /></> },
-  { href: '/booking', label: 'تالار', icon: <><path d="M5 21V10a7 7 0 0 1 14 0v11" /><line x1="3" y1="21" x2="21" y2="21" /><path d="M9 21v-6a3 3 0 0 1 6 0v6" /></> },
-  { href: '/building', label: 'ساختمان', icon: <><rect x="4" y="3" width="16" height="18" rx="1" /><line x1="9.3" y1="3" x2="9.3" y2="21" /><line x1="14.7" y1="3" x2="14.7" y2="21" /><line x1="4" y1="9" x2="20" y2="9" /><line x1="4" y1="15" x2="20" y2="15" /></> },
-  { href: '/console', label: 'مدیریت', icon: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5.5" /><path d="M9.5 12.2l1.8 1.8 3.4-3.6" /></>, staff: true },
-];
+const ICON = {
+  home: <path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z" />,
+  statements: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /><line x1="9" y1="12" x2="15" y2="12" /><line x1="9" y1="16" x2="15" y2="16" /></>,
+  requests: <><path d="M14.5 5.5a4 4 0 0 0-5.3 5.3L4 16v4h4l5.2-5.2a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.4-.6-.6-2.4z" /></>,
+  booking: <><path d="M5 21V10a7 7 0 0 1 14 0v11" /><line x1="3" y1="21" x2="21" y2="21" /><path d="M9 21v-6a3 3 0 0 1 6 0v6" /></>,
+  building: <><rect x="4" y="3" width="16" height="18" rx="1" /><line x1="9.3" y1="3" x2="9.3" y2="21" /><line x1="14.7" y1="3" x2="14.7" y2="21" /><line x1="4" y1="9" x2="20" y2="9" /><line x1="4" y1="15" x2="20" y2="15" /></>,
+  console: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5.5" /><path d="M9.5 12.2l1.8 1.8 3.4-3.6" /></>,
+  lobby: <><path d="M4 20h16" /><path d="M6 20v-7a6 6 0 0 1 12 0v7" /><path d="M12 7V4" /><circle cx="12" cy="3.5" r=".6" /><line x1="3" y1="13" x2="21" y2="13" /></>,
+  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
+};
+type Tab = { href: string; label: string; icon: React.ReactNode };
+
+/** The bar follows the person: residents see their home and bills; the lobby and technicians open on their work. */
+function tabsFor(s: { isStaff: boolean; atDesk: boolean; worker: boolean; crewOnly: boolean }): Tab[] {
+  if (s.crewOnly) {
+    return [
+      ...(s.atDesk ? [{ href: '/lobby', label: 'لابی', icon: ICON.lobby }] : []),
+      ...(s.worker ? [{ href: '/console/requests', label: 'کارها', icon: ICON.requests }] : []),
+      ...(s.atDesk ? [{ href: '/console/booking', label: 'تالار', icon: ICON.booking }] : []),
+      { href: '/inbox', label: 'اعلان‌ها', icon: ICON.bell },
+    ];
+  }
+  const tabs: Tab[] = [
+    { href: '/home', label: 'خانه', icon: ICON.home },
+    { href: '/statements', label: 'صورت‌حساب‌ها', icon: ICON.statements },
+    { href: '/requests', label: 'رسیدگی', icon: ICON.requests },
+    { href: '/booking', label: 'تالار', icon: ICON.booking },
+    ...(s.atDesk ? [{ href: '/lobby', label: 'لابی', icon: ICON.lobby }] : []),
+    { href: '/building', label: 'ساختمان', icon: ICON.building },
+    ...(s.isStaff ? [{ href: '/console', label: 'مدیریت', icon: ICON.console }] : []),
+  ];
+  return tabs.length > 6 ? tabs.filter((t) => t.href !== '/building') : tabs;
+}
 
 export function TabBar() {
   const pathname = usePathname();
-  const { isStaff } = useSession();
-  const tabs = TABS.filter((t) => !t.staff || isStaff);
+  const session = useSession();
+  const tabs = tabsFor(session);
   return (
     <nav className="tabbar" aria-label="ناوبری اصلی">
       {tabs.map((t) => {
@@ -42,11 +69,41 @@ export function TabBar() {
   );
 }
 
+/** Unread count, refreshed every 30 seconds and whenever the app comes back to the front. */
+export function useUnread() {
+  const { buildingId } = useSession();
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!buildingId) return;
+    let live = true;
+    const load = () => { if (document.visibilityState === 'visible') api<{ unread: number }>(`/buildings/${buildingId}/inbox/count`).then((r) => { if (live) setUnread(r.unread); }).catch(() => {}); };
+    load();
+    const t = setInterval(load, 30_000);
+    const onVis = () => load();
+    const onRead = () => load();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('orosi:inbox', onRead);
+    return () => { live = false; clearInterval(t); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('orosi:inbox', onRead); };
+  }, [buildingId]);
+  return unread;
+}
+
+function Bell() {
+  const unread = useUnread();
+  return (
+    <Link href="/inbox" className="help bell" aria-label={unread ? `اعلان‌ها، ${faDigits(unread)} خوانده‌نشده` : 'اعلان‌ها'}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICON.bell}</svg>
+      {unread ? <i className="badge" aria-hidden="true">{unread > 99 ? '۹۹+' : faDigits(unread)}</i> : null}
+    </Link>
+  );
+}
+
 export function TopBar({ title, sub, back }: { title: string; sub?: string; back?: string }) {
   return (
     <header className="topbar">
       {back ? <Link href={back} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <Mark className="mini" />}
       <div className="tt"><b>{title}</b>{sub ? <small>{sub}</small> : null}</div>
+      <Bell />
       <Link href="/help" className="help" aria-label="راهنما"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><line x1="12" y1="17" x2="12" y2="17.01" /></svg></Link>
     </header>
   );

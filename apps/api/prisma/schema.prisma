@@ -38,6 +38,12 @@ model User {
   bookings         Booking[]         @relation("BookingUser")
   bookingsDecided  Booking[]         @relation("BookingDecider")
   bookingEvents    BookingEvent[]
+  notifications    Notification[]
+  noticesWritten   Notice[]
+  shiftNotes       ShiftNote[]
+  packagesLogged   Package[]   @relation("PackageReceiver")
+  visitsCreated    Visit[]     @relation("VisitCreator")
+  passesCreated    VisitorPass[]
 }
 
 enum Role {
@@ -49,6 +55,10 @@ enum Role {
   ACCOUNTANT
   STAFF
   ADMIN
+  /// front desk / concierge («لابی‌من»): packages, visitors, shift log, notices
+  LOBBY
+  /// a technician who takes repair jobs; sees and closes only what is assigned
+  TECHNICIAN
 }
 
 model Building {
@@ -73,6 +83,12 @@ model Building {
   maintenancePlans MaintenancePlan[]
   facilities  Facility[]
   bookings    Booking[]
+  notifications Notification[]
+  notices     Notice[]
+  shiftNotes  ShiftNote[]
+  packages    Package[]
+  visits      Visit[]
+  passes      VisitorPass[]
 }
 
 model Unit {
@@ -91,6 +107,12 @@ model Unit {
   requests   ServiceRequest[]
   requestFollows RequestFollower[]
   bookings   Booking[]
+  /// block or wing («بلوک»), for notices aimed at part of a complex
+  block      String?
+  packages   Package[]
+  visits     Visit[]
+  passes     VisitorPass[]
+  deskNote   DeskNote?
 
   @@unique([buildingId, number])
 }
@@ -651,4 +673,176 @@ model BookingEvent {
   createdAt DateTime      @default(now())
 
   @@index([bookingId, createdAt])
+}
+
+// ---------- lobby («لابی‌من») and in-app notices ----------
+
+/// One message in a person's in-app inbox. Written by the server only; the person marks it read.
+model Notification {
+  id         String    @id @default(cuid())
+  buildingId String
+  building   Building  @relation(fields: [buildingId], references: [id])
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  /// package | visit | visit-ask | notice | request | booking
+  kind       String
+  title      String
+  body       String?
+  /// panel path to open, e.g. /requests/…
+  link       String?
+  urgent     Boolean   @default(false)
+  refType    String?
+  refId      String?
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, buildingId, readAt])
+  @@index([refType, refId])
+}
+
+/// A notice from the lobby or the manager to all units, some blocks or some units.
+model Notice {
+  id         String   @id @default(cuid())
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id])
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id])
+  title      String
+  body       String?
+  /// { all: true } | { blocks: string[] } | { units: string[] }
+  audience   Json
+  urgent     Boolean  @default(false)
+  recipients Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([buildingId, createdAt])
+}
+
+enum PackageStatus {
+  WAITING
+  PICKED_UP
+  RETURNED
+}
+
+model Package {
+  id           String        @id @default(cuid())
+  buildingId   String
+  building     Building      @relation(fields: [buildingId], references: [id])
+  unitId       String
+  unit         Unit          @relation(fields: [unitId], references: [id])
+  number       Int
+  carrier      String?
+  description  String?
+  shelf        String?
+  /// food or medicine: reminders come sooner
+  perishable   Boolean       @default(false)
+  /// shown to the unit; asked at pickup
+  code         String
+  status       PackageStatus @default(WAITING)
+  receivedById String
+  receivedBy   User          @relation("PackageReceiver", fields: [receivedById], references: [id])
+  pickedUpAt   DateTime?
+  pickedUpBy   String?
+  handedById   String?
+  /// set when the desk hands it over without the code, with why
+  override     String?
+  remindedAt   DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@unique([buildingId, number])
+  @@index([buildingId, status])
+  @@index([unitId, status])
+}
+
+enum VisitStatus {
+  /// a resident said they are coming
+  EXPECTED
+  /// at the desk, waiting for the unit to answer
+  ASKING
+  ADMITTED
+  TURNED_AWAY
+  LEFT
+  CANCELED
+}
+
+model Visit {
+  id          String      @id @default(cuid())
+  buildingId  String
+  building    Building    @relation(fields: [buildingId], references: [id])
+  unitId      String
+  unit        Unit        @relation(fields: [unitId], references: [id])
+  name        String
+  phone       String?
+  plate       String?
+  /// GUEST | DELIVERY | SERVICE | OTHER
+  kind        String      @default("GUEST")
+  status      VisitStatus
+  /// for EXPECTED: the day (Tehran) they are due
+  expectedOn  String?
+  note        String?
+  passId      String?
+  createdById String
+  createdBy   User        @relation("VisitCreator", fields: [createdById], references: [id])
+  askedAt     DateTime?
+  /// ADMIT | WAIT | DECLINE, with the unit's words
+  answer      String?
+  answerNote  String?
+  answeredAt  DateTime?
+  answeredBy  String?
+  arrivedAt   DateTime?
+  leftAt      DateTime?
+  createdAt   DateTime    @default(now())
+
+  @@index([buildingId, status])
+  @@index([unitId, createdAt])
+}
+
+/// A standing guest (cleaner on Tuesdays, a nurse, family) the lobby may let up without asking.
+model VisitorPass {
+  id          String   @id @default(cuid())
+  buildingId  String
+  building    Building @relation(fields: [buildingId], references: [id])
+  unitId      String
+  unit        Unit     @relation(fields: [unitId], references: [id])
+  name        String
+  phone       String?
+  /// 0 = Saturday … 6 = Friday; empty = any day
+  days        Int[]
+  from        String?
+  to          String?
+  until       DateTime?
+  note        String?
+  active      Boolean  @default(true)
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([buildingId, active])
+}
+
+/// What a unit wants the lobby to know: standing instructions and quiet hours (no SMS then, in-app only).
+model DeskNote {
+  unitId      String   @id
+  unit        Unit     @relation(fields: [unitId], references: [id])
+  text        String?
+  quietFrom   String?
+  quietTo     String?
+  /// leave packages with the lobby only; never with a neighbour
+  holdPackages Boolean @default(true)
+  updatedById String
+  updatedAt   DateTime @updatedAt
+}
+
+model ShiftNote {
+  id         String   @id @default(cuid())
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id])
+  authorId   String
+  author     User     @relation(fields: [authorId], references: [id])
+  /// note | handover | incident
+  kind       String   @default("note")
+  text       String
+  createdAt  DateTime @default(now())
+
+  @@index([buildingId, createdAt])
 }

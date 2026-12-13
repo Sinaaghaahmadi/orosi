@@ -13,6 +13,8 @@ import { PeriodsModule } from './periods/periods.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 import { BookingModule } from './booking/booking.module.js';
+import { InboxModule } from './inbox/inbox.module.js';
+import { LobbyModule } from './lobby/lobby.module.js';
 import { StatementsModule } from './statements/statements.module.js';
 
 @Module({
@@ -28,6 +30,8 @@ import { StatementsModule } from './statements/statements.module.js';
     StatementsModule,
     RequestsModule,
     BookingModule,
+    InboxModule,
+    LobbyModule,
     HealthModule,
   ],
   providers: [

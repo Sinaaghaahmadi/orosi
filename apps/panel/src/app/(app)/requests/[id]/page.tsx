@@ -19,7 +19,7 @@ const EVENT_FA: Record<string, string> = {
 export default function RequestPage() {
   const { id } = useParams<{ id: string }>();
   const fresh = useSearchParams().get('new') === '1';
-  const { buildingId, isStaff } = useSession();
+  const { buildingId, isStaff, worker } = useSession();
   const [r, setR] = useState<RequestDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(fresh ? 'ثبت شد. هر قدم را همین‌جا می‌بینید و پیامک هم می‌گیرید.' : null);
@@ -66,7 +66,7 @@ export default function RequestPage() {
 
   return (
     <>
-      <TopBar title={`درخواست #${faDigits(r.number)}`} sub={`${KIND_FA[r.kind]} · ${categoryFa(r.kind, r.category).fa}`} back={isStaff ? '/console/requests' : '/requests'} />
+      <TopBar title={`درخواست #${faDigits(r.number)}`} sub={`${KIND_FA[r.kind]} · ${categoryFa(r.kind, r.category).fa}`} back={isStaff || worker ? '/console/requests' : '/requests'} />
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}

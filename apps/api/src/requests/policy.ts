@@ -26,7 +26,9 @@ export const isOpen = (s: RequestStatus) => OPEN.includes(s);
 /** Roles that run the building's care: they see everything and move any request. */
 export const MANAGE_ROLES: readonly Role[] = ['MANAGER', 'BOARD', 'ADMIN'];
 /** Roles that see every request but only act where the rules below allow. */
-export const STAFF_ROLES: readonly Role[] = ['MANAGER', 'BOARD', 'ADMIN', 'STAFF', 'ACCOUNTANT'];
+export const STAFF_ROLES: readonly Role[] = ['MANAGER', 'BOARD', 'ADMIN', 'STAFF', 'ACCOUNTANT', 'LOBBY', 'TECHNICIAN'];
+/** Roles that do the work: they close only what is assigned to them. */
+export const WORKER_ROLES: readonly Role[] = ['STAFF', 'TECHNICIAN'];
 
 export const canManage = (roles: readonly Role[]) => roles.some((r) => MANAGE_ROLES.includes(r));
 export const isStaff = (roles: readonly Role[]) => roles.some((r) => STAFF_ROLES.includes(r));
@@ -51,12 +53,12 @@ const MOVES: Record<RequestStatus, readonly RequestStatus[]> = {
 
 /**
  * Whether `roles` may move a request from `from` to `to`.
- * A manager moves any open request. A STAFF member moves only a request assigned to them, and only to DONE.
+ * A manager moves any open request. A STAFF member or TECHNICIAN moves only a request assigned to them, and only to DONE.
  */
 export function canMove(from: RequestStatus, to: RequestStatus, roles: readonly Role[], assignedToMe: boolean): boolean {
   if (!MOVES[from].includes(to)) return false;
   if (canManage(roles)) return true;
-  return roles.includes('STAFF') && assignedToMe && to === 'DONE';
+  return roles.some((r) => WORKER_ROLES.includes(r)) && assignedToMe && to === 'DONE';
 }
 
 export const STATUS_FA: Record<RequestStatus, string> = {

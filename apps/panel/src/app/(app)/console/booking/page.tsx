@@ -16,7 +16,7 @@ export default function BookingDeskPage() {
 }
 
 function Desk() {
-  const { buildingId, roles } = useSession();
+  const { buildingId, roles, crewOnly } = useSession();
   const [plus, setPlus] = useState(0);
   const [data, setData] = useState<BookingDesk | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +30,7 @@ function Desk() {
 
   return (
     <>
-      <TopBar title="میز تالار" sub="رزرو فضاهای مشترک" back="/console" />
+      <TopBar title="میز تالار" sub="رزرو فضاهای مشترک" back={crewOnly ? undefined : "/console"} />
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {d ? (

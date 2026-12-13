@@ -27,7 +27,7 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   return data as T;
 }
 
-export type Role = 'OWNER' | 'TENANT' | 'PROXY' | 'BOARD' | 'MANAGER' | 'ACCOUNTANT' | 'STAFF' | 'ADMIN';
+export type Role = 'OWNER' | 'TENANT' | 'PROXY' | 'BOARD' | 'MANAGER' | 'ACCOUNTANT' | 'STAFF' | 'LOBBY' | 'TECHNICIAN' | 'ADMIN';
 export type Fund = 'OPERATING' | 'RESERVE' | 'SPECIAL';
 
 export interface Me {
@@ -119,3 +119,29 @@ export interface BookingDetail extends Booking {
   can: { cancel: boolean; lateCancel: boolean; decide: boolean; checkIn: boolean; noShow: boolean; inspect: boolean; self: boolean };
 }
 export interface BookingDesk { date: string; today: Booking[]; pending: Booking[]; deposits: Booking[]; usage: { facilityId: string; name: string; bookings: number; usePct: number; noShowPct: number }[] }
+
+// ---------- inbox and «لابی‌من» ----------
+export interface Notification { id: string; kind: string; title: string; body: string | null; link: string | null; urgent: boolean; refType: string | null; refId: string | null; readAt: string | null; createdAt: string }
+export interface Inbox { unread: number; items: Notification[] }
+export interface UnitRef { id: string; number: string; block: string | null }
+export interface DeskNoteView { text: string | null; quietFrom: string | null; quietTo: string | null; quietNow: boolean; holdPackages: boolean }
+export type PackageStatus = 'WAITING' | 'PICKED_UP' | 'RETURNED';
+export interface Parcel { id: string; number: number; carrier: string | null; description: string | null; shelf: string | null; perishable: boolean; status: PackageStatus; createdAt: string; pickedUpAt: string | null; pickedUpBy: string | null; override: string | null; remindedAt: string | null; unit: UnitRef; code?: string; deskNote?: DeskNoteView | null }
+export type VisitStatus = 'EXPECTED' | 'ASKING' | 'ADMITTED' | 'TURNED_AWAY' | 'LEFT' | 'CANCELED';
+export interface Visit { id: string; name: string; plate: string | null; kind: string; kindFa: string; status: VisitStatus; expectedOn: string | null; note: string | null; pass: boolean; askedAt: string | null; answer: 'ADMIT' | 'WAIT' | 'DECLINE' | null; answerNote: string | null; answeredBy: string | null; arrivedAt: string | null; leftAt: string | null; createdAt: string; unit: UnitRef; deskNote?: DeskNoteView | null }
+export interface VisitorPass { id: string; unitId: string; name: string; phone: string | null; days: number[]; from: string | null; to: string | null; until: string | null; note: string | null; active: boolean }
+export interface ShiftLine { id: string; kind: 'note' | 'handover' | 'incident'; text: string; at: string; by: string | null }
+export type NoticeAudience = { all: true } | { blocks: string[] } | { units: string[] };
+export interface NoticeView { id: string; title: string; body: string | null; audience: NoticeAudience; urgent: boolean; at: string; by: string | null; recipients: number; read: number }
+export interface LobbyDesk {
+  date: string;
+  stats: { packages: number; perishable: number; stale: number; asking: number; expected: number; inside: number };
+  packages: Parcel[];
+  visits: Visit[];
+  passes: { id: string; name: string; note: string | null; from: string | null; to: string | null; unit: UnitRef }[];
+  log: ShiftLine[];
+  units: (UnitRef & { deskNote: DeskNoteView | null })[];
+  blocks: string[];
+  notices: NoticeView[];
+}
+export interface LobbyMine { units: UnitRef[]; packages: Parcel[]; visits: Visit[]; passes: VisitorPass[]; notes: { unitId: string; text: string | null; quietFrom: string | null; quietTo: string | null; holdPackages: boolean }[] }
