@@ -17,6 +17,7 @@ import { InboxModule } from './inbox/inbox.module.js';
 import { LobbyModule } from './lobby/lobby.module.js';
 import { PollsModule } from './polls/polls.module.js';
 import { DuesModule } from './dues/dues.module.js';
+import { ContractsModule } from './contracts/contracts.module.js';
 import { StatementsModule } from './statements/statements.module.js';
 
 @Module({
@@ -36,6 +37,7 @@ import { StatementsModule } from './statements/statements.module.js';
     LobbyModule,
     PollsModule,
     DuesModule,
+    ContractsModule,
     HealthModule,
   ],
   providers: [

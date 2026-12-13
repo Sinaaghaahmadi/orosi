@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { Mark, WaxSeal } from '@/components/Emblem';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, ErrorNote, Pips, Row, Skeleton, StatusChip } from '@/components/ui';
-import { api, type BuildingSummary, type Expense } from '@/lib/api';
+import { api, type BuildingSummary, type ContractSummary, type Expense } from '@/lib/api';
+import { leftFa } from '@/lib/contracts';
 import { faDigits, periodLabel, ROLE_FA } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
@@ -15,12 +16,15 @@ export default function ConsolePage() {
   const { buildingId, setBuildingId, roles, isStaff, loading, me, signOut } = useSession();
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
   const [pending, setPending] = useState<Expense[] | null>(null);
+  const [contracts, setContracts] = useState<ContractSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!buildingId || !isStaff) return;
     api<BuildingSummary>(`/buildings/${buildingId}`).then(setSummary).catch((e) => setError(e.message));
     api<Expense[]>(`/buildings/${buildingId}/expenses?status=PENDING`).then(setPending).catch((e) => setError(e.message));
+    // reading the summary is also what sends the «ending soon» reminders
+    api<ContractSummary>(`/buildings/${buildingId}/contracts/summary`).then(setContracts).catch(() => setContracts(null));
   }, [buildingId, isStaff]);
 
   if (loading) return <main className="screen"><Skeleton h={56} /><Skeleton h={120} n={2} /></main>;
@@ -73,6 +77,7 @@ export default function ConsolePage() {
             <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/booking')} title="میز تالار" sub="رزرو استخر، سالن و فضاهای مشترک" />
             <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/polls')} title="رأی‌گیری" sub="پرسش از مالکان یا ساکنان، با حد نصاب و نتیجهٔ ماندگار" />
             {has('MANAGER', 'BOARD') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/lobby')} title="میز لابی" sub="مرسوله، مهمان، اطلاعیه به بلوک و واحد، دفتر شیفت" /> : null}
+            {has('MANAGER', 'ACCOUNTANT', 'BOARD') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/contracts')} title="قراردادها" sub={contracts?.next ? `${contracts.next.title}: ${leftFa(contracts.next.daysLeft)}` : 'نگهداری، بیمه‌نامه و پروانه، با یادآوری پایان'} trailing={contracts && contracts.lapsed + contracts.ending ? <span className={`chip ${contracts.lapsed ? 'crit' : 'warn'}`}>{faDigits(contracts.lapsed + contracts.ending)}</span> : undefined} /> : null}
             {has('MANAGER', 'BOARD') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/expenses/new')} title="ثبت هزینه" sub="با فاکتور و پیش‌فاکتور، برای تأیید" /> : null}
             <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/units')} title="واحدها و افراد" sub={summary ? `${faDigits(summary.unitCount)} واحد` : undefined} trailing={<span className="chip neutral">مدیر</span>} />
             {has('MANAGER') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/invites')} title="دعوت افراد" sub={roles.includes('ADMIN') ? 'همه‌ی نقش‌ها' : 'مالک، مستأجر، نماینده، کارکنان، لابی‌من، تکنسین'} /> : null}
