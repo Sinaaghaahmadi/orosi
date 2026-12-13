@@ -897,6 +897,31 @@
     inset: 0;
     background: radial-gradient(60% 80% at 50% 100%, rgba(244, 222, 162, 0.55), transparent 70%);
   }
+  /* the three windows are kin, not twins: a round arch, a flatter Qajar arch with an inner bead, a lapis-lit one with a keystone */
+  .pane-1 {
+    border-radius: 50% 50% 10px 10px / 120px 120px 10px 10px;
+  }
+  .pane-1 .glass {
+    box-shadow: inset 0 0 0 6px var(--lac), inset 0 0 0 7px var(--gold);
+  }
+  .pane-1 .glass .lt {
+    background: radial-gradient(70% 70% at 50% 100%, rgba(244, 222, 162, 0.45), transparent 70%);
+  }
+  .pane-2 .glass .lt {
+    background: radial-gradient(60% 80% at 50% 100%, rgba(150, 178, 240, 0.42), transparent 70%);
+  }
+  .pane-2 .glass::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    translate: -50% 0;
+    rotate: 45deg;
+    background: var(--gold);
+    box-shadow: 0 0 0 3px var(--lac);
+  }
   .pane:hover .glass svg,
   .pane:focus-within .glass svg {
     transform: translateY(-62%);
