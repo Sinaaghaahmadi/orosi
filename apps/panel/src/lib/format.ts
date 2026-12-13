@@ -52,7 +52,7 @@ export const STATUS_FA: Record<string, { label: string; tone: 'info' | 'ok' | 'w
 };
 
 export const FUND_FA: Record<string, string> = { OPERATING: 'جاری', RESERVE: 'ذخیره', SPECIAL: 'ویژه' };
-export const ROLE_FA: Record<string, string> = { OWNER: 'مالک', TENANT: 'مستأجر', PROXY: 'نماینده', BOARD: 'هیئت‌مدیره', MANAGER: 'مدیر ساختمان', ACCOUNTANT: 'حسابدار', STAFF: 'کارکنان', ADMIN: 'ادمین ارسی' };
+export const ROLE_FA: Record<string, string> = { OWNER: 'مالک', TENANT: 'مستأجر', PROXY: 'نماینده', BOARD: 'هیئت‌مدیره', MANAGER: 'مدیر ساختمان', ACCOUNTANT: 'حسابدار', STAFF: 'کارکنان', LOBBY: 'لابی‌من', TECHNICIAN: 'تکنسین', ADMIN: 'ادمین ارسی' };
 /** Ledger account codes in plain Persian; an unknown code is shown as it is. */
 const ACCOUNT_FA: Record<string, string> = { bank: 'حساب بانک', receivable: 'بدهی واحدها', charges: 'درآمد شارژ', contributions: 'سهم مالکان', 'equity:opening': 'مانده‌ی آغاز' };
 export const accountName = (code: string) => ACCOUNT_FA[code] ?? (code.startsWith('expense:') ? 'هزینه' : code);

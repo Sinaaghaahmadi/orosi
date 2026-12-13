@@ -28,12 +28,12 @@ async function main() {
   });
 
   // 16 floors × 4 units; unit 1204 is 210 m²
-  const units: { number: string; floor: number; areaM2: string }[] = [];
+  const units: { number: string; floor: number; areaM2: string; block: string }[] = [];
   for (let f = 1; f <= 16; f++) {
     for (let u = 1; u <= 4; u++) {
       const number = `${String(f).padStart(2, '0')}${String(u).padStart(2, '0')}`;
       const area = number === '1204' ? '210.00' : u % 2 === 0 ? '165.00' : f >= 15 ? '340.00' : '210.00';
-      units.push({ number, floor: f, areaM2: area });
+      units.push({ number, floor: f, areaM2: area, block: f <= 8 ? 'الف' : 'ب' });
     }
   }
   await prisma.unit.createMany({ data: units.map((u) => ({ ...u, buildingId: building.id })) });
@@ -50,6 +50,8 @@ async function main() {
     { phone: '+989120000007', displayName: 'حسن سرایدار', role: 'STAFF' as const },
     { phone: '+989120000008', displayName: 'آرش نمونه', role: 'TENANT' as const, unit: '0802' },
     { phone: '+989120000009', displayName: 'ادمین ارسی', role: 'ADMIN' as const },
+    { phone: '+989120000010', displayName: 'مریم لابی‌من', role: 'LOBBY' as const },
+    { phone: '+989120000011', displayName: 'مهدی تکنسین', role: 'TECHNICIAN' as const },
   ];
   const users: Record<string, string> = {};
   for (const p of people) {
@@ -186,6 +188,8 @@ async function main() {
   await req(1004, { kind: 'REPAIR', category: 'electrical', scope: 'COMMON', location: 'راه‌پلهٔ طبقهٔ ۸', title: 'لامپ راه‌پله سوخته', priority: 'NORMAL', hoursAgo: 120, by: tenant },
     [{ kind: 'assign', status: 'ASSIGNED', note: 'حسن سرایدار', hoursAgo: 110 }, { kind: 'status', status: 'DONE', by: staff, hoursAgo: 100 }, { kind: 'rate', status: 'CLOSED', note: '5/5 · سریع بود، ممنون', by: tenant, hoursAgo: 96 }],
     { assigneeId: staff, doneAt: new Date(now - 100 * H), closedAt: new Date(now - 96 * H), rating: 5, feedback: 'سریع بود، ممنون' });
+  await req(1006, { kind: 'REPAIR', category: 'electrical', scope: 'COMMON', location: 'پارکینگ طبقهٔ ۲-', title: 'سه چراغ پارکینگ چشمک می‌زنند', priority: 'HIGH', hoursAgo: 3, by: owner },
+    [{ kind: 'status', status: 'REVIEWING', hoursAgo: 2.5 }, { kind: 'assign', status: 'ASSIGNED', note: 'مهدی تکنسین · امروز عصر', hoursAgo: 2 }], { assigneeId: users.TECHNICIAN });
   await req(1005, { kind: 'OTHER', category: 'noise', scope: 'COMMON', location: 'حیاط', title: 'سروصدای کارگاه ساختمانی همسایه بعد از ساعت ۱۰ شب', priority: 'NORMAL', hoursAgo: 80, by: tenant });
   const day = 86_400_000;
   await prisma.maintenancePlan.createMany({
@@ -248,6 +252,55 @@ async function main() {
 
   await bk(hall, '0802', tenant, tAt(9, 18), 240, 'PENDING', { people: 35, feeRial: '10000000', depositRial: '50000000', note: 'جشن تولد دخترم' });
   await bk(hall, '1204', owner, tAt(-2, 14), 240, 'ATTENDED', { people: 25, feeRial: '10000000', depositRial: '50000000' });
+
+  // «لابی‌من»: packages, visitors, standing passes, unit notes, the shift log, a notice and the inbox
+  const desk = users.LOBBY;
+  const fa = (s: string) => s.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+  const code = (i: number) => String(1000 + ((i * 7919) % 9000));
+  const pkg = async (i: number, unit: string, hoursAgo: number, d: Record<string, unknown> = {}) =>
+    prisma.package.create({ data: { buildingId: building.id, unitId: byNumber(unit).id, number: 100 + i, code: code(i), receivedById: desk, createdAt: new Date(now - hoursAgo * H), ...d } });
+  await pkg(1, '1204', 1.5, { carrier: 'دیجی‌کالا', description: 'کارتن متوسط', shelf: 'A3' });
+  await pkg(2, '0802', 0.5, { carrier: 'پیک رستوران', description: 'غذا', shelf: 'یخچال', perishable: true });
+  await pkg(3, '0301', 60, { carrier: 'پست', description: 'پاکت نامه', shelf: 'B1', remindedAt: new Date(now - 12 * H) });
+  await pkg(4, '1101', 5, { carrier: 'تیپاکس', description: 'کارتن بزرگ', shelf: 'کف انبار' });
+  await pkg(5, '1204', 30, { carrier: 'اسنپ‌باکس', description: 'بستهٔ کوچک', status: 'PICKED_UP', pickedUpAt: new Date(now - 26 * H), pickedUpBy: 'نیلوفر آزمون', handedById: desk });
+  await prisma.visit.createMany({ data: [
+    { buildingId: building.id, unitId: byNumber('0802').id, name: 'آقای کریمی', kind: 'GUEST', status: 'ASKING', createdById: desk, askedAt: new Date(now - 2 * 60_000), createdAt: new Date(now - 2 * 60_000) },
+    { buildingId: building.id, unitId: byNumber('1204').id, name: 'خاله مریم', phone: '09121112233', kind: 'GUEST', status: 'EXPECTED', expectedOn: tDate(now), note: 'با ماشین می‌آید؛ پارکینگ مهمان', createdById: owner },
+    { buildingId: building.id, unitId: byNumber('0703').id, name: 'تعمیرکار کولر', kind: 'SERVICE', status: 'ADMITTED', createdById: desk, askedAt: new Date(now - 90 * 60_000), answer: 'ADMIT', answeredAt: new Date(now - 88 * 60_000), arrivedAt: new Date(now - 88 * 60_000), createdAt: new Date(now - 90 * 60_000) },
+    { buildingId: building.id, unitId: byNumber('0402').id, name: 'پیک فروشگاه', kind: 'DELIVERY', status: 'TURNED_AWAY', createdById: desk, askedAt: new Date(now - 3 * H), answer: 'DECLINE', answerNote: 'سفارشی نداشتیم', answeredAt: new Date(now - 3 * H), createdAt: new Date(now - 3 * H) },
+  ] });
+  await prisma.visitorPass.createMany({ data: [
+    { buildingId: building.id, unitId: byNumber('1204').id, name: 'فاطمه خانم (نظافت)', days: [wd0, (wd0 + 3) % 7], from: '09:00', to: '14:00', note: 'کلید را از لابی بگیرد', createdById: owner },
+    { buildingId: building.id, unitId: byNumber('1204').id, name: 'معلم پیانو', days: [(wd0 + 1) % 7], from: '17:00', to: '19:00', createdById: owner },
+  ] });
+  await prisma.deskNote.create({ data: { unitId: byNumber('1204').id, text: 'مرسوله‌ها را نگه دارید، شب‌ها خودم می‌گیرم.', quietFrom: '14:00', quietTo: '16:00', holdPackages: true, updatedById: owner } });
+  await prisma.deskNote.create({ data: { unitId: byNumber('0802').id, text: 'زنگ واحد خراب است؛ فقط از اپ خبر دهید.', holdPackages: true, updatedById: tenant } });
+  await prisma.shiftNote.createMany({ data: [
+    { buildingId: building.id, authorId: staff, kind: 'handover', text: 'تحویل شیفت شب: کلید موتورخانه پیش نگهبانی است. درِ پارکینگ ۲- کمی دیر بسته می‌شود.', createdAt: new Date(now - 9 * H) },
+    { buildingId: building.id, authorId: desk, kind: 'incident', text: 'آب از سقف پارکینگ کنار ستون ۸ چکه می‌کند؛ به مدیر خبر دادم.', createdAt: new Date(now - 4 * H) },
+    { buildingId: building.id, authorId: desk, kind: 'note', text: 'تیپاکس واحد ۱۱۰۱ بزرگ است؛ کف انبار گذاشته شد.', createdAt: new Date(now - 5 * H) },
+  ] });
+  const blockA = unitRows.filter((u) => u.floor <= 8).map((u) => u.id);
+  const notice = await prisma.notice.create({ data: { buildingId: building.id, authorId: desk, title: 'قطعی آب بلوک الف، فردا ۹ تا ۱۲', body: 'برای تعویض شیر اصلی، آب بلوک الف فردا از ساعت ۹ تا ۱۲ قطع است.', audience: { blocks: ['الف'] }, recipients: 0, createdAt: new Date(now - 6 * H) } });
+  const inA = await prisma.membership.findMany({ where: { buildingId: building.id, unitId: { in: blockA }, role: { in: ['OWNER', 'TENANT'] } }, select: { userId: true } });
+  const note = (userId: string, n: { kind: string; title: string; body?: string; link?: string; urgent?: boolean; refType?: string; refId?: string; minsAgo: number; read?: boolean }) =>
+    ({ buildingId: building.id, userId, kind: n.kind, title: n.title, body: n.body ?? null, link: n.link ?? null, urgent: !!n.urgent, refType: n.refType ?? null, refId: n.refId ?? null, createdAt: new Date(now - n.minsAgo * 60_000), readAt: n.read ? new Date(now - n.minsAgo * 60_000 + 60_000) : null });
+  await prisma.notification.createMany({ data: inA.map((m, i) => note(m.userId, { kind: 'notice', title: notice.title, body: notice.body!, link: '/inbox', refType: 'notice', refId: notice.id, minsAgo: 360, read: i % 3 !== 0 })) });
+  await prisma.notice.update({ where: { id: notice.id }, data: { recipients: inA.length } });
+  const asking = await prisma.visit.findFirstOrThrow({ where: { buildingId: building.id, status: 'ASKING' } });
+  const p1 = await prisma.package.findFirstOrThrow({ where: { buildingId: building.id, number: 101 } });
+  const p2 = await prisma.package.findFirstOrThrow({ where: { buildingId: building.id, number: 102 } });
+  await prisma.notification.createMany({ data: [
+    note(owner, { kind: 'package', title: 'مرسولهٔ شما در لابی است', body: `دیجی‌کالا · کارتن متوسط · کد تحویل: ${fa(p1.code)} · قفسهٔ A3`, link: '/concierge', refType: 'package', refId: p1.id, minsAgo: 90 }),
+    note(owner, { kind: 'booking', title: 'رزرو سالن اجتماعات تأیید شد', link: '/booking', minsAgo: 60 * 30, read: true }),
+    note(tenant, { kind: 'visit-ask', title: 'مهمان در لابی منتظر شماست', body: 'آقای کریمی', link: `/concierge#visit-${asking.id}`, urgent: true, refType: 'visit', refId: asking.id, minsAgo: 2 }),
+    note(tenant, { kind: 'package', title: 'مرسولهٔ فاسدشدنی برایتان رسید', body: `پیک رستوران · غذا · کد تحویل: ${fa(p2.code)} · قفسهٔ یخچال`, link: '/concierge', urgent: true, refType: 'package', refId: p2.id, minsAgo: 30 }),
+    note(users.MANAGER, { kind: 'incident', title: 'گزارش رویداد از لابی', body: 'آب از سقف پارکینگ کنار ستون ۸ چکه می‌کند؛ به مدیر خبر دادم.', link: '/lobby', urgent: true, refType: 'shift', minsAgo: 240 }),
+    note(users.MANAGER, { kind: 'request', title: 'کار انجام شد: لکهٔ روغن کنار ستون ۸', body: '#1003 · با پودر جاذب تمیز شد', link: '/console/requests', minsAgo: 20 * 60, read: true }),
+    note(users.TECHNICIAN, { kind: 'job', title: 'کار تازه برای شما: سه چراغ پارکینگ چشمک می‌زنند', body: '#1006 · پارکینگ طبقهٔ ۲- · امروز عصر', link: '/console/requests', minsAgo: 120 }),
+    note(staff, { kind: 'job', title: 'کار تازه برای شما: چکهٔ شیر آب آشپزخانه', body: '#1001 · واحد 1204 · اجازهٔ ورود دارد · صبح‌ها تا ساعت ۱۲', link: '/console/requests', minsAgo: 27 * 60, read: true }),
+  ] });
 
   console.log(`seed: ${building.name} · ${unitRows.length} units · Aban closed (${abanEntries.length} entries) · Azar open (${azar.id})`);
   console.log('sign in (dev OTP = OTP_DEV_CODE):');

@@ -10,8 +10,8 @@ import { useSession } from '@/lib/session';
 
 // Mirrors the API's invite policy: staff roles are granted only by an admin.
 const INVITABLE: Partial<Record<Role, Role[]>> = {
-  ADMIN: ['OWNER', 'TENANT', 'PROXY', 'STAFF', 'MANAGER', 'ACCOUNTANT', 'BOARD', 'ADMIN'],
-  MANAGER: ['OWNER', 'TENANT', 'PROXY', 'STAFF'],
+  ADMIN: ['OWNER', 'TENANT', 'PROXY', 'STAFF', 'LOBBY', 'TECHNICIAN', 'MANAGER', 'ACCOUNTANT', 'BOARD', 'ADMIN'],
+  MANAGER: ['OWNER', 'TENANT', 'PROXY', 'STAFF', 'LOBBY', 'TECHNICIAN'],
 };
 const UNIT_ROLES: Role[] = ['OWNER', 'TENANT', 'PROXY'];
 

@@ -9,7 +9,7 @@ import { useSession } from '@/lib/session';
 
 /** RS-01 Requests: my reports and the building's common-area ones, open first. */
 export default function RequestsPage() {
-  const { buildingId, roles } = useSession();
+  const { buildingId, worker } = useSession();
   const [state, setState] = useState<'open' | 'done'>('open');
   const [mine, setMine] = useState(false);
   const [loaded, setLoaded] = useState<{ key: string; list: ServiceRequest[] } | null>(null);
@@ -33,7 +33,7 @@ export default function RequestsPage() {
           <Link className="btn" href="/requests/new">ثبت درخواست تازه</Link>
         </Card>
 
-        {roles.includes('STAFF') ? <Link className="btn sec" href="/console/requests">میز رسیدگی کارکنان</Link> : null}
+        {worker ? <Link className="btn sec" href="/console/requests">کارهای من و میز رسیدگی</Link> : null}
 
         <div className="filters" role="group" aria-label="نمایش">
           <button type="button" aria-pressed={state === 'open'} onClick={() => setState('open')}>باز</button>

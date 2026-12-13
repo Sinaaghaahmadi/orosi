@@ -1,24 +1,33 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, ErrorNote, Eyebrow, Pips, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
 import { YearLattice } from '@/components/YearLattice';
-import { api, type BuildingSummary, type Expense, type LatticeMonth, type Statement } from '@/lib/api';
+import { api, type BuildingSummary, type Expense, type LatticeMonth, type LobbyMine, type Statement } from '@/lib/api';
 import { faDigits, jalaliDate, periodLabel, tomanCompact } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
 /** OA-01 Home: my statement, the building's funds, recent spend, the named account manager. */
 export default function HomePage() {
-  const { me, loading, buildingId, unit, isStaff } = useSession();
+  const { me, loading, buildingId, unit, isStaff, crewOnly, atDesk } = useSession();
+  const router = useRouter();
+  const [lobby, setLobby] = useState<LobbyMine | null>(null);
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
   const [statements, setStatements] = useState<Statement[] | null>(null);
   const [lattice, setLattice] = useState<LatticeMonth[] | null>(null);
   const [expenses, setExpenses] = useState<Expense[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // the lobby and technicians have no bills here: their app opens on their work
+  useEffect(() => { if (!loading && crewOnly) router.replace(atDesk ? '/lobby' : '/console/requests'); }, [loading, crewOnly, atDesk, router]);
   useEffect(() => {
-    if (!buildingId) return;
+    if (buildingId && unit) api<LobbyMine>(`/buildings/${buildingId}/lobby/mine`).then(setLobby).catch(() => {});
+  }, [buildingId, unit]);
+
+  useEffect(() => {
+    if (!buildingId || crewOnly) return;
     Promise.all([
       api<BuildingSummary>(`/buildings/${buildingId}`),
       api<Statement[]>('/statements'),
@@ -27,7 +36,7 @@ export default function HomePage() {
     ])
       .then(([s, st, l, ex]) => { setSummary(s); setStatements(st); setLattice(l.months); setExpenses(ex.slice(0, 3)); })
       .catch((e) => setError(e.message));
-  }, [buildingId]);
+  }, [buildingId, crewOnly]);
 
   if (loading || !me) return <main className="screen"><Skeleton h={56} /><Skeleton h={180} /><Skeleton h={140} /></main>;
   const mine = statements?.find((s) => s.unit.id === unit?.id) ?? statements?.[0] ?? null;
@@ -53,6 +62,24 @@ export default function HomePage() {
         ) : (
           <Card><Empty text={summary?.openPeriod ? `اولین صورت‌حساب پس از بستن ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)} منتشر می‌شود.` : 'هنوز صورت‌حسابی منتشر نشده است.'} /></Card>
         )}
+
+        {/* «لابی من» */}
+        {lobby && lobby.units.length ? (() => {
+          const asking = lobby.visits.filter((v) => v.status === 'ASKING');
+          const waiting = lobby.packages.filter((p) => p.status === 'WAITING');
+          const coming = lobby.visits.filter((v) => v.status === 'EXPECTED');
+          return (
+            <Link href="/concierge" className={`card lobby-card ${asking.length ? 'hot' : ''}`}>
+              <Eyebrow brand="لابی">لابی من</Eyebrow>
+              {asking.length ? <b className="hot-t">{asking[0].name} در لابی منتظر شماست · جواب دهید</b> : null}
+              <div className="lobby-nums">
+                <span><b>{faDigits(waiting.length)}</b><small>مرسوله در لابی</small></span>
+                <span><b>{faDigits(coming.length)}</b><small>مهمان در راه</small></span>
+                <span><b>{faDigits(lobby.passes.length)}</b><small>مهمان همیشگی</small></span>
+              </div>
+            </Link>
+          );
+        })() : null}
 
         {/* Building finance */}
         {summary ? (

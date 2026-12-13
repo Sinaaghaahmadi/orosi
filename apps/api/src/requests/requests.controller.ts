@@ -81,7 +81,7 @@ export class RequestsController {
   }
 
   @Get('stats')
-  @Roles('MANAGER', 'BOARD', 'STAFF', 'ACCOUNTANT')
+  @Roles('MANAGER', 'BOARD', 'STAFF', 'TECHNICIAN', 'ACCOUNTANT')
   stats(@Param('buildingId') b: string) {
     return this.requests.stats(b);
   }
@@ -93,7 +93,7 @@ export class RequestsController {
   }
 
   @Get('plans')
-  @Roles('MANAGER', 'BOARD', 'STAFF')
+  @Roles('MANAGER', 'BOARD', 'STAFF', 'TECHNICIAN')
   plans(@Param('buildingId') b: string) {
     return this.requests.plans(b);
   }

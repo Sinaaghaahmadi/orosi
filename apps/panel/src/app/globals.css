@@ -253,3 +253,57 @@ a.row{text-decoration:none; color:inherit; transition:background-color .2s} a.ro
 .tabbar:has(a:nth-child(6)) a{font-size:.6563rem; min-width:0; white-space:nowrap; letter-spacing:-.01em}
 .hour-row{grid-template-columns:1fr 1fr 32px; grid-template-areas:"day aud x" "from to x"; padding-block:6px; border-block-end:1px dashed var(--line)}
 .hour-row > :nth-child(1){grid-area:day} .hour-row > :nth-child(2){grid-area:from} .hour-row > :nth-child(3){grid-area:to} .hour-row > :nth-child(4){grid-area:aud} .hour-row > :nth-child(5){grid-area:x}
+
+/* «لابی‌من» and the inbox */
+.topbar .bell{position:relative; margin-inline-start:auto} .topbar .bell + .help{margin-inline-start:0}
+.topbar .bell .badge{position:absolute; top:4px; inset-inline-end:2px; min-width:18px; height:18px; padding-inline:4px; border-radius:9px; background:var(--ruby, #b3263a); color:#fff6e8; font-style:normal; font-size:.6875rem; font-weight:700; line-height:18px; text-align:center; box-shadow:0 0 0 2px var(--bg)}
+.req-k.nt{width:40px; height:46px; font-size:.95rem}
+.req-k.pkg{background:linear-gradient(180deg,#f2c98a,#c98a3c 60%,#8a5a20); color:#2a1606}
+.req-k.pkg.cold{background:linear-gradient(180deg,#bfe6ff,#5aa9df 60%,#2c6f9f); color:#061a2a}
+.req-k.vis{background:linear-gradient(180deg,#a8e3b6,#3fa65d 60%,#26703c); color:#062010}
+.req-k.pass{background:linear-gradient(180deg,#d6f2c4,#86c25d 60%,#4e8a2c); color:#122006}
+.req-k.ntc{background:linear-gradient(180deg,#c9c1f2,#8f84d6 60%,#5e55a3); color:#120f2a}
+.req-k.inc{background:linear-gradient(180deg,#ffb4b4,#d9534f 60%,#962a27); color:#2a0606}
+.row.note{align-items:flex-start} .row.note .grow small{display:block}
+.row .when{color:var(--text3); font-size:.75rem} .row .when.late{color:var(--warn)} .row .urg,.urg{color:var(--crit); font-weight:600}
+.row.note.new{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--gold) 9%,transparent)); border-radius:8px}
+.row .dot{flex:none; width:9px; height:9px; rotate:45deg; background:var(--gold); margin-top:8px; box-shadow:0 0 8px var(--gold)}
+.row .u{display:block; color:var(--gold2); font-weight:500; font-size:.8125rem}
+.row .dn{color:var(--info); font-size:.75rem} .row .ans{color:var(--ok); font-weight:600}
+.row.asking.a-decline .ans{color:var(--crit)} .row.asking.a-wait .ans{color:var(--warn)}
+.row .trail.col{display:grid; gap:6px}
+.btn.mini{min-height:34px; padding-inline:14px; font-size:.8125rem}
+.crit-t{color:var(--crit)!important}
+button.link{background:none; border:0; color:var(--gold2); font-weight:600; font-size:.875rem; cursor:pointer; padding:6px 0}
+button.link:disabled{opacity:.5}
+.card.ask{display:grid; gap:12px; border-color:color-mix(in srgb,var(--warn) 60%,transparent); box-shadow:0 0 0 1px color-mix(in srgb,var(--warn) 30%,transparent),0 10px 30px -12px color-mix(in srgb,var(--warn) 60%,transparent)}
+.ask-h{display:flex; gap:12px; align-items:center} .ask-h .grow{display:grid; gap:2px} .ask-h b{font-size:1.0625rem} .ask-h small{color:var(--text2)}
+.ask-b{display:grid; grid-template-columns:1fr 1fr; gap:8px} .ask-b .btn:first-child{grid-column:1 / -1; min-height:50px}
+.ring{flex:none; width:14px; height:14px; border-radius:50%; background:var(--warn); position:relative}
+@media (prefers-reduced-motion:no-preference){ .ring::after{content:""; position:absolute; inset:-6px; border-radius:50%; border:2px solid var(--warn); animation:ring 1.6s ease-out infinite} }
+@keyframes ring{from{opacity:.9; transform:scale(.6)} to{opacity:0; transform:scale(1.6)}}
+.code{display:grid; justify-items:center; padding:6px 12px; border-radius:12px; border:1px dashed color-mix(in srgb,var(--gold) 70%,transparent); background:color-mix(in srgb,var(--gold) 8%,transparent)}
+.code small{font-size:.6875rem; color:var(--text2)} .code b{font-size:1.5rem; letter-spacing:.2em; color:var(--gold2); font-family:var(--font-latin)}
+.wk{display:grid; grid-template-columns:repeat(7,1fr); gap:6px} .wk.wide{grid-template-columns:repeat(auto-fill,minmax(90px,1fr))}
+.wk button{height:40px; border-radius:10px; border:1px solid var(--line); background:transparent; color:var(--text2); cursor:pointer; font-weight:600}
+.wk button[aria-pressed="true"]{background:var(--foil-btn); color:var(--on-action); border-color:transparent}
+.tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+button.tile{text-align:start; cursor:pointer; color:inherit; font:inherit}
+.tile.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent)} .tile.warn b{color:var(--warn)}
+.unit-hits{display:flex; flex-wrap:wrap; gap:6px}
+.unit-hits button{height:38px; padding-inline:12px; border-radius:10px; border:1px solid var(--line); background:var(--glass); color:inherit; cursor:pointer; font-weight:600}
+.unit-hits small,.unit-hits i{font-weight:400; color:var(--text2); font-style:normal}
+.unit-card{display:grid; gap:6px; padding:10px 12px; border-radius:12px; border:1px solid color-mix(in srgb,var(--gold) 40%,transparent); background:color-mix(in srgb,var(--gold) 6%,transparent)}
+.unit-card small{color:var(--text2)}
+.card.sheet{border-color:color-mix(in srgb,var(--gold) 50%,transparent)}
+.banner .btn.mini{justify-self:start}
+.inline{display:flex; gap:6px; margin-top:6px} .inline input{flex:1; height:38px; border:1px solid var(--line); border-radius:10px; background:var(--glass); padding-inline:10px; color:inherit; min-width:0}
+.parcel-wrap{border-block-end:1px solid var(--line)} .parcel-wrap .row{border-block-end:0}
+.form.pick{padding:0 0 14px}
+.reads{display:grid; justify-items:end; font-size:.8125rem; color:var(--text2)} .reads b{font-size:1.0625rem; color:var(--gold2)} .reads small{font-size:.6875rem}
+.dnote{display:grid; gap:4px}
+.tabbar:has(a:nth-child(4)):not(:has(a:nth-child(5))) a{flex:1}
+a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
+.lobby-card.hot{border-color:color-mix(in srgb,var(--warn) 60%,transparent)} .lobby-card .hot-t{color:var(--warn)}
+.lobby-nums{display:grid; grid-template-columns:repeat(3,1fr); gap:8px} .lobby-nums span{display:grid; gap:2px} .lobby-nums b{font-size:1.25rem; color:var(--gold2)} .lobby-nums small{font-size:.75rem; color:var(--text2)}
+.ask-b .btn:last-child:nth-child(2){grid-column:1 / -1}

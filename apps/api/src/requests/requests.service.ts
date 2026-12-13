@@ -1,10 +1,11 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { SmsService } from '../auth/sms.service.js';
 import { AuditService } from '../common/audit.service.js';
 import { parseRial, rialToString } from '../common/money.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { RequestKind, RequestPriority, RequestScope, RequestStatus, Role } from '../generated/prisma/enums.js';
+import { InboxService } from '../inbox/inbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   AUTO_CLOSE_DAYS,
@@ -77,6 +78,7 @@ export class RequestsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly sms: SmsService,
+    @Optional() private readonly inbox?: InboxService,
   ) {}
 
   // ---------- reading ----------
@@ -113,7 +115,7 @@ export class RequestsService {
       this.prisma.requestPhoto.findMany({ where: { requestId: id }, select: { id: true, mime: true, createdAt: true }, orderBy: { createdAt: 'asc' } }),
       this.prisma.requestFollower.findUnique({ where: { requestId_userId: { requestId: id, userId } } }),
       this.prisma.membership
-        .findMany({ where: { buildingId, role: { in: ['MANAGER', 'BOARD', 'STAFF', 'ACCOUNTANT', 'ADMIN'] } }, select: { userId: true } })
+        .findMany({ where: { buildingId, role: { in: ['MANAGER', 'BOARD', 'STAFF', 'ACCOUNTANT', 'ADMIN', 'LOBBY', 'TECHNICIAN'] } }, select: { userId: true } })
         .then((ms) => new Set(ms.map((m) => m.userId))),
     ]);
     return {
@@ -270,6 +272,9 @@ export class RequestsService {
       await this.audit.record(tx, { buildingId, actorId: userId, action: 'request.move', targetType: 'ServiceRequest', targetId: id, payload: { from: r.status, to } });
     });
     await this.tell(id, to === 'DONE' ? `کار درخواست ${r.number} انجام شد. اگر درست شده، در اُرُسی تأیید کنید.` : `درخواست ${r.number}: ${STATUS_FA[to]}`, userId);
+    // The person on the job closed it: the manager hears at once, not at the next look at the desk.
+    if (to === 'DONE' && !canManage(roles))
+      await this.inbox?.toRoles(buildingId, { in: ['MANAGER'] }, { kind: 'request', refType: 'request', refId: id, link: `/requests/${id}`, title: `کار انجام شد: ${r.title}`, body: `#${r.number}${note?.trim() ? ` · ${note.trim()}` : ''}` }, undefined, userId);
     return this.get(buildingId, id, userId, roles);
   }
 
@@ -280,8 +285,8 @@ export class RequestsService {
     if (!isOpen(r.status)) throw new ConflictException('این درخواست دیگر باز نیست');
     if (!input.assigneeId && !input.contractor?.trim()) throw new BadRequestException('یک نفر از کارکنان یا نام پیمانکار را بدهید');
     if (input.assigneeId) {
-      const m = await this.prisma.membership.findFirst({ where: { buildingId, userId: input.assigneeId, role: { in: ['STAFF', 'MANAGER'] } } });
-      if (!m) throw new BadRequestException('این شخص جزو کارکنان یا مدیران این ساختمان نیست');
+      const m = await this.prisma.membership.findFirst({ where: { buildingId, userId: input.assigneeId, role: { in: ['STAFF', 'TECHNICIAN', 'MANAGER'] } } });
+      if (!m) throw new BadRequestException('این شخص جزو کارکنان، تکنسین‌ها یا مدیران این ساختمان نیست');
     }
     await this.prisma.$transaction(async (tx) => {
       const res = await tx.serviceRequest.updateMany({
@@ -296,6 +301,13 @@ export class RequestsService {
     if (input.assigneeId) {
       const u = await this.prisma.user.findUnique({ where: { id: input.assigneeId } });
       if (u) await this.sms.notify(u.phone, `کار تازه در اُرُسی: درخواست ${r.number}، ${r.title}`);
+      const unitNo = r.unitId ? (await this.prisma.unit.findUnique({ where: { id: r.unitId }, select: { number: true } }))?.number : null;
+      const where = r.scope === 'COMMON' ? r.location : unitNo ? `واحد ${unitNo}` : null;
+      await this.inbox?.toUsers(buildingId, [input.assigneeId], {
+        kind: 'job', urgent: r.priority === 'URGENT', refType: 'request', refId: id, link: `/requests/${id}`,
+        title: `کار تازه برای شما: ${r.title}`,
+        body: [`#${r.number}`, where, r.entryAllowed ? 'اجازهٔ ورود دارد' : null, r.visitWindow, input.note?.trim()].filter(Boolean).join(' · '),
+      });
     }
     await this.tell(id, `درخواست ${r.number} ارجاع شد.`, userId);
     return this.get(buildingId, id, userId, roles);
@@ -403,11 +415,11 @@ export class RequestsService {
   /** People work can be assigned to: the building's staff and managers. */
   async assignees(buildingId: string) {
     const ms = await this.prisma.membership.findMany({
-      where: { buildingId, role: { in: ['STAFF', 'MANAGER'] } },
+      where: { buildingId, role: { in: ['STAFF', 'TECHNICIAN', 'MANAGER'] } },
       select: { role: true, user: { select: { id: true, displayName: true, phone: true } } },
     });
     const seen = new Map<string, { id: string; displayName: string | null; phone: string; role: string }>();
-    for (const m of ms) if (!seen.has(m.user.id) || m.role === 'STAFF') seen.set(m.user.id, { ...m.user, role: m.role });
+    for (const m of ms) if (!seen.has(m.user.id) || m.role !== 'MANAGER') seen.set(m.user.id, { ...m.user, role: m.role });
     return [...seen.values()];
   }
 
@@ -430,8 +442,8 @@ export class RequestsService {
     const first = new Date(input.firstDueAt);
     if (Number.isNaN(first.getTime())) throw new BadRequestException('تاریخ نوبت اول معتبر نیست');
     if (input.assigneeId) {
-      const m = await this.prisma.membership.findFirst({ where: { buildingId, userId: input.assigneeId, role: { in: ['STAFF', 'MANAGER'] } } });
-      if (!m) throw new BadRequestException('این شخص جزو کارکنان یا مدیران این ساختمان نیست');
+      const m = await this.prisma.membership.findFirst({ where: { buildingId, userId: input.assigneeId, role: { in: ['STAFF', 'TECHNICIAN', 'MANAGER'] } } });
+      if (!m) throw new BadRequestException('این شخص جزو کارکنان، تکنسین‌ها یا مدیران این ساختمان نیست');
     }
     const plan = await this.prisma.maintenancePlan.create({
       data: {
@@ -544,7 +556,7 @@ export class RequestsService {
     if (r.unitId && v.unitIds.includes(r.unitId)) return true;
     if (!canManage(v.roles)) return false;
     if (r.planId) return true;
-    const requesterStaff = await this.prisma.membership.findFirst({ where: { buildingId: r.buildingId, userId: r.requesterId, role: { in: ['MANAGER', 'BOARD', 'STAFF', 'ACCOUNTANT', 'ADMIN'] } } });
+    const requesterStaff = await this.prisma.membership.findFirst({ where: { buildingId: r.buildingId, userId: r.requesterId, role: { in: ['MANAGER', 'BOARD', 'STAFF', 'ACCOUNTANT', 'ADMIN', 'LOBBY', 'TECHNICIAN'] } } });
     return !!requesterStaff;
   }
 
@@ -611,12 +623,13 @@ export class RequestsService {
   private async tell(requestId: string, text: string, exceptUserId: string) {
     const r = await this.prisma.serviceRequest.findUnique({
       where: { id: requestId },
-      select: { requester: { select: { id: true, phone: true } }, followers: { select: { user: { select: { id: true, phone: true } } } } },
+      select: { buildingId: true, title: true, requester: { select: { id: true, phone: true } }, followers: { select: { user: { select: { id: true, phone: true } } } } },
     });
     if (!r) return;
     const to = new Map<string, string>();
     for (const u of [r.requester, ...r.followers.map((f) => f.user)]) if (u.id !== exceptUserId) to.set(u.id, u.phone);
     await Promise.all([...to.values()].map((p) => this.sms.notify(p, text)));
+    await this.inbox?.toUsers(r.buildingId, [...to.keys()], { kind: 'request', refType: 'request', refId: requestId, link: `/requests/${requestId}`, title: text, body: r.title });
   }
 }
 

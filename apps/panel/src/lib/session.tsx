@@ -4,6 +4,10 @@ import { useRouter } from 'next/navigation';
 import { api, ApiError, type Me, type Role } from './api';
 
 const STAFF: Role[] = ['MANAGER', 'ACCOUNTANT', 'BOARD', 'ADMIN'];
+/** Roles that run the front desk; in a small building the caretaker is the lobby. */
+export const DESK: Role[] = ['LOBBY', 'STAFF'];
+/** People who do the work on a request. */
+export const WORKERS: Role[] = ['STAFF', 'TECHNICIAN'];
 
 interface Session {
   me: Me | null;
@@ -12,6 +16,12 @@ interface Session {
   setBuildingId: (id: string) => void;
   roles: Role[];
   isStaff: boolean;
+  /** runs the lobby (LOBBY or STAFF) */
+  atDesk: boolean;
+  /** does jobs (STAFF or TECHNICIAN) */
+  worker: boolean;
+  /** works in the building but lives in no unit and has no manager role: their app starts at their work */
+  crewOnly: boolean;
   unit: Me['memberships'][number]['unit'];
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -51,7 +61,11 @@ export function SessionProvider({ children, requireAuth = true }: { children: Re
   const value = useMemo<Session>(() => {
     const ms = me?.memberships.filter((m) => m.building.id === buildingId) ?? [];
     const roles = [...new Set(ms.map((m) => m.role))];
-    return { me, loading, buildingId, setBuildingId, roles, isStaff: roles.some((r) => STAFF.includes(r)), unit: ms.find((m) => m.unit)?.unit ?? null, refresh, signOut };
+    const isStaff = roles.some((r) => STAFF.includes(r));
+    const unit = ms.find((m) => m.unit)?.unit ?? null;
+    const atDesk = roles.some((r) => DESK.includes(r));
+    const worker = roles.some((r) => WORKERS.includes(r));
+    return { me, loading, buildingId, setBuildingId, roles, isStaff, atDesk, worker, crewOnly: !isStaff && !unit && (atDesk || worker), unit, refresh, signOut };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, loading, buildingId, refresh]);
 

@@ -1,7 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { SmsService } from '../auth/sms.service.js';
 import { AuditService } from '../common/audit.service.js';
 import { faDigits } from '../common/jalali.js';
+import { InboxService } from '../inbox/inbox.service.js';
 import { parseRial, rialToString } from '../common/money.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { BookingMode, BookingStatus, FacilityKind, Role } from '../generated/prisma/enums.js';
@@ -76,6 +77,7 @@ export class BookingService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly sms: SmsService,
+    @Optional() private readonly inbox?: InboxService,
   ) {}
 
   // ---------- facilities ----------
@@ -357,8 +359,9 @@ export class BookingService {
     if (byManager) {
       const u = await this.prisma.user.findUnique({ where: { id: b.userId }, select: { phone: true } });
       if (u) await this.sms.notify(u.phone, `اُرُسی: رزرو ${b.facility.name} در ${this.when(b.startAt)} از طرف مدیریت لغو شد. ${reason?.trim() ?? ''}`);
+      await this.inbox?.toUsers(buildingId, [b.userId], { kind: 'booking', urgent: true, refType: 'booking', refId: id, link: `/booking/b/${id}`, title: `رزرو ${b.facility.name} از طرف مدیریت لغو شد`, body: [this.when(b.startAt), reason?.trim()].filter(Boolean).join(' · ') });
     }
-    await this.tellPromoted(promoted);
+    await this.tellPromoted(promoted, buildingId);
     return this.get(buildingId, id, userId, roles);
   }
 
@@ -379,7 +382,12 @@ export class BookingService {
     });
     const u = await this.prisma.user.findUnique({ where: { id: b.userId }, select: { phone: true } });
     if (u) await this.sms.notify(u.phone, approve ? `اُرُسی: رزرو ${b.facility.name} برای ${this.when(b.startAt)} تأیید شد.` : `اُرُسی: رزرو ${b.facility.name} برای ${this.when(b.startAt)} تأیید نشد. ${reason?.trim() ?? ''}`);
-    await this.tellPromoted(promoted);
+    await this.inbox?.toUsers(buildingId, [b.userId], {
+      kind: 'booking', refType: 'booking', refId: id, link: `/booking/b/${id}`,
+      title: approve ? `رزرو ${b.facility.name} تأیید شد` : `رزرو ${b.facility.name} تأیید نشد`,
+      body: [this.when(b.startAt), approve ? null : reason?.trim()].filter(Boolean).join(' · '),
+    });
+    await this.tellPromoted(promoted, buildingId);
     return this.get(buildingId, id, userId, roles);
   }
 
@@ -475,8 +483,9 @@ export class BookingService {
     return out;
   }
 
-  private async tellPromoted(list: { userId: string; facility: string; startAt: Date; status: BookingStatus }[]) {
+  private async tellPromoted(list: { userId: string; facility: string; startAt: Date; status: BookingStatus }[], buildingId?: string) {
     for (const p of list) {
+      if (buildingId) await this.inbox?.toUsers(buildingId, [p.userId], { kind: 'booking', link: '/booking', title: `جا باز شد: ${p.facility}`, body: `${this.when(p.startAt)} · ${p.status === 'CONFIRMED' ? 'برای شما قطعی شد' : 'منتظر تأیید مدیر'}` });
       const u = await this.prisma.user.findUnique({ where: { id: p.userId }, select: { phone: true } });
       if (u) await this.sms.notify(u.phone, `اُرُسی: جا باز شد! ${p.facility} برای ${this.when(p.startAt)} ${p.status === 'CONFIRMED' ? 'برای شما قطعی شد' : 'رزرو شد و منتظر تأیید مدیر است'}.`);
     }
