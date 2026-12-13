@@ -53,7 +53,27 @@ Rewrites are compiled at build time: after changing `PANEL_ORIGIN` / `API_ORIGIN
 ## Demo sign-in
 
 Code `123456` for every seeded phone: owner `09120000001` (unit 1204) · manager `…0002` · accountant `…0003` ·
-board `…0004/5/6` · admin `…0009`. The API accepts one code request per phone every 30 seconds.
+board `…0004/5/6` · admin `…0009`. The API accepts one code request per phone every 30 seconds, and 30 per client
+address every 15 minutes (`OTP_IP_MAX_PER_15MIN`).
+
+The fixed code works only for accounts whose every building is a sandbox building: Example Tower and the four
+sample buildings (`demo-…` slugs). Anyone who belongs to, or is invited to, a real building gets a random code even
+with `DEMO_MODE=true` (`apps/api/src/auth/demo-code.ts`), so a real building can be onboarded on this deployment
+without its residents' accounts being open to the published code.
+
+### Sample buildings (`prisma/seed-samples.ts`)
+
+Four buildings, one per plan, seeded after Example Tower when `SEED_DEMO=true` (idempotent per building):
+
+| Slug | Plan | Units |
+|---|---|---|
+| `demo-free-golha` | free trial | 24 · pool, sauna, 2 guest spaces, caretaker desk |
+| `demo-panjereh-sarv` | پنجره | 80 in 2 blocks · finance only |
+| `demo-talar-aseman` | تالار | 112 in 2 blocks · gym, 2 halls, BBQ, 6 guest spaces |
+| `demo-emarat-almas` | عمارت | 500 in 3 blocks · everything, lobby per block |
+
+Phones: `0999 B 0000NN` staff of building B · `0999 B 1 KFFPP` owner of block K floor FF position PP (2 tenant,
+3 proxy, 4 open invite) · `09990000001` admin of all of them. `SAMPLES_ROSTER=roster.json` writes every account.
 
 ## Known limits
 
