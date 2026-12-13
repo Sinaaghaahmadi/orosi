@@ -20,6 +20,7 @@ import { DuesModule } from './dues/dues.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
 import { ParkingModule } from './parking/parking.module.js';
 import { KeysModule } from './keys/keys.module.js';
+import { ImportsModule } from './imports/imports.module.js';
 import { RenovationModule } from './renovation/renovation.module.js';
 import { StatementsModule } from './statements/statements.module.js';
 
@@ -44,6 +45,7 @@ import { StatementsModule } from './statements/statements.module.js';
     ParkingModule,
     RenovationModule,
     KeysModule,
+    ImportsModule,
     HealthModule,
   ],
   providers: [

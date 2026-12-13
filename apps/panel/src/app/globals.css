@@ -345,3 +345,24 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 .keycard{display:grid; gap:8px; padding:12px 0; border-bottom:1px solid var(--line)} .keycard:last-child{border-bottom:0}
 .keycode{display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border:1px dashed var(--gold); border-radius:12px}
 .keycode b{font-size:1.5rem; letter-spacing:.12em; font-variant-numeric:tabular-nums}
+/* «بارگذاری از اکسل» */
+.dropzone{position:relative; display:grid; gap:6px; justify-items:center; text-align:center; padding:30px 16px; border:1.5px dashed var(--border-strong); border-radius:50% 50% 14px 14px/60px 60px 14px 14px; background:var(--glass); cursor:pointer; transition:background-color .2s,border-color .2s}
+.dropzone input{position:absolute; inset:0; opacity:0; cursor:pointer}
+.dropzone b{color:var(--gold2); font-weight:700} .dropzone small{color:var(--text2); font-size:.8125rem; line-height:1.6; max-width:34ch}
+.dropzone.over{border-color:var(--gold); background:color-mix(in srgb,var(--gold) 12%,transparent)} .dropzone.busy{opacity:.7; cursor:progress}
+.hintlist{margin:0; padding-inline-start:18px; display:grid; gap:6px; font-size:.8125rem; color:var(--text2); line-height:1.7}
+.tally{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
+.tally > div{display:grid; justify-items:center; gap:0; padding:12px 6px; border-radius:40px 40px 8px 8px; border:1px solid color-mix(in srgb,currentColor 40%,transparent); background:color-mix(in srgb,currentColor 12%,transparent)}
+.tally b{font-size:1.5rem; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.4} .tally small{font-size:.75rem; color:var(--text2)}
+.tally .t-ok{color:var(--ok)} .tally .t-warn{color:var(--warn)} .tally .t-crit{color:var(--crit)}
+.maprows{display:grid; gap:0}
+.maprow{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; align-items:center; padding:10px 0; border-block-end:1px solid var(--line)} .maprow:last-child{border-block-end:0}
+.maprow .src{display:grid; gap:2px; min-width:0} .maprow .src b{font-weight:600; overflow-wrap:anywhere} .maprow .src small{color:var(--text2); font-size:.75rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.maprow .dst{display:grid; gap:4px; justify-items:start} .maprow select{height:42px; width:100%; border:1px solid var(--line); border-radius:10px; background:var(--glass); padding-inline:10px}
+.maprow.off .src b{color:var(--text2)}
+.imrow{display:grid; gap:6px; padding:12px 0 12px; border-block-end:1px solid var(--line); border-inline-start:3px solid transparent; padding-inline-start:10px} .imrow:last-child{border-block-end:0}
+.imrow.error{border-inline-start-color:var(--crit)} .imrow.warn{border-inline-start-color:var(--warn)} .imrow.ok{border-inline-start-color:color-mix(in srgb,var(--ok) 60%,transparent)} .imrow.skip{opacity:.65}
+.imrow .head{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px} .imrow .head .ln{font-size:.75rem; color:var(--text2)} .imrow .head small{color:var(--text2); font-size:.8125rem} .imrow .head .chip{margin-inline-start:auto}
+.imrow ul{margin:0; padding-inline-start:16px; display:grid; gap:2px; font-size:.8125rem; line-height:1.7}
+.imrow .acts{color:var(--text)} .imrow .iss li.error{color:var(--crit)} .imrow .iss li.warn{color:var(--warn)} .imrow .iss li.info{color:var(--text2)}
+.sheetcta{text-decoration:none; color:inherit; transition:border-color .2s} .sheetcta:hover{border-color:var(--gold)}

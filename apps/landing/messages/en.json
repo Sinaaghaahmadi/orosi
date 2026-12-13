@@ -368,6 +368,9 @@
        "t": "SMS sign-in and resident invitations by role"
       },
       {
+       "t": "Bring every unit and resident in from one Excel file, with columns recognised automatically and a preview before anything is saved"
+      },
+      {
        "t": "Residents report their own transfers, debt reminders, clearance certificates"
       },
       {
@@ -464,7 +467,7 @@
     ],
     [
      "Setup.",
-     "A separate account, residents’ access, charge rules and approval limits."
+     "A separate account, units and residents imported from your own Excel file, charge rules and spending approval limits."
     ],
     [
      "The opening session and the first monthly report.",

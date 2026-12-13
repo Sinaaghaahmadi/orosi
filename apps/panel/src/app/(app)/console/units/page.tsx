@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
@@ -46,6 +47,12 @@ function Units() {
             ))}
           </div>
         </Card>
+        {canAdd ? (
+          <Link href="/console/import" className="card sheetcta">
+            <span className="lbl cardh">بارگذاری از اکسل</span>
+            <span className="lbl">همه‌ی واحدها، مالکان و مستأجران را با یک فایل وارد کنید. ستون‌ها خودکار تشخیص داده می‌شوند و پیش از ثبت، ردیف‌به‌ردیف پیش‌نمایش می‌بینید.</span>
+          </Link>
+        ) : null}
         {canAdd && buildingId ? <AddUnit buildingId={buildingId} onAdded={load} /> : null}
         <p className="lbl" style={{ fontSize: '.8125rem', color: 'var(--text2)' }}>نمایشگر لابی فقط درصد وصول را نشان می‌دهد؛ این فهرست فقط برای مدیر، حسابدار و هیئت‌مدیره است.</p>
       </main>

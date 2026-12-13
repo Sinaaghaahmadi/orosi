@@ -26,6 +26,7 @@ const KIND_GLYPH: Record<string, { g: string; c: string }> = {
   parking: { g: 'پا', c: 'inc' },
   renovation: { g: 'با', c: 'debt' },
   key: { g: 'کل', c: 'vis' },
+  member: { g: 'عض', c: 'pay' },
 };
 
 /** IN-01 The inbox: everything اُرُسی told this person, newest first; a visitor at the door can be answered right here. */
