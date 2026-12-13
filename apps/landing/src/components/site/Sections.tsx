@@ -192,6 +192,13 @@ export function Seals({ c }: { c: SiteCopy['seals'] }) {
   );
 }
 
+/** Each role's window differs a little: its arch, its lattice and the light through it (cols, rows, cell w, cell h). */
+const PANE_GRID: [number, number, number, number][] = [
+  [5, 4, 60, 50],
+  [6, 5, 50, 40],
+  [4, 4, 75, 50],
+];
+
 export function Roles({ c }: { c: SiteCopy['roles'] }) {
   return (
     <section id="roles" className="band" data-scene>
@@ -207,14 +214,14 @@ export function Roles({ c }: { c: SiteCopy['roles'] }) {
           {c.panes.map((p, k) => (
             <article
               key={p.h}
-              className="pane"
+              className={`pane pane-${k}`}
               style={v({ '--o': [90, 160, 230][k] })}
               tabIndex={0}
             >
               <div className="glass">
                 <div className="lt" />
                 <Art
-                  svg={cells(rng(31 + k * 7), 0, 0, 5, 4, 60, 50)}
+                  svg={cells(rng(31 + k * 7), 0, 0, ...PANE_GRID[k % 3])}
                   viewBox="0 0 300 200"
                   preserveAspectRatio="none"
                 />

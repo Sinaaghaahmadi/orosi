@@ -222,7 +222,7 @@
       "Issue the month’s charges with one command",
       "Multi-signature expense approval",
       "Invite residents by SMS and set their roles",
-      "Assembly reports ready, no Excel"
+      "A ready monthly report, for everyone"
      ]
     },
     {
@@ -230,7 +230,7 @@
      "sub": "tenant or owner-occupier",
      "li": [
       "Their own unit’s statement, nothing more",
-      "Online payment, instant receipt",
+      "Report a transfer in the app, get a checked receipt",
       "Repair requests with a slot and a name",
       "Guests and parcels at a set time"
      ]
@@ -240,8 +240,8 @@
      "sub": "in Tehran or across the world",
      "li": [
       "See every rial, from anywhere",
-      "English edition with Gregorian dates",
-      "Sign in with a passkey",
+      "A clearance certificate with a check code",
+      "Password-free sign-in with a one-time code",
       "Vote in the assembly remotely"
      ]
     }
@@ -269,7 +269,7 @@
     ],
     [
      "Azar report reached the owner of unit 7",
-     "London · in English, Gregorian dates"
+     "London · as a phone notice"
     ],
     [
      "Vote on the lift renewal recorded",
@@ -284,18 +284,18 @@
      "Hamburg · entry 1052"
     ],
     [
-     "Passkey sign-in to view Dey’s ledger",
+     "One-time-code sign-in to view Dey’s ledger",
      "Sydney · unit 4"
     ]
    ],
    "facts": [
     [
-     "English interface",
-     "Gregorian dates and bilingual amounts"
+     "Everything on the phone",
+     "Statements, the monthly report and notices, wherever you are"
     ],
     [
      "Sign in without a password",
-     "Passkey, authenticator app or email code"
+     "A one-time code to an Iranian number"
     ],
     [
      "Pay from abroad",
