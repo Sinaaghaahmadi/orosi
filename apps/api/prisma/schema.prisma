@@ -35,6 +35,9 @@ model User {
   requestFollows   RequestFollower[]
   requestPhotos    RequestPhoto[]
   plansCreated     MaintenancePlan[] @relation("PlanCreator")
+  bookings         Booking[]         @relation("BookingUser")
+  bookingsDecided  Booking[]         @relation("BookingDecider")
+  bookingEvents    BookingEvent[]
 }
 
 enum Role {
@@ -68,6 +71,8 @@ model Building {
   payments    Payment[]
   requests    ServiceRequest[]
   maintenancePlans MaintenancePlan[]
+  facilities  Facility[]
+  bookings    Booking[]
 }
 
 model Unit {
@@ -85,6 +90,7 @@ model Unit {
   payments   Payment[]
   requests   ServiceRequest[]
   requestFollows RequestFollower[]
+  bookings   Booking[]
 
   @@unique([buildingId, number])
 }
@@ -517,4 +523,132 @@ model MaintenancePlan {
   requests   ServiceRequest[]
 
   @@index([buildingId, active])
+}
+
+// ---------- facility booking («تالار») ----------
+
+enum FacilityKind {
+  POOL
+  HALL
+  GYM
+  SAUNA
+  BBQ
+  ROOF
+  GUEST
+  OTHER
+}
+
+/// SHARED: many units in one session up to capacity (pool, gym). EXCLUSIVE: one unit holds the slot (hall, BBQ).
+enum BookingMode {
+  SHARED
+  EXCLUSIVE
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  WAITLIST
+  CANCELED
+  REJECTED
+  ATTENDED
+  NO_SHOW
+}
+
+model Facility {
+  id              String       @id @default(cuid())
+  buildingId      String
+  building        Building     @relation(fields: [buildingId], references: [id])
+  name            String
+  kind            FacilityKind
+  mode            BookingMode
+  /// people at once (SHARED); for EXCLUSIVE, the most people the booker may bring
+  capacity        Int
+  slotMinutes     Int
+  /// [{ day: 0..6 (Sat..Fri), from: "08:00", to: "22:00", audience: "ALL" | "WOMEN" | "MEN" | "FAMILY" }] in Asia/Tehran
+  hours           Json
+  advanceDays     Int          @default(7)
+  cancelHours     Int          @default(12)
+  /// sessions per unit per week (Saturday-based); 0 = no cap
+  weeklyCap       Int          @default(0)
+  maxGuests       Int          @default(0)
+  feeRial         Decimal      @default(0) @db.Decimal(24, 0)
+  depositRial     Decimal      @default(0) @db.Decimal(24, 0)
+  needsApproval   Boolean      @default(false)
+  /// refuse units with a statement past due
+  debtGate        Boolean      @default(false)
+  /// staff check people in; unchecked sessions become no-shows
+  checkIn         Boolean      @default(false)
+  /// no-shows (and late cancels) in 60 days that pause booking; 0 = never
+  strikeLimit     Int          @default(3)
+  rules           String?
+  rulesVersion    Int          @default(1)
+  active          Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  closures        FacilityClosure[]
+  bookings        Booking[]
+
+  @@index([buildingId, active])
+}
+
+model FacilityClosure {
+  id         String   @id @default(cuid())
+  facilityId String
+  facility   Facility @relation(fields: [facilityId], references: [id])
+  startAt    DateTime
+  endAt      DateTime
+  reason     String
+  createdById String
+  createdAt  DateTime @default(now())
+
+  @@index([facilityId, startAt])
+}
+
+model Booking {
+  id           String        @id @default(cuid())
+  buildingId   String
+  building     Building      @relation(fields: [buildingId], references: [id])
+  facilityId   String
+  facility     Facility      @relation(fields: [facilityId], references: [id])
+  unitId       String
+  unit         Unit          @relation(fields: [unitId], references: [id])
+  userId       String
+  user         User          @relation("BookingUser", fields: [userId], references: [id])
+  startAt      DateTime
+  endAt        DateTime
+  people       Int           @default(1)
+  audience     String        @default("ALL")
+  status       BookingStatus
+  rulesVersion Int
+  feeRial      Decimal       @default(0) @db.Decimal(24, 0)
+  depositRial  Decimal       @default(0) @db.Decimal(24, 0)
+  note         String?
+  decidedById  String?
+  decidedBy    User?         @relation("BookingDecider", fields: [decidedById], references: [id])
+  decidedAt    DateTime?
+  reason       String?
+  lateCancel   Boolean       @default(false)
+  checkedInAt  DateTime?
+  /// after use: OK returns the deposit, DAMAGE keeps it pending a note
+  inspection   String?
+  inspectionNote String?
+  createdAt    DateTime      @default(now())
+  events       BookingEvent[]
+
+  @@index([facilityId, startAt])
+  @@index([unitId, startAt])
+  @@index([buildingId, status])
+}
+
+model BookingEvent {
+  id        String        @id @default(cuid())
+  bookingId String
+  booking   Booking       @relation(fields: [bookingId], references: [id])
+  actorId   String?
+  actor     User?         @relation(fields: [actorId], references: [id])
+  kind      String
+  status    BookingStatus?
+  note      String?
+  createdAt DateTime      @default(now())
+
+  @@index([bookingId, createdAt])
 }

@@ -196,6 +196,59 @@ async function main() {
     ],
   });
 
+  // «تالار»: four spaces and a few bookings around today
+  const OFF = 210 * 60_000;
+  const tDate = (t: number) => new Date(t + OFF).toISOString().slice(0, 10);
+  const tAt = (days: number, hh: number, mm = 0) => { const [y, m, d] = tDate(now + days * day).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d) + (hh * 60 + mm) * 60_000 - OFF); };
+  const week = (from: string, to: string, audience = 'ALL', days = [0, 1, 2, 3, 4, 5, 6]) => days.map((d) => ({ day: d, from, to, audience }));
+  const pool = await prisma.facility.create({ data: {
+    buildingId: building.id, name: 'استخر و جکوزی', kind: 'POOL', mode: 'SHARED', capacity: 12, slotMinutes: 90, advanceDays: 7, cancelHours: 6, weeklyCap: 3, maxGuests: 1, checkIn: true, debtGate: true, strikeLimit: 3,
+    hours: [...week('08:00', '12:30', 'WOMEN', [0, 1, 2, 3, 4]), ...week('17:00', '23:00', 'MEN', [0, 1, 2, 3, 4]), ...week('10:00', '19:00', 'FAMILY', [5, 6])],
+    rules: 'دوش گرفتن پیش از ورود الزامی است.\nکودکان زیر ۱۲ سال فقط با همراه.\nخوردن و آشامیدن کنار استخر ممنوع است.\nهر واحد حداکثر یک مهمان همراه.',
+  } });
+  const hall = await prisma.facility.create({ data: {
+    buildingId: building.id, name: 'سالن اجتماعات', kind: 'HALL', mode: 'EXCLUSIVE', capacity: 60, slotMinutes: 240, advanceDays: 30, cancelHours: 48, maxGuests: 59, needsApproval: true, feeRial: '10000000', depositRial: '50000000',
+    hours: week('10:00', '22:00'), rules: 'سالن تا پایان سانس تمیز تحویل شود.\nپخش موسیقی بعد از ساعت ۲۲ ممنوع است.\nخسارت احتمالی از ودیعه کم می‌شود.',
+  } });
+  const gym = await prisma.facility.create({ data: { buildingId: building.id, name: 'باشگاه', kind: 'GYM', mode: 'SHARED', capacity: 8, slotMinutes: 60, advanceDays: 3, cancelHours: 2, hours: week('06:00', '23:00') } });
+  await prisma.facility.create({ data: { buildingId: building.id, name: 'باربیکیو پشت‌بام', kind: 'BBQ', mode: 'EXCLUSIVE', capacity: 15, slotMinutes: 180, advanceDays: 14, cancelHours: 24, maxGuests: 14, depositRial: '20000000', hours: week('16:00', '24:00', 'ALL', [4, 5, 6]) } });
+  await prisma.facilityClosure.create({ data: { facilityId: gym.id, startAt: tAt(2, 0), endAt: tAt(3, 0), reason: 'سرویس دستگاه‌های تردمیل', createdById: users.MANAGER } });
+  const bk = async (f: { id: string }, unit: string, user: string, startAt: Date, mins: number, status: 'CONFIRMED' | 'PENDING' | 'ATTENDED' | 'NO_SHOW' | 'WAITLIST', extra: Record<string, unknown> = {}) => {
+    const b = await prisma.booking.create({ data: { buildingId: building.id, facilityId: f.id, unitId: byNumber(unit).id, userId: user, startAt, endAt: new Date(startAt.getTime() + mins * 60_000), status, rulesVersion: 1, people: 1, ...extra } });
+    await prisma.bookingEvent.create({ data: { bookingId: b.id, actorId: user, kind: 'created', status } });
+    return b;
+  };
+  // tomorrow's evening pool session: nearly full, owner 1204 in it
+  const poolDay = [0, 1, 2, 3, 4].includes((new Date(tDate(now + day)).getUTCDay() + 1) % 7) ? 1 : 2;
+  await bk(pool, '1204', owner, tAt(poolDay, 18, 30), 90, 'CONFIRMED', { people: 2, audience: 'MEN' });
+  const others = await prisma.unit.findMany({ where: { buildingId: building.id, number: { in: ['0301', '0402', '0703', '0904', '1101'] } } });
+  for (const [i, u] of others.entries()) {
+    const m = await prisma.user.create({ data: { phone: `+98912100000${i}`, displayName: `ساکن ${u.number}` } });
+    await prisma.membership.create({ data: { userId: m.id, buildingId: building.id, role: 'OWNER', unitId: u.id } });
+    await bk(pool, u.number, m.id, tAt(poolDay, 18, 30), 90, 'CONFIRMED', { people: 2, audience: 'MEN' });
+    await bk(gym, u.number, m.id, tAt(-((i % 5) + 1), 7 + i), 60, i === 3 ? 'NO_SHOW' : 'ATTENDED');
+  }
+  // a month of use, and today's sessions for the desk
+  const residents = await prisma.membership.findMany({ where: { buildingId: building.id, role: { in: ['OWNER', 'TENANT'] }, unitId: { not: null } }, select: { userId: true, unit: { select: { number: true } } } });
+  for (let d = 1; d <= 30; d++) {
+    for (let k = 0; k < 3; k++) {
+      const r = residents[(d * 3 + k) % residents.length];
+      const wd = (new Date(tDate(now - d * day)).getUTCDay() + 1) % 7;
+      const poolAt = wd <= 4 ? tAt(-d, k === 0 ? 8 : 17 + (k - 1) * 1.5 | 0, k === 2 ? 30 : 0) : tAt(-d, 10 + k * 3, 0);
+      await bk(pool, r.unit!.number, r.userId, poolAt, 90, (d + k) % 9 === 0 ? 'NO_SHOW' : 'ATTENDED', { people: 1 + ((d + k) % 2), audience: wd <= 4 ? (k === 0 ? 'WOMEN' : 'MEN') : 'FAMILY' });
+      await bk(gym, r.unit!.number, r.userId, tAt(-d, 7 + k * 5), 60, 'ATTENDED');
+    }
+  }
+  const todayAt = (hh: number, mm = 0) => tAt(0, hh, mm);
+  const wd0 = (new Date(tDate(now)).getUTCDay() + 1) % 7;
+  for (const [i, r] of residents.slice(0, 4).entries()) {
+    if (wd0 <= 4) await bk(pool, r.unit!.number, r.userId, todayAt(i < 2 ? 17 : 18, i < 2 ? 0 : 30), 90, 'CONFIRMED', { people: 1 + (i % 2), audience: 'MEN' });
+    await bk(gym, r.unit!.number, r.userId, todayAt(19 + i), 60, 'CONFIRMED');
+  }
+
+  await bk(hall, '0802', tenant, tAt(9, 18), 240, 'PENDING', { people: 35, feeRial: '10000000', depositRial: '50000000', note: 'جشن تولد دخترم' });
+  await bk(hall, '1204', owner, tAt(-2, 14), 240, 'ATTENDED', { people: 25, feeRial: '10000000', depositRial: '50000000' });
+
   console.log(`seed: ${building.name} · ${unitRows.length} units · Aban closed (${abanEntries.length} entries) · Azar open (${azar.id})`);
   console.log('sign in (dev OTP = OTP_DEV_CODE):');
   for (const p of people) console.log(`  ${p.role.padEnd(10)} ${p.phone}  ${p.displayName}`);

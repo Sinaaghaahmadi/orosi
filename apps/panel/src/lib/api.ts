@@ -91,3 +91,31 @@ export interface Assignee { id: string; displayName: string | null; phone: strin
 
 /** Where the API is, for things the browser loads by itself (request photos). */
 export const apiUrl = (path: string) => `${BASE}${path}`;
+
+export type FacilityKind = 'POOL' | 'HALL' | 'GYM' | 'SAUNA' | 'BBQ' | 'ROOF' | 'GUEST' | 'OTHER';
+export type BookingMode = 'SHARED' | 'EXCLUSIVE';
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'WAITLIST' | 'CANCELED' | 'REJECTED' | 'ATTENDED' | 'NO_SHOW';
+export type Audience = 'ALL' | 'WOMEN' | 'MEN' | 'FAMILY';
+export interface HoursWindow { day: number; from: string; to: string; audience: Audience }
+export interface Facility {
+  id: string; name: string; kind: FacilityKind; mode: BookingMode; capacity: number; slotMinutes: number; hours: HoursWindow[];
+  advanceDays: number; cancelHours: number; weeklyCap: number; maxGuests: number; feeRial: string; depositRial: string;
+  needsApproval: boolean; debtGate: boolean; checkIn: boolean; strikeLimit: number; rules: string | null; rulesVersion: number; active: boolean;
+  closures?: { id: string; startAt: string; endAt: string; reason: string }[];
+}
+export interface DaySlot {
+  startAt: string; endAt: string; audience: Audience; people: number; bookings: number; waitlist: number; left: number; full: boolean; past: boolean;
+  closed: string | null; mine: { id: string; status: BookingStatus } | null; units?: { id: string; unit: string; people: number; status: BookingStatus }[];
+}
+export interface Booking {
+  id: string; facility: { id: string; name: string; kind: FacilityKind; mode: BookingMode; cancelHours: number; checkIn: boolean };
+  unit: { id: string; number: string }; user: { id: string; displayName: string | null };
+  startAt: string; endAt: string; people: number; audience: Audience; audienceFa: string; status: BookingStatus; feeRial: string; depositRial: string;
+  note: string | null; reason: string | null; lateCancel: boolean; checkedInAt: string | null; inspection: 'OK' | 'DAMAGE' | null; inspectionNote: string | null; createdAt: string;
+}
+export interface BookingDetail extends Booking {
+  waitPos: number | null;
+  events: { kind: string; status: BookingStatus | null; note: string | null; at: string; actor: { id: string; displayName: string | null } | null }[];
+  can: { cancel: boolean; lateCancel: boolean; decide: boolean; checkIn: boolean; noShow: boolean; inspect: boolean; self: boolean };
+}
+export interface BookingDesk { date: string; today: Booking[]; pending: Booking[]; deposits: Booking[]; usage: { facilityId: string; name: string; bookings: number; usePct: number; noShowPct: number }[] }
