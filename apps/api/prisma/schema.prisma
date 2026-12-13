@@ -51,6 +51,7 @@ model User {
   permitsDecided   RenovationPermit[] @relation("PermitDecider")
   keysLeft         KeyDeposit[]       @relation("KeyOwner")
   keysHandled      KeyDeposit[]       @relation("KeyDesk")
+  imports          ImportJob[]
   shiftNotes       ShiftNote[]
   packagesLogged   Package[]   @relation("PackageReceiver")
   visitsCreated    Visit[]     @relation("VisitCreator")
@@ -105,6 +106,7 @@ model Building {
   alerts      ParkingAlert[]
   renovations RenovationPermit[]
   keys        KeyDeposit[]
+  imports     ImportJob[]
   shiftNotes  ShiftNote[]
   packages    Package[]
   visits      Visit[]
@@ -171,6 +173,8 @@ model Invite {
   code       String    @unique
   invitedById String?
   invitedBy  User?     @relation("InviteSender", fields: [invitedById], references: [id])
+  /// the name the inviter knew them by (from a spreadsheet import); becomes the account's name at first sign-in
+  displayName String?
   expiresAt  DateTime
   usedAt     DateTime?
   createdAt  DateTime  @default(now())
@@ -1211,4 +1215,35 @@ model KeyDeposit {
   @@unique([buildingId, number])
   @@index([buildingId, status])
   @@index([unitId, status])
+}
+
+enum ImportStatus {
+  DRAFT
+  COMMITTED
+  DISCARDED
+}
+
+/// A spreadsheet of units and residents, read and checked before anything is written (a dry run), then
+/// committed in one transaction. The raw grid is kept so the manager can remap columns without uploading again,
+/// and so the error report can be downloaded later.
+model ImportJob {
+  id          String       @id @default(cuid())
+  buildingId  String
+  building    Building     @relation(fields: [buildingId], references: [id])
+  actorId     String
+  actor       User         @relation(fields: [actorId], references: [id])
+  fileName    String
+  status      ImportStatus @default(DRAFT)
+  grid        Json
+  headerRow   Int?
+  mapping     Json
+  updateExisting Boolean   @default(false)
+  /// the summary of the last analysis (dry run) or of the commit
+  summary     Json
+  /// the row-by-row plan as it was committed, so the page still explains each row afterwards
+  plan        Json?
+  createdAt   DateTime     @default(now())
+  committedAt DateTime?
+
+  @@index([buildingId, createdAt])
 }

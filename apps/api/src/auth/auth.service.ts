@@ -94,6 +94,8 @@ export class AuthService {
         const has = await tx.membership.findFirst({ where: { userId: u.id, buildingId: inv.buildingId, unitId: inv.unitId ?? null, role: inv.role } });
         if (!has) await tx.membership.create({ data: { userId: u.id, buildingId: inv.buildingId, unitId: inv.unitId, role: inv.role } });
         await tx.invite.update({ where: { id: inv.id }, data: { usedAt: new Date() } });
+        // the name the manager knew them by (from a spreadsheet import) until they set their own
+        if (!u.displayName && inv.displayName) u = await tx.user.update({ where: { id: u.id }, data: { displayName: inv.displayName } });
       }
       return u;
     });
