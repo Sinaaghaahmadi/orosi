@@ -1,9 +1,10 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { InboxService } from '../inbox/inbox.service.js';
 import { AuditService } from '../common/audit.service.js';
 import { chainHash, sha256 } from '../common/hash.js';
 import { lockBuildingLedger } from '../common/locks.js';
-import { periodLabel, statementDueDate, toJalali } from '../common/jalali.js';
-import { parseRial, rialToString } from '../common/money.js';
+import { faDigits, JALALI_MONTHS_FA, periodLabel, statementDueDate, toJalali } from '../common/jalali.js';
+import { parseRial, rialToString, tomanFa } from '../common/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { refreshUnitStatements } from '../statements/statement-status.js';
 
@@ -14,6 +15,7 @@ export class PeriodsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Optional() private readonly inbox?: InboxService,
   ) {}
 
   /** The YearLattice: 12 Jalali months with their pane state. Months before the building's first entry are "none" (I-09). */
@@ -72,6 +74,7 @@ export class PeriodsService {
       // the due day announced with the month's charge, unless the accountant sets one now; 15 by default
       const dueDate = statementDueDate(year, month, dueDayOverride ?? p.dueDay ?? 15);
       const issuedUnits: string[] = [];
+      const issuedStatements: { unitId: string; id: string; total: bigint }[] = [];
       for (const u of units) {
         const charge = entries.filter((e) => e.kind === 'CHARGE').flatMap((e) => e.lines).filter((l) => l.unitId === u.id && l.account === 'receivable');
         if (charge.length === 0) continue;
@@ -85,8 +88,9 @@ export class PeriodsService {
           evidenceCount: 1,
         }));
         const stHash = chainHash(hash, { periodId: p.id, unitId: u.id, total: total.toString(), lines });
-        await tx.statement.create({ data: { buildingId, periodId: p.id, unitId: u.id, amountRial: total.toString(), dueDate, lines, hash: stHash } });
+        const st = await tx.statement.create({ data: { buildingId, periodId: p.id, unitId: u.id, amountRial: total.toString(), dueDate, lines, hash: stHash } });
         issuedUnits.push(u.id);
+        issuedStatements.push({ unitId: u.id, id: st.id, total });
       }
 
       const issued = issuedUnits.length;
@@ -94,6 +98,17 @@ export class PeriodsService {
       // a statement starts life with the status the unit has earned: a unit that already paid this month's charge
       // (or has credit) gets PAID, not DUE. Runs after the period is CLOSED so its charge counts as billed once.
       await refreshUnitStatements(tx, issuedUnits);
+      // each unit hears of its own statement, with a link straight to it
+      if (this.inbox) {
+        const label = periodLabel(year, month);
+        const paid = new Set((await tx.statement.findMany({ where: { id: { in: issuedStatements.map((x) => x.id) }, status: 'PAID' }, select: { id: true } })).map((x) => x.id));
+        for (const st of issuedStatements)
+          await this.inbox.toUnits(buildingId, [st.unitId], {
+            kind: 'statement', refType: 'statement', refId: st.id, link: `/statements/${st.id}`,
+            title: paid.has(st.id) ? `صورت‌حساب ${label} صادر شد؛ پرداخت‌شده است` : `صورت‌حساب ${label} صادر شد`,
+            body: `${tomanFa(st.total)} تومان${paid.has(st.id) ? '' : ` · مهلت ${faDigits(toJalali(dueDate).jd)} ${JALALI_MONTHS_FA[toJalali(dueDate).jm - 1]}`}`,
+          }, tx);
+      }
       await this.audit.record(tx, { buildingId, actorId, action: 'period.close', targetType: 'FiscalPeriod', targetId: p.id, payload: { hash, entries: entries.length, statements: issued } });
       // make sure the next month exists so new entries have somewhere to go
       await tx.fiscalPeriod.upsert({ where: { buildingId_year_month: { buildingId, year: nextMonth.y, month: nextMonth.m } }, update: {}, create: { buildingId, year: nextMonth.y, month: nextMonth.m } });
@@ -107,6 +122,7 @@ export class PeriodsService {
     if (p.status !== 'CLOSED') throw new ConflictException('فقط دوره‌ی بسته‌شده منتشر می‌شود');
     if (p.publishedAt) return p;
     const updated = await this.prisma.fiscalPeriod.update({ where: { id: p.id }, data: { publishedAt: new Date() } });
+    await this.inbox?.toRoles(buildingId, { in: ['OWNER', 'TENANT', 'PROXY', 'BOARD', 'MANAGER', 'ACCOUNTANT'] }, { kind: 'report', refType: 'period', refId: p.id, link: '/building', title: `گزارش ماهانهٔ ${periodLabel(year, month)} منتشر شد`, body: 'ورودی‌ها، هزینه‌ها و موجودی صندوق‌ها با سند.' }, undefined, actorId);
     await this.audit.record(this.prisma, { buildingId, actorId, action: 'period.publish', targetType: 'FiscalPeriod', targetId: p.id });
     return updated;
   }

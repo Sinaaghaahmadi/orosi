@@ -156,7 +156,7 @@ export class RenovationService {
       const all = await this.prisma.unit.findMany({ where: { buildingId }, select: { id: true, floor: true, block: true } });
       const near = neighbours(all, q.unit).map((u) => u.id);
       if (near.length) {
-        await this.inbox.toUnits(buildingId, near, { kind: 'renovation', refType: 'permit', refId: id, link: '/inbox', title: `کار ساختمانی در واحد ${faDigits(q.unit.number)}`, body: `${this.scopeText(q.scope)} · ${when}. جمعه‌ها کار نمی‌کنند.` });
+        await this.inbox.toUnits(buildingId, near, { kind: 'renovation', refType: 'permit', refId: id, title: `کار ساختمانی در واحد ${faDigits(q.unit.number)}`, body: `${this.scopeText(q.scope)} · ${when}. جمعه‌ها کار نمی‌کنند.` });
       }
     }
     return this.view(q);

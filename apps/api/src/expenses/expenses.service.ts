@@ -1,9 +1,11 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { AuditService } from '../common/audit.service.js';
 import { lockBuildingLedger } from '../common/locks.js';
-import { parseRial, rialToString } from '../common/money.js';
+import { parseRial, rialToString, tomanFa } from '../common/money.js';
 import type { EvidenceKind, ExpenseBand, ExpenseStatus, Fund } from '../generated/prisma/enums.js';
 import { JournalService } from '../journal/journal.service.js';
+import { InboxService } from '../inbox/inbox.service.js';
+import { faDigits } from '../common/jalali.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** Approval policy (D-47/51). Thresholds in rials; configurable per building later. */
@@ -27,6 +29,7 @@ export class ExpensesService {
     private readonly prisma: PrismaService,
     private readonly journal: JournalService,
     private readonly audit: AuditService,
+    @Optional() private readonly inbox?: InboxService,
   ) {}
 
   async list(buildingId: string, status?: ExpenseStatus) {
@@ -71,6 +74,12 @@ export class ExpensesService {
         include: { evidence: true, approvals: true, maker: { select: { id: true, displayName: true } } },
       });
       await this.audit.record(tx, { buildingId, actorId: makerId, action: 'expense.create', targetType: 'Expense', targetId: e.id, payload: { band, amountRial: rialToString(amount) } });
+      // the people who can approve it hear at once; the maker is never one of them
+      await this.inbox?.toRoles(buildingId, { in: [...BANDS[band].approverRoles] }, {
+        kind: 'expense', refType: 'expense', refId: e.id, link: `/console/expenses/${e.id}`, urgent: band === 'C',
+        title: `هزینهٔ تازه منتظر تأیید شما: ${e.title}`,
+        body: `${tomanFa(amount)} تومان از صندوق ${FUND_FA[input.fund]} · سطح ${band}${BANDS[band].approvals > 1 ? ` · ${faDigits(BANDS[band].approvals)} امضا لازم است` : ''}`,
+      }, tx, makerId);
       return this.view(e);
     });
   }
@@ -97,6 +106,7 @@ export class ExpensesService {
 
       if (decision === 'REJECTED') {
         await tx.expense.update({ where: { id: e.id }, data: { status: 'REJECTED' } });
+        await this.inbox?.toUsers(buildingId, [e.makerId], { kind: 'expense', refType: 'expense', refId: e.id, link: `/console/expenses/${e.id}`, urgent: true, title: `هزینهٔ «${e.title}» رد شد`, body: reason ?? null }, tx);
         return;
       }
       const approvals = e.approvals.filter((a) => a.decision === 'APPROVED').length + 1;
@@ -127,6 +137,7 @@ export class ExpensesService {
         tx,
       );
       await tx.expense.update({ where: { id: e.id }, data: { status: 'POSTED', entryId: entry.id } });
+      await this.inbox?.toUsers(buildingId, [e.makerId], { kind: 'expense', refType: 'expense', refId: e.id, link: `/console/expenses/${e.id}`, title: `هزینهٔ «${e.title}» تأیید و در دفتر ثبت شد`, body: `سند #${faDigits(entry.seq)}` }, tx);
     });
     // read after commit so the response reflects the committed state
     return this.get(buildingId, id);

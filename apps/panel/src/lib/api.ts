@@ -122,8 +122,9 @@ export interface BookingDetail extends Booking {
 export interface BookingDesk { date: string; today: Booking[]; pending: Booking[]; deposits: Booking[]; usage: { facilityId: string; name: string; bookings: number; usePct: number; noShowPct: number }[] }
 
 // ---------- inbox and «لابی‌من» ----------
-export interface Notification { id: string; kind: string; title: string; body: string | null; link: string | null; urgent: boolean; refType: string | null; refId: string | null; readAt: string | null; createdAt: string }
-export interface Inbox { unread: number; items: Notification[] }
+export type InboxSection = 'money' | 'service' | 'lobby' | 'building';
+export interface Notification { id: string; kind: string; title: string; body: string | null; link: string | null; urgent: boolean; refType: string | null; refId: string | null; readAt: string | null; createdAt: string; section?: InboxSection }
+export interface Inbox { unread: number; items: Notification[]; sections?: Record<InboxSection, { total: number; unread: number }>; next?: string | null }
 export interface UnitRef { id: string; number: string; block: string | null }
 export interface DeskNoteView { text: string | null; quietFrom: string | null; quietTo: string | null; quietNow: boolean; holdPackages: boolean }
 export type PackageStatus = 'WAITING' | 'PICKED_UP' | 'RETURNED';
