@@ -211,3 +211,45 @@ a.row{text-decoration:none; color:inherit; transition:background-color .2s} a.ro
 .tile{display:grid; gap:2px; padding:12px 10px; border-radius:12px; border:1px solid var(--line); background:var(--card-bg)}
 .tile b{font-size:1.125rem; color:var(--gold2)} .tile span{font-size:.75rem; color:var(--text2)}
 .tile.crit{border-color:color-mix(in srgb,var(--crit) 55%,transparent)} .tile.crit b{color:var(--crit)}
+
+/* ---------- تالار: booking ---------- */
+.banner.warn{background:var(--warn-bg); color:var(--warn); border-color:color-mix(in srgb,currentColor 35%,transparent)}
+.field > span{font-size:.875rem; font-weight:500; color:var(--text2)}
+.head-row{display:flex; justify-content:space-between; align-items:center; gap:10px}
+.spaces{display:grid; gap:12px}
+.space{display:flex; gap:14px; align-items:flex-start; padding:16px; border-radius:16px; border:1px solid var(--line); background:var(--card-bg); color:inherit; text-decoration:none; box-shadow:0 18px 40px -28px #000, inset 0 1px 0 rgba(244,222,162,.1); transition:border-color .2s, transform .2s}
+.space:hover{border-color:color-mix(in srgb,var(--gold) 60%,transparent); transform:translateY(-1px)}
+.space .grow{flex:1; min-width:0; display:grid; gap:3px} .space .t{font-weight:700; font-size:1.0625rem} .space small{color:var(--text2); font-size:.8125rem; line-height:1.55} .space .off{color:var(--text3, var(--text2))}
+.space .glyph,.req-k.bk{flex:none; width:52px; height:64px; display:grid; place-items:center; border-radius:26px 26px 6px 6px; font-family:var(--font-head); font-size:1.15rem; color:var(--on-action); background:var(--foil-btn); box-shadow:inset 0 0 0 1px rgba(255,246,216,.35)}
+.req-k.bk{width:40px; height:46px; border-radius:20px 20px 4px 4px; font-size:.95rem}
+.k-pool .glyph,.req-k.k-pool,.k-sauna .glyph,.req-k.k-sauna{background:linear-gradient(180deg,#7fe0f0,#2aa6c4 60%,#16708a); color:#04202a}
+.k-gym .glyph,.req-k.k-gym{background:linear-gradient(180deg,#c9c1f2,#8f84d6 60%,#5e55a3); color:#120f2a}
+.k-bbq .glyph,.req-k.k-bbq,.k-roof .glyph,.req-k.k-roof{background:linear-gradient(180deg,#f6b38a,#d9663b 60%,#9a3c1e); color:#2a0d03}
+.space .tags{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px} .space .tags i{font-style:normal; font-size:.75rem; padding:2px 9px; border-radius:999px; border:1px solid var(--line); color:var(--gold2)}
+.days{display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none} .days::-webkit-scrollbar{display:none}
+.days button{flex:none; display:grid; justify-items:center; gap:0; width:62px; padding:8px 0; border-radius:14px; border:1px solid var(--line); background:transparent; cursor:pointer; color:var(--text2)}
+.days button b{font-size:1.25rem; color:var(--text1, #f3ead6); line-height:1.4} .days button small{font-size:.6875rem}
+.days button[aria-selected="true"]{background:var(--foil-btn); color:var(--on-action); border-color:transparent} .days button[aria-selected="true"] b{color:var(--on-action)}
+.days button:disabled{opacity:.35; cursor:default}
+.slots{display:grid; gap:8px}
+.slot{position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:12px 14px 14px; border-radius:12px; border:1px solid var(--line); background:transparent; cursor:pointer; text-align:start; overflow:hidden}
+.slot .time{font-weight:700; font-variant-numeric:tabular-nums} .slot .cap{margin-inline-start:auto; font-size:.8125rem; color:var(--ok)}
+.slot.full .cap{color:var(--warn)} .slot:disabled{cursor:default; opacity:.55} .slot:disabled .cap{color:var(--text2)}
+.slot.on{border-color:var(--gold); background:color-mix(in srgb,var(--gold) 12%,transparent); box-shadow:0 0 0 1px var(--gold)}
+.slot .bar{position:absolute; inset-inline:0; bottom:0; height:3px; background:color-mix(in srgb,var(--line) 60%,transparent)}
+.slot .bar::after{content:""; position:absolute; inset-block:0; inset-inline-start:0; width:var(--p); background:linear-gradient(90deg,var(--gold),var(--gold2))}
+.slot.full .bar::after{background:var(--warn)}
+.stepper-row{display:flex; justify-content:space-between; align-items:center; gap:10px}
+.stepper{display:inline-flex; align-items:center; gap:4px; border:1px solid var(--line); border-radius:999px; padding:3px}
+.stepper button{width:38px; height:38px; border-radius:50%; border:0; background:var(--sunken); color:var(--gold2); font-size:1.25rem; cursor:pointer} .stepper button:disabled{opacity:.35; cursor:default}
+.stepper b{min-width:32px; text-align:center; font-size:1.125rem}
+.rules{border:1px solid var(--line); border-radius:12px; padding:10px 14px} .rules summary{cursor:pointer; color:var(--gold2); font-weight:600}
+.rules ul{margin:8px 0 12px; padding-inline-start:18px; display:grid; gap:4px; font-size:.875rem; color:var(--text2)}
+.hour-row{display:grid; grid-template-columns:1.2fr .8fr .8fr 1fr 36px; gap:6px}
+.hour-row select,.hour-row input{height:44px; border:1px solid var(--line); border-radius:10px; background:var(--glass); padding-inline:8px; min-width:0}
+.hour-row input{direction:ltr; text-align:center; font-variant-numeric:tabular-nums}
+.hour-row button{border:0; background:none; color:var(--crit); font-size:1.25rem; cursor:pointer}
+.tile span + span{font-size:.6875rem; opacity:.85}
+.tabbar:has(a:nth-child(6)) a{font-size:.6563rem; min-width:0; white-space:nowrap; letter-spacing:-.01em}
+.hour-row{grid-template-columns:1fr 1fr 32px; grid-template-areas:"day aud x" "from to x"; padding-block:6px; border-block-end:1px dashed var(--line)}
+.hour-row > :nth-child(1){grid-area:day} .hour-row > :nth-child(2){grid-area:from} .hour-row > :nth-child(3){grid-area:to} .hour-row > :nth-child(4){grid-area:aud} .hour-row > :nth-child(5){grid-area:x}
