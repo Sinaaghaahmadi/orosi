@@ -1,8 +1,9 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { periodLabel, statementDueDate } from '../common/jalali.js';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { faDigits as faDigitsLocal, periodLabel, statementDueDate } from '../common/jalali.js';
 import { lockBuildingLedger } from '../common/locks.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { allocateByWeight, parseRial, rialToString } from '../common/money.js';
+import { InboxService } from '../inbox/inbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { refreshUnitStatements } from '../statements/statement-status.js';
 import { JournalService, type LineInput } from './journal.service.js';
@@ -14,6 +15,7 @@ export class ChargesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly journal: JournalService,
+    @Optional() private readonly inbox?: InboxService,
   ) {}
 
   async isStaff(userId: string, buildingId: string) {
@@ -136,7 +138,20 @@ export class ChargesService {
       if (p.makerId === checkerId) throw new ForbiddenException('ثبت‌کننده نمی‌تواند پرداخت خودش را تأیید کند');
       await this.postPayment(tx, p.id, checkerId, roles.includes('ACCOUNTANT') ? 'ACCOUNTANT' : 'ADMIN');
     });
+    await this.tellReporter(buildingId, paymentId, true);
     return this.getPayment(buildingId, paymentId);
+  }
+
+  /** A resident who reported a transfer hears the accountant's answer in the app. */
+  private async tellReporter(buildingId: string, paymentId: string, ok: boolean) {
+    const p = await this.prisma.payment.findUnique({ where: { id: paymentId }, include: { unit: { select: { number: true } } } });
+    if (!p || p.source !== 'RESIDENT' || !this.inbox) return;
+    const amount = (BigInt(p.amountRial.toString()) / 10n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    await this.inbox.toUsers(buildingId, [p.makerId], {
+      kind: 'payment', refType: 'payment', refId: p.id, link: '/dues', urgent: !ok,
+      title: ok ? `واریز شما تأیید شد و در دفتر نشست` : 'واریز شما تأیید نشد',
+      body: ok ? `${faDigitsLocal(amount)} تومان · واحد ${faDigitsLocal(p.unit.number)} · پیگیری \u2066${p.bankReference}\u2069` : `${p.reason ?? ''} · پیگیری \u2066${p.bankReference}\u2069`,
+    });
   }
 
   /** The accountant rejects a pending payment (e.g. not found on the bank statement), with a reason. */
@@ -150,16 +165,17 @@ export class ChargesService {
       if (p.makerId === checkerId) throw new ForbiddenException('ثبت‌کننده نمی‌تواند پرداخت خودش را رد کند');
       await tx.payment.update({ where: { id: p.id }, data: { status: 'REJECTED', checkerId, reason: reason.trim(), decidedAt: new Date() } });
     });
+    await this.tellReporter(buildingId, paymentId, false);
     return this.getPayment(buildingId, paymentId);
   }
 
   async listPayments(buildingId: string, status?: 'PENDING' | 'POSTED' | 'REJECTED') {
-    const rows = await this.prisma.payment.findMany({ where: { buildingId, ...(status ? { status } : {}) }, orderBy: { createdAt: 'desc' }, take: 200, include: PAYMENT_INCLUDE });
+    const rows = await this.prisma.payment.findMany({ where: { buildingId, ...(status ? { status } : {}) }, orderBy: { createdAt: 'desc' }, take: 200, include: PAYMENT_INCLUDE, omit: { receipt: true } });
     return rows.map(paymentView);
   }
 
   async getPayment(buildingId: string, id: string) {
-    const p = await this.prisma.payment.findFirst({ where: { id, buildingId }, include: PAYMENT_INCLUDE });
+    const p = await this.prisma.payment.findFirst({ where: { id, buildingId }, include: PAYMENT_INCLUDE, omit: { receipt: true } });
     if (!p) throw new NotFoundException('پرداخت پیدا نشد');
     return paymentView(p);
   }
@@ -224,6 +240,7 @@ const PAYMENT_INCLUDE = {
 
 function paymentView(p: {
   id: string; amountRial: { toString(): string }; bankReference: string; memo: string | null; status: string; reason: string | null; createdAt: Date; decidedAt: Date | null;
+  source: string; paidOn: Date | null; receiptMime: string | null;
   unit: { id: string; number: string }; maker: { id: string; displayName: string | null }; checker: { id: string; displayName: string | null } | null; entry: { id: string; seq: number; hash: string } | null;
 }) {
   return {
@@ -239,5 +256,8 @@ function paymentView(p: {
     maker: p.maker,
     checker: p.checker,
     entry: p.entry,
+    source: p.source,
+    paidOn: p.paidOn,
+    hasReceipt: !!p.receiptMime,
   };
 }

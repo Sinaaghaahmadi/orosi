@@ -65,6 +65,7 @@ export interface Report { period: { id: string; year: number; month: number; lab
 export interface Payment {
   id: string; status: 'PENDING' | 'POSTED' | 'REJECTED'; amountRial: string; bankReference: string; memo: string | null; reason: string | null; createdAt: string; decidedAt: string | null;
   unit: { id: string; number: string }; maker: { id: string; displayName: string | null }; checker: { id: string; displayName: string | null } | null; entry: { id: string; seq: number; hash: string } | null;
+  source?: 'STAFF' | 'RESIDENT'; paidOn?: string | null; hasReceipt?: boolean;
 }
 export interface StaffLedgerEntry extends LedgerEntry { reversesId: string | null; reversedById: string | null; expense: { id: string; title: string; status: string } | null }
 
@@ -153,3 +154,9 @@ export interface Poll {
   closesAt: string; closedAt: string | null; createdAt: string; by: string | null; open: boolean; eligibleUnits: number; votedUnits: number;
   mine: { unitId: string; number: string; choice: number | null }[]; tally: PollTally | null; can: { vote: boolean; manage: boolean }; waiting?: string[];
 }
+
+// ---------- «حساب واحد» ----------
+export interface MyPayment { id: string; amountRial: string; bankReference: string; memo: string | null; status: 'PENDING' | 'POSTED' | 'REJECTED'; reason: string | null; source: 'STAFF' | 'RESIDENT'; paidOn: string | null; hasReceipt: boolean; createdAt: string; decidedAt: string | null; unit: string }
+export interface ClearanceView { id: string; number: number; code: string; balanceRial: string; purpose: string | null; issuedAt: string; validUntil: string; valid: boolean; ledgerHash: string | null; unit: string }
+export interface DuesMine { units: { id: string; number: string; owedRial: string }[]; payments: MyPayment[]; clearances: ClearanceView[] }
+export interface Debtor { unitId: string; number: string; owedRial: string; overdue: number; overdueSince: string | null; reachable: boolean; remindedAt: string | null }

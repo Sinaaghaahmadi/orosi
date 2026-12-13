@@ -310,6 +310,7 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 
 /* «رأی‌گیری» */
 .req-k.poll{background:linear-gradient(180deg,#f7e3a1,#d8a93e 60%,#9a7020); color:#2a1d04} .req-k.poll.done{filter:saturate(.35) brightness(.85)}
+.req-k.pay{background:linear-gradient(180deg,#bfe8cf,#4fa775 60%,#2b6e48); color:#062a14} .req-k.debt{background:linear-gradient(180deg,#f6c9b8,#d8714e 60%,#8f3d22); color:#2a0b02}
 .poll-q{font-family:var(--font-head); font-size:1.5rem; line-height:1.8; margin:0; color:var(--gold2); font-weight:700}
 .poll-tags{display:flex; flex-wrap:wrap; gap:6px} .poll-tags i{font-style:normal; font-size:.75rem; padding:2px 10px; border-radius:999px; border:1px solid var(--line); color:var(--text2)}
 .choices{display:grid; gap:8px}
@@ -323,3 +324,7 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 .bar.lead .bt i{background:var(--foil-btn)} .bar.lead .bl b{color:var(--gold2)}
 .turnout{display:grid; gap:6px; padding-top:6px; border-top:1px dashed var(--line)} .turnout small{color:var(--text2); font-size:.8125rem}
 .turnout .bt i{background:var(--info)} .turnout .bt b{position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--warn)}
+
+/* «حساب واحد» */
+.cert{display:grid; gap:8px; justify-items:start} .cert > span{color:var(--text2); font-size:.875rem} .cert .code b{letter-spacing:.15em}
+.clearance .kv{width:100%; max-width:340px; text-align:start}

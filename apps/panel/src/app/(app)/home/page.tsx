@@ -59,6 +59,7 @@ export default function HomePage() {
             <Amount rial={mine.amountRial} size="hero" />
             <span className="lbl">مهلت پرداخت: {jalaliDate(mine.dueDate)}</span>
             {mine.status !== 'PAID' ? <Link className="btn" href={`/statements/${mine.id}`}>پرداخت <Amount rial={mine.amountRial} /></Link> : <Link className="btn sec" href={`/statements/${mine.id}`}>مشاهده‌ی صورت‌حساب</Link>}
+            <Link className="lbl" href="/dues">حساب واحد: گزارش واریز و گواهی عدم بدهی ←</Link>
             <Seal color={mine.status === 'PAID' ? 'emerald' : 'ruby'} label={mine.status === 'PAID' ? 'پرداخت شد' : 'بسته شد'} text={`بسته‌شده توسط حسابدار${mine.period.closedAt ? ' · ' + jalaliDate(mine.period.closedAt) : ''}`} />
           </Card>
         ) : (

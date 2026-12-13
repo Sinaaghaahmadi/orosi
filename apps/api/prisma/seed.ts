@@ -320,6 +320,25 @@ async function main() {
     note(owner, { kind: 'poll', title: `رأی‌گیری: ${gate.title}`, body: 'تا چهار روز دیگر فرصت رأی دادن دارید.', link: `/polls/${gate.id}`, refType: 'poll', refId: gate.id, minsAgo: 48 * 60 }),
   ] });
 
+  // dues: a resident's own transfer report waiting for the accountant, and a no-debt certificate for 1204
+  const late = byNumber('1601');
+  const lateOwner = await prisma.user.create({ data: { phone: '+989121000009', displayName: 'ساکن 1601' } });
+  await prisma.membership.create({ data: { userId: lateOwner.id, buildingId: building.id, role: 'OWNER', unitId: late.id } });
+  const lateSt = await prisma.statement.findFirstOrThrow({ where: { unitId: late.id, periodId: aban.id } });
+  const rep = await prisma.payment.create({ data: {
+    buildingId: building.id, unitId: late.id, amountRial: lateSt.amountRial, bankReference: '6037-998812', memo: 'کارت‌به‌کارت از بانک ملی', status: 'PENDING', makerId: lateOwner.id,
+    source: 'RESIDENT', paidOn: new Date(now - day), createdAt: new Date(now - 20 * H),
+  } });
+  const lastEntry = await prisma.journalEntry.findFirst({ where: { buildingId: building.id }, orderBy: { seq: 'desc' }, select: { hash: true } });
+  const cl = await prisma.clearance.create({ data: {
+    buildingId: building.id, unitId: byNumber('1204').id, number: 1, code: 'K7M2Q9XA', balanceRial: '0', ledgerHash: lastEntry?.hash ?? null, purpose: 'برای دفترخانه، فروش واحد',
+    issuedToId: owner, issuedAt: new Date(now - 3 * day), validUntil: new Date(now + 27 * day),
+  } });
+  await prisma.notification.createMany({ data: [
+    note(acc, { kind: 'payment', title: 'گزارش واریز واحد ۱۶۰۱', body: `${(BigInt(lateSt.amountRial.toString()) / 10n).toLocaleString('fa-IR')} تومان · پیگیری \u20666037-998812\u2069`, link: '/console/payments', refType: 'payment', refId: rep.id, minsAgo: 20 * 60 }),
+    note(users.MANAGER, { kind: 'clearance', title: 'گواهی عدم بدهی واحد ۱۲۰۴ صادر شد', body: cl.purpose!, link: `/c/${cl.code}`, refType: 'clearance', refId: cl.id, minsAgo: 3 * 24 * 60, read: true }),
+  ] });
+
   console.log(`seed: ${building.name} · ${unitRows.length} units · Aban closed (${abanEntries.length} entries) · Azar open (${azar.id})`);
   console.log('sign in (dev OTP = OTP_DEV_CODE):');
   for (const p of people) console.log(`  ${p.role.padEnd(10)} ${p.phone}  ${p.displayName}`);
