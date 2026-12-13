@@ -44,6 +44,9 @@ model User {
   pollVotes        PollVote[]
   clearances       Clearance[]
   contractsMade    Contract[]       @relation("ContractMaker")
+  vehicles         Vehicle[]
+  parkingHolds     ParkingHold[]
+  parkingAlerts    ParkingAlert[]
   shiftNotes       ShiftNote[]
   packagesLogged   Package[]   @relation("PackageReceiver")
   visitsCreated    Visit[]     @relation("VisitCreator")
@@ -92,6 +95,10 @@ model Building {
   polls       Poll[]
   clearances  Clearance[]
   contracts   Contract[]
+  spots       ParkingSpot[]
+  vehicles    Vehicle[]
+  holds       ParkingHold[]
+  alerts      ParkingAlert[]
   shiftNotes  ShiftNote[]
   packages    Package[]
   visits      Visit[]
@@ -122,6 +129,10 @@ model Unit {
   deskNote   DeskNote?
   votes      PollVote[]
   clearances Clearance[]
+  spots      ParkingSpot[]
+  vehicles   Vehicle[]
+  holds      ParkingHold[]
+  alertsAbout ParkingAlert[]
 
   @@unique([buildingId, number])
 }
@@ -1007,4 +1018,87 @@ model Contract {
 
   @@unique([buildingId, number])
   @@index([buildingId, endsOn])
+}
+
+// ---------- parking («پارکینگ») ----------
+
+enum SpotKind {
+  UNIT
+  GUEST
+}
+
+/// A numbered space: a unit's own, or one of the guest spaces residents reserve by the hour.
+model ParkingSpot {
+  id         String        @id @default(cuid())
+  buildingId String
+  building   Building      @relation(fields: [buildingId], references: [id])
+  code       String
+  level      String?
+  kind       SpotKind      @default(UNIT)
+  unitId     String?
+  unit       Unit?         @relation(fields: [unitId], references: [id])
+  note       String?
+  active     Boolean       @default(true)
+  createdAt  DateTime      @default(now())
+  holds      ParkingHold[]
+
+  @@unique([buildingId, code])
+  @@index([buildingId, kind])
+}
+
+/// A resident's car, by its plate in canonical form (e.g. 12ب345-67), so the desk can find whose it is.
+model Vehicle {
+  id          String   @id @default(cuid())
+  buildingId  String
+  building    Building @relation(fields: [buildingId], references: [id])
+  unitId      String
+  unit        Unit     @relation(fields: [unitId], references: [id])
+  plate       String
+  label       String?
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@unique([buildingId, plate])
+  @@index([unitId])
+}
+
+/// A guest space held for a unit's visitor for a few hours.
+model ParkingHold {
+  id          String      @id @default(cuid())
+  buildingId  String
+  building    Building    @relation(fields: [buildingId], references: [id])
+  spotId      String
+  spot        ParkingSpot @relation(fields: [spotId], references: [id])
+  unitId      String
+  unit        Unit        @relation(fields: [unitId], references: [id])
+  guestName   String?
+  plate       String?
+  startsAt    DateTime
+  endsAt      DateTime
+  createdById String
+  createdBy   User        @relation(fields: [createdById], references: [id])
+  cancelledAt DateTime?
+  createdAt   DateTime    @default(now())
+
+  @@index([spotId, startsAt])
+  @@index([buildingId, startsAt])
+}
+
+/// «a car is blocking mine»: told to the car's unit without telling the reporter who they are.
+model ParkingAlert {
+  id         String    @id @default(cuid())
+  buildingId String
+  building   Building  @relation(fields: [buildingId], references: [id])
+  plate      String
+  note       String?
+  reporterId String
+  reporter   User      @relation(fields: [reporterId], references: [id])
+  unitId     String?
+  unit       Unit?     @relation(fields: [unitId], references: [id])
+  answer     String?
+  answeredAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([buildingId, createdAt])
 }

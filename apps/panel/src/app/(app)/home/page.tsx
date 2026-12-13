@@ -93,6 +93,13 @@ export default function HomePage() {
           );
         })() : null}
 
+        {unit ? (
+          <Link href="/parking" className="card lobby-card">
+            <Eyebrow brand="پارکینگ">پارکینگ</Eyebrow>
+            <span className="lbl">خودروهای واحد، جای مهمان، و «خودرویی راهم را بسته»</span>
+          </Link>
+        ) : null}
+
         {/* Building finance */}
         {summary ? (
           <Card>

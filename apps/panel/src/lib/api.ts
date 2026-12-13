@@ -172,3 +172,18 @@ export interface Contract {
   endedAt?: string | null; endedReason?: string | null; warnedAt?: string | null; lapsedAt?: string | null; createdAt?: string;
 }
 export interface ContractSummary { active: number; ending: number; lapsed: number; next: { id: string; title: string; daysLeft: number; status: ContractStatus } | null }
+
+export interface ParkingHold { id: string; startsAt: string; endsAt: string; spot: string; level: string | null; unit?: string; unitId?: string; guestName?: string | null; plate?: string | null }
+export interface ParkingMine {
+  units: { id: string; number: string; spots: { id: string; code: string; level: string | null }[]; vehicles: { id: string; plate: string; label: string | null }[] }[];
+  holds: ParkingHold[]; guestSpots: number;
+  alertsOnMe: { id: string; plate: string; note: string | null; answer: string | null; createdAt: string }[];
+  sent: { id: string; plate: string; found: boolean; answer: string | null; answeredAt: string | null; createdAt: string }[];
+  limits: { holdsPerUnit: number; maxHours: number; aheadDays: number; vehiclesPerUnit: number };
+}
+export interface GuestSpotDay { id: string; code: string; level: string | null; holds: ParkingHold[] }
+export interface SpotRow { id: string; code: string; level: string | null; kind: 'UNIT' | 'GUEST'; active: boolean; note: string | null; unit: { id: string; number: string } | null; now: ParkingHold | null }
+export type PlateLookup =
+  | { plate: string; kind: 'resident'; unit: string; block: string | null; label: string | null; spots: string[] }
+  | { plate: string; kind: 'guest'; unit: string; guestName: string | null; spot: string; startsAt: string; endsAt: string }
+  | { plate: string; kind: 'unknown' };

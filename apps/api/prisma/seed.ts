@@ -355,6 +355,27 @@ async function main() {
     note(u, { kind: 'contract', title: 'پروانه «گواهی استاندارد آسانسور شمالی» تمام شده و تمدید نشده است', body: '۲ روز از پایانش گذشته · شرکت بازرسی نمونه', link: `/console/contracts/${permit.id}`, refType: 'contract', refId: permit.id, urgent: true, minsAgo: 2 * 24 * 60 }),
   ]) });
 
+  // parking: a space per unit on two levels, four guest spaces, a few cars, guest holds and one «blocking» alert
+  await prisma.parkingSpot.createMany({ data: unitRows.map((u, i) => ({ buildingId: building.id, code: `P-${i + 1}`, level: i < 32 ? '-1' : '-2', kind: 'UNIT' as const, unitId: u.id })) });
+  await prisma.parkingSpot.createMany({ data: [1, 2, 3, 4].map((i) => ({ buildingId: building.id, code: `G-${i}`, level: '-1', kind: 'GUEST' as const })) });
+  const g = await prisma.parkingSpot.findMany({ where: { buildingId: building.id, kind: 'GUEST' }, orderBy: { code: 'asc' } });
+  await prisma.vehicle.createMany({ data: [
+    { buildingId: building.id, unitId: byNumber('1204').id, plate: '12ب345-67', label: 'تویوتا کمری مشکی', createdById: owner },
+    { buildingId: building.id, unitId: byNumber('1204').id, plate: '55ص781-11', label: 'رنو تلیسمان سفید', createdById: owner },
+    { buildingId: building.id, unitId: byNumber('0802').id, plate: '22ی456-78', label: 'پژو ۲۰۶ نقره‌ای', createdById: tenant },
+  ] });
+  const hourT = (plusDays: number, h: number) => new Date(`${tDate(now + plusDays * day)}T${String(h).padStart(2, '0')}:00:00+03:30`);
+  await prisma.parkingHold.createMany({ data: [
+    { buildingId: building.id, spotId: g[0].id, unitId: byNumber('0802').id, guestName: 'خانم رضایی', plate: '33الف111-44', startsAt: hourT(0, 17), endsAt: hourT(0, 21), createdById: tenant },
+    { buildingId: building.id, spotId: g[1].id, unitId: byNumber('0301').id, guestName: 'تعمیرکار کولر', startsAt: hourT(0, 10), endsAt: hourT(0, 13), createdById: users.MANAGER },
+    { buildingId: building.id, spotId: g[0].id, unitId: byNumber('1204').id, guestName: 'پدر و مادر', plate: '44د222-10', startsAt: hourT(1, 19), endsAt: hourT(1, 23), createdById: owner },
+  ] });
+  const blockerBy = (await prisma.membership.findFirstOrThrow({ where: { buildingId: building.id, unit: { number: '0301' } } })).userId;
+  const al = await prisma.parkingAlert.create({ data: { buildingId: building.id, plate: '22ی456-78', note: 'جلوی جای P-31 پارک شده', reporterId: blockerBy, unitId: byNumber('0802').id, createdAt: new Date(now - 6 * 60_000) } });
+  await prisma.notification.createMany({ data: [
+    note(tenant, { kind: 'parking', title: 'خودروی شما (۲۲ ی ۴۵۶ ـ ۷۸) راه یک خودرو را بسته است', body: al.note!, link: `/parking#alert-${al.id}`, refType: 'alert', refId: al.id, urgent: true, minsAgo: 6 }),
+  ] });
+
   console.log(`seed: ${building.name} · ${unitRows.length} units · Aban closed (${abanEntries.length} entries) · Azar open (${azar.id})`);
   console.log('sign in (dev OTP = OTP_DEV_CODE):');
   for (const p of people) console.log(`  ${p.role.padEnd(10)} ${p.phone}  ${p.displayName}`);
