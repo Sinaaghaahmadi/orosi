@@ -1,5 +1,6 @@
 import { HttpException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { randomUUID } from 'node:crypto';
 import { otpCode, sha256 } from '../common/hash.js';
 import { normalizePhone } from '../common/phone.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -15,6 +16,12 @@ export interface SessionUser {
 const OTP_TTL_MS = 2 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 3;
 const OTP_MIN_INTERVAL_MS = 30 * 1000;
+/**
+ * Per client address: at most this many code requests in a 15-minute window, across all phones. Generous on
+ * purpose: mobile carriers put many subscribers behind one address (CGNAT). Override with OTP_IP_MAX_PER_15MIN.
+ */
+const OTP_IP_WINDOW_MS = 15 * 60 * 1000;
+const otpIpMax = () => Number(process.env.OTP_IP_MAX_PER_15MIN ?? 30);
 
 @Injectable()
 export class AuthService {
@@ -29,8 +36,13 @@ export class AuthService {
   }
 
   /** Accounts exist only through an invite (I-06): an unknown phone cannot request a code. */
-  async requestOtp(rawPhone: string): Promise<{ sent: true; ttlSeconds: number }> {
+  async requestOtp(rawPhone: string, ip?: string): Promise<{ sent: true; ttlSeconds: number }> {
     const phone = this.normalizePhone(rawPhone);
+    // checked before the phone lookup, so the limit also slows down probing which phones are registered
+    if (ip) {
+      const recent = await this.prisma.otpCode.count({ where: { ip, createdAt: { gt: new Date(Date.now() - OTP_IP_WINDOW_MS) } } });
+      if (recent >= otpIpMax()) throw new HttpException('درخواست‌های زیادی از این شبکه رسیده است. چند دقیقه بعد دوباره تلاش کنید', 429);
+    }
     const user = await this.prisma.user.findUnique({ where: { phone } });
     const invite = user
       ? null
@@ -48,7 +60,7 @@ export class AuthService {
     const fixedCodeAllowed = process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true';
     const code = process.env.OTP_DEV_CODE && fixedCodeAllowed ? process.env.OTP_DEV_CODE : otpCode(6);
     await this.prisma.otpCode.create({
-      data: { phone, codeHash: sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
+      data: { phone, codeHash: sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + OTP_TTL_MS), ip: ip ?? null },
     });
     await this.sms.sendOtp(phone, code);
     return { sent: true, ttlSeconds: OTP_TTL_MS / 1000 };
@@ -87,8 +99,20 @@ export class AuthService {
     });
 
     const session: SessionUser = { id: user.id, phone: user.phone, displayName: user.displayName, locale: user.locale };
-    const token = await this.jwt.signAsync({ sub: user.id, phone: user.phone });
+    // every session carries its own id (jti) so signing out can revoke exactly this token
+    const token = await this.jwt.signAsync({ sub: user.id, phone: user.phone }, { jwtid: randomUUID() });
     return { token, user: session };
+  }
+
+  /**
+   * Sign out: the token's id is stored as revoked until the token would have expired, so a copied or stolen token
+   * stops working at once (clearing the cookie alone left it valid for the rest of its 30 days).
+   */
+  async revoke(session: { jti: string; exp: number }, userId: string): Promise<void> {
+    const expiresAt = new Date(session.exp * 1000);
+    await this.prisma.revokedSession.upsert({ where: { jti: session.jti }, update: {}, create: { jti: session.jti, userId, expiresAt } });
+    // housekeeping: a revoked token past its expiry is refused by the signature check anyway
+    await this.prisma.revokedSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   }
 
   async me(userId: string) {

@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../common/audit.service.js';
+import { lockBuildingLedger } from '../common/locks.js';
 import { parseRial, rialToString } from '../common/money.js';
-import type { EvidenceKind, ExpenseBand, Fund } from '../generated/prisma/enums.js';
+import type { EvidenceKind, ExpenseBand, ExpenseStatus, Fund } from '../generated/prisma/enums.js';
 import { JournalService } from '../journal/journal.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -11,6 +12,8 @@ export const BANDS = {
   B: { maxRial: 100_000_000n * 10n, approvals: 1, approverRoles: ['BOARD'] as const, quotes: 1 }, // ≤ 100M toman
   C: { maxRial: null, approvals: 2, approverRoles: ['BOARD'] as const, quotes: 2 }, // above: 2 of 3 + 2 quotes
 };
+
+const FUND_FA: Record<Fund, string> = { OPERATING: 'جاری', RESERVE: 'ذخیره', SPECIAL: 'ویژه' };
 
 export function bandFor(amountRial: bigint): ExpenseBand {
   if (amountRial <= BANDS.A.maxRial) return 'A';
@@ -26,9 +29,9 @@ export class ExpensesService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(buildingId: string, status?: string) {
+  async list(buildingId: string, status?: ExpenseStatus) {
     const rows = await this.prisma.expense.findMany({
-      where: { buildingId, ...(status ? { status: status as never } : {}) },
+      where: { buildingId, ...(status ? { status } : {}) },
       orderBy: { createdAt: 'desc' },
       include: { evidence: true, approvals: { include: { approver: { select: { id: true, displayName: true } } } }, maker: { select: { id: true, displayName: true } } },
     });
@@ -99,7 +102,14 @@ export class ExpensesService {
       const approvals = e.approvals.filter((a) => a.decision === 'APPROVED').length + 1;
       if (approvals < policy.approvals) return;
 
-      // final approval → post Dr expense:category / Cr bank in the earliest open period
+      // final approval → post Dr expense:category / Cr bank in the earliest open period.
+      // The fund is checked again here, under the building ledger lock: the check at creation only says the money
+      // was there then. Two expenses created against the same balance must not both be paid out of it.
+      await lockBuildingLedger(tx, buildingId);
+      const funds = await this.journal.fundBalances(buildingId, tx);
+      if (parseRial(funds[e.fund]) < parseRial(e.amountRial.toString())) {
+        throw new ConflictException(`موجودی صندوق ${FUND_FA[e.fund]} برای پرداخت این هزینه کافی نیست؛ تأیید ثبت نشد`);
+      }
       const period = await tx.fiscalPeriod.findFirst({ where: { buildingId, status: 'OPEN' }, orderBy: [{ year: 'asc' }, { month: 'asc' }] });
       if (!period) throw new ConflictException('دوره‌ی بازی برای ثبت هزینه وجود ندارد');
       const entry = await this.journal.post(

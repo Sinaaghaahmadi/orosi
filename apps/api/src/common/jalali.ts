@@ -119,3 +119,12 @@ export const faDigits = (s: string | number) => String(s).replace(/\d/g, (d) => 
 export function periodLabel(jy: number, jm: number, locale: 'fa' | 'en' = 'fa') {
   return locale === 'fa' ? `${JALALI_MONTHS_FA[jm - 1]} ${faDigits(jy)}` : `${JALALI_MONTHS_EN[jm - 1]} ${jy}`;
 }
+
+/**
+ * Due date of the statement for period (jy, jm): day `dueDay` of the month after the period (statements are
+ * issued when the month closes). A day past the end of that month falls on its last day (e.g. 31 → 30 in Mehr).
+ */
+export function statementDueDate(jy: number, jm: number, dueDay: number): Date {
+  const next = jm === 12 ? { y: jy + 1, m: 1 } : { y: jy, m: jm + 1 };
+  return toGregorian(next.y, next.m, Math.min(Math.max(1, dueDay), jalaliMonthLength(next.y, next.m)));
+}

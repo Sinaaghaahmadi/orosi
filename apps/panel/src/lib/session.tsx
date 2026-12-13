@@ -45,7 +45,8 @@ export function SessionProvider({ children, requireAuth = true }: { children: Re
   useEffect(() => { void refresh(); }, [refresh]);
 
   const setBuildingId = (id: string) => { setBuildingIdState(id); try { localStorage.setItem('orosi-building', id); } catch { /* ignore */ } };
-  const signOut = async () => { await api('/auth/logout', { method: 'POST' }); setMe(null); router.replace('/'); };
+  // the session ends on this device even if the server call fails (e.g. the token had already expired)
+  const signOut = async () => { try { await api('/auth/logout', { method: 'POST' }); } catch { /* signed out locally anyway */ } setMe(null); router.replace('/'); };
 
   const value = useMemo<Session>(() => {
     const ms = me?.memberships.filter((m) => m.building.id === buildingId) ?? [];

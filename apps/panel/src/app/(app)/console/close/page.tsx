@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
+import { StaffGate } from '@/components/StaffGate';
 import { Card, Empty, ErrorNote, Seal, Skeleton } from '@/components/ui';
 import { YearLattice } from '@/components/YearLattice';
 import { api, ApiError, type BuildingSummary, type LatticeMonth, type Report } from '@/lib/api';
@@ -9,6 +10,10 @@ import { useSession } from '@/lib/session';
 
 /** AP-09/AP-10 (mobile companion): preview the open period, lock it, publish at Orosi Hour. */
 export default function ClosePage() {
+  return <StaffGate roles={['MANAGER', 'ACCOUNTANT', 'BOARD']} title="بستن ماه"><Close /></StaffGate>;
+}
+
+function Close() {
   const { buildingId, roles } = useSession();
   const canClose = roles.includes('ACCOUNTANT') || roles.includes('ADMIN');
   const canPublish = canClose || roles.includes('MANAGER');
@@ -37,7 +42,7 @@ export default function ClosePage() {
     if (!buildingId || !summary?.openPeriod) return;
     setBusy(true); setError(null);
     try {
-      const r = await api<{ statementsIssued: number; hash: string }>(`/buildings/${buildingId}/periods/${summary.openPeriod.year}/${summary.openPeriod.month}/close`, { json: { dueDay: 15 } });
+      const r = await api<{ statementsIssued: number; hash: string }>(`/buildings/${buildingId}/periods/${summary.openPeriod.year}/${summary.openPeriod.month}/close`, { json: {} });
       setOk(`${periodLabel(summary.openPeriod.year, summary.openPeriod.month)} بسته شد. ${faDigits(r.statementsIssued)} صورت‌حساب صادر شد.`);
       setConfirm(false); await load();
     } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); }
@@ -76,7 +81,7 @@ export default function ClosePage() {
             ) : (
               <Card className="sunk">
                 <b>این کار برگشت‌ناپذیر است.</b>
-                <span className="lbl">دفتر این دوره هش می‌شود، دوره قفل می‌شود و برای هر واحد یک صورت‌حساب تغییرناپذیر صادر می‌شود (مهلت پرداخت: روز پانزدهم ماه بعد).</span>
+                <span className="lbl">دفتر این دوره هش می‌شود، دوره قفل می‌شود و برای هر واحد یک صورت‌حساب تغییرناپذیر صادر می‌شود (مهلت پرداخت: همان روزی از ماه بعد که هنگام صدور شارژ تعیین شد، وگرنه روز پانزدهم).</span>
                 <button className="btn sec" type="button" autoFocus onClick={() => setConfirm(false)}>انصراف</button>
                 <button className="btn" type="button" disabled={busy} onClick={() => void close()}>{busy ? '…' : 'قفل کردن دوره'}</button>
               </Card>

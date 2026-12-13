@@ -40,6 +40,8 @@ export interface BuildingSummary {
   latestClosed: { id: string; year: number; month: number; closedAt: string | null; hash: string | null; publishedAt: string | null } | null;
   openPeriod: { id: string; year: number; month: number } | null;
   collectionPct: number | null;
+  /** the month the collection rate is measured on (the latest closed month that has fallen due) */
+  collectionPeriod: { year: number; month: number } | null;
 }
 export interface Statement {
   id: string; amountRial: string; dueDate: string; status: 'DUE' | 'PARTIAL' | 'PAID' | 'OVERDUE'; hash: string; issuedAt: string;
@@ -58,5 +60,10 @@ export interface Expense {
   entry: { id: string; seq: number; hash: string } | null;
 }
 export interface LedgerEntry { id: string; seq: number; kind: string; memo: string; createdAt: string; hash: string; lines: { fund: Fund; account: string; unitId: string | null; debitRial: string; creditRial: string }[] }
-export interface UnitRow { id: string; number: string; floor: number; areaM2: string; occupancy: 'owner' | 'tenant' | 'proxy'; latestStatement: { id: string; status: Statement['status']; amountRial: string; dueDate: string } | null }
+export interface UnitRow { id: string; number: string; floor: number; areaM2: string; occupancy: 'owner' | 'tenant' | 'proxy'; latestStatement: { id: string; status: Statement['status']; amountRial: string; dueDate: string } | null; overdueCount: number; oldestOverdue: { amountRial: string; dueDate: string } | null; standing: Statement['status'] | null }
 export interface Report { period: { id: string; year: number; month: number; label: string; status: string; closedAt: string | null; publishedAt: string | null; hash: string | null }; funds: { fund: Fund; openingRial: string; inRial: string; outRial: string; closingRial: string }[] }
+export interface Payment {
+  id: string; status: 'PENDING' | 'POSTED' | 'REJECTED'; amountRial: string; bankReference: string; memo: string | null; reason: string | null; createdAt: string; decidedAt: string | null;
+  unit: { id: string; number: string }; maker: { id: string; displayName: string | null }; checker: { id: string; displayName: string | null } | null; entry: { id: string; seq: number; hash: string } | null;
+}
+export interface StaffLedgerEntry extends LedgerEntry { reversesId: string | null; reversedById: string | null; expense: { id: string; title: string; status: string } | null }

@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseEnumPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CurrentMembership, CurrentUser, Roles } from '../auth/decorators.js';
+import { CurrentRoles, CurrentUser, Roles } from '../auth/decorators.js';
+import { PaymentStatus, type Role } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../auth/auth.service.js';
 import { ChargesService } from './charges.service.js';
 import { JournalService } from './journal.service.js';
@@ -22,6 +23,10 @@ class RecordPaymentDto {
   @IsString() @Matches(/^\d{1,24}$/) amountRial!: string;
   @IsString() @Length(2, 80) bankReference!: string;
   @IsOptional() @IsString() @Length(0, 200) memo?: string;
+}
+
+class RejectPaymentDto {
+  @IsString() @Length(10, 500) reason!: string;
 }
 
 class ReverseDto {
@@ -45,11 +50,11 @@ export class JournalController {
     @Query('audience') audience?: string,
   ) {
     const staff = await this.charges.isStaff(user.id, buildingId);
-    const ownUnit = staff ? null : await this.charges.ownUnitId(user.id, buildingId);
+    const ownUnits = staff ? [] : await this.charges.ownUnitIds(user.id, buildingId);
     return this.journal.ledger(buildingId, {
       periodId,
       audience: staff && audience !== 'owner' ? 'staff' : 'owner',
-      unitId: ownUnit,
+      unitIds: ownUnits,
     });
   }
 
@@ -66,13 +71,26 @@ export class JournalController {
 
   @Post('payments')
   @Roles('ACCOUNTANT', 'MANAGER')
-  recordPayment(
-    @Param('buildingId') buildingId: string,
-    @Body() dto: RecordPaymentDto,
-    @CurrentUser() user: SessionUser,
-    @CurrentMembership() membership: { role: string },
-  ) {
-    return this.charges.recordPayment(buildingId, dto, user.id, membership.role);
+  recordPayment(@Param('buildingId') buildingId: string, @Body() dto: RecordPaymentDto, @CurrentUser() user: SessionUser, @CurrentRoles() roles: Role[]) {
+    return this.charges.recordPayment(buildingId, dto, user.id, roles);
+  }
+
+  @Get('payments')
+  @Roles('ACCOUNTANT', 'MANAGER')
+  listPayments(@Param('buildingId') buildingId: string, @Query('status', new ParseEnumPipe(PaymentStatus, { optional: true })) status?: PaymentStatus) {
+    return this.charges.listPayments(buildingId, status);
+  }
+
+  @Post('payments/:paymentId/confirm')
+  @Roles('ACCOUNTANT')
+  confirmPayment(@Param('buildingId') buildingId: string, @Param('paymentId') paymentId: string, @CurrentUser() user: SessionUser, @CurrentRoles() roles: Role[]) {
+    return this.charges.confirmPayment(buildingId, paymentId, user.id, roles);
+  }
+
+  @Post('payments/:paymentId/reject')
+  @Roles('ACCOUNTANT')
+  rejectPayment(@Param('buildingId') buildingId: string, @Param('paymentId') paymentId: string, @Body() dto: RejectPaymentDto, @CurrentUser() user: SessionUser) {
+    return this.charges.rejectPayment(buildingId, paymentId, user.id, dto.reason);
   }
 
   @Post('entries/:entryId/reverse')
