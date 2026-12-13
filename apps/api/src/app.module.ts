@@ -11,6 +11,7 @@ import { HealthModule } from './health/health.module.js';
 import { JournalModule } from './journal/journal.module.js';
 import { PeriodsModule } from './periods/periods.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { RequestsModule } from './requests/requests.module.js';
 import { StatementsModule } from './statements/statements.module.js';
 
 @Module({
@@ -24,6 +25,7 @@ import { StatementsModule } from './statements/statements.module.js';
     JournalModule,
     ExpensesModule,
     StatementsModule,
+    RequestsModule,
     HealthModule,
   ],
   providers: [

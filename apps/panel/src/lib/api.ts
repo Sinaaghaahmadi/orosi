@@ -67,3 +67,27 @@ export interface Payment {
   unit: { id: string; number: string }; maker: { id: string; displayName: string | null }; checker: { id: string; displayName: string | null } | null; entry: { id: string; seq: number; hash: string } | null;
 }
 export interface StaffLedgerEntry extends LedgerEntry { reversesId: string | null; reversedById: string | null; expense: { id: string; title: string; status: string } | null }
+
+export type RequestKind = 'REPAIR' | 'CLEANING' | 'OTHER';
+export type RequestStatus = 'RECEIVED' | 'REVIEWING' | 'ASSIGNED' | 'DONE' | 'CLOSED' | 'CANCELED';
+export type RequestPriority = 'URGENT' | 'HIGH' | 'NORMAL' | 'LOW';
+export interface ServiceRequest {
+  id: string; number: number; kind: RequestKind; category: string; scope: 'UNIT' | 'COMMON';
+  unit: { id: string; number: string } | null; location: string | null; title: string; body: string | null;
+  priority: RequestPriority; status: RequestStatus; dueAt: string; overdue: boolean; createdAt: string; doneAt: string | null; closedAt: string | null;
+  requester: { id: string; displayName: string | null } | null; mine: boolean;
+  assignee: { id: string; displayName: string | null } | null; contractor: string | null; contractorPhone: string | null;
+  entryAllowed: boolean; visitWindow: string | null; costRial: string | null; expenseId: string | null; plan: { id: string; title: string } | null;
+  rating: number | null; feedback: string | null; reopenCount: number; followers: number; photoCount: number; followed: boolean;
+}
+export interface RequestDetail extends ServiceRequest {
+  events: { id: string; kind: string; status: RequestStatus | null; note: string | null; internal: boolean; createdAt: string; actor: { id: string; displayName: string | null } | null; byStaff: boolean }[];
+  photos: { id: string; mime: string; createdAt: string }[];
+  can: { manage: boolean; markDone: boolean; withdraw: boolean; confirm: boolean; reopen: boolean; follow: boolean; cost: boolean };
+}
+export interface RequestStats { open: number; overdue: number; urgent: number; done90: number; onTimePct: number | null; medianHours: number | null; rating: number | null; ratingCount: number; byCategory: Record<string, number> }
+export interface MaintenancePlan { id: string; title: string; kind: RequestKind; category: string; location: string | null; everyDays: number; nextDueAt: string; priority: RequestPriority; contractor: string | null; assigneeId: string | null; active: boolean; last: { id: string; number: number; status: RequestStatus; createdAt: string } | null }
+export interface Assignee { id: string; displayName: string | null; phone: string; role: string }
+
+/** Where the API is, for things the browser loads by itself (request photos). */
+export const apiUrl = (path: string) => `${BASE}${path}`;

@@ -15,4 +15,17 @@ export class SmsService {
     // Development: the code goes to the server log only.
     this.logger.log(`OTP for ${phone}: ${code}`);
   }
+
+  /**
+   * A short notice (request status, booking turn). Best effort: a notice that cannot be sent never fails the change
+   * that caused it. Development and demo: the text goes to the server log only.
+   */
+  async notify(phone: string, text: string): Promise<boolean> {
+    try {
+      this.logger.log(`SMS to ${phone}: ${text}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }

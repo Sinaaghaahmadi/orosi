@@ -47,6 +47,8 @@ async function main() {
     { phone: '+989120000004', displayName: 'فرهاد آزمون', role: 'BOARD' as const },
     { phone: '+989120000005', displayName: 'سیما نمونه', role: 'BOARD' as const },
     { phone: '+989120000006', displayName: 'کامران آزمون', role: 'BOARD' as const },
+    { phone: '+989120000007', displayName: 'حسن سرایدار', role: 'STAFF' as const },
+    { phone: '+989120000008', displayName: 'آرش نمونه', role: 'TENANT' as const, unit: '0802' },
     { phone: '+989120000009', displayName: 'ادمین ارسی', role: 'ADMIN' as const },
   ];
   const users: Record<string, string> = {};
@@ -149,6 +151,50 @@ async function main() {
     },
   });
   await prisma.approval.create({ data: { expenseId: exp.id, approverId: users.BOARD, decision: 'APPROVED' } });
+
+  // care desk: a few requests in different states, and two plans
+  const H = 3600_000;
+  const now = Date.now();
+  const req = async (
+    n: number,
+    d: { kind: 'REPAIR' | 'CLEANING' | 'OTHER'; category: string; scope: 'UNIT' | 'COMMON'; unit?: string; location?: string; title: string; body?: string; priority: 'URGENT' | 'HIGH' | 'NORMAL' | 'LOW'; hoursAgo: number; by: string },
+    steps: { kind: string; status?: 'REVIEWING' | 'ASSIGNED' | 'DONE' | 'CLOSED'; note?: string; by?: string; hoursAgo: number }[] = [],
+    extra: Record<string, unknown> = {},
+  ) => {
+    const created = new Date(now - d.hoursAgo * H);
+    const sla = { URGENT: 4, HIGH: 24, NORMAL: 72, LOW: 168 }[d.priority];
+    const last = [...steps].reverse().find((x) => x.status)?.status ?? 'RECEIVED';
+    const r = await prisma.serviceRequest.create({
+      data: {
+        buildingId: building.id, number: n, kind: d.kind, category: d.category, scope: d.scope, unitId: d.unit ? byNumber(d.unit).id : null, location: d.location ?? null,
+        title: d.title, body: d.body ?? null, priority: d.priority, status: last, dueAt: new Date(created.getTime() + sla * H), requesterId: d.by, createdAt: created, ...extra,
+      },
+    });
+    await prisma.requestEvent.create({ data: { requestId: r.id, actorId: d.by, kind: 'created', status: 'RECEIVED', createdAt: created } });
+    for (const st of steps) await prisma.requestEvent.create({ data: { requestId: r.id, actorId: st.by ?? users.MANAGER, kind: st.kind, status: st.status ?? null, note: st.note ?? null, createdAt: new Date(now - st.hoursAgo * H) } });
+    return r;
+  };
+  const owner = users.OWNER1204, tenant = users.TENANT0802, staff = users.STAFF;
+  await req(1001, { kind: 'REPAIR', category: 'plumbing', scope: 'UNIT', unit: '1204', title: 'چکهٔ شیر آب آشپزخانه', body: 'از دیشب قطره‌قطره می‌چکد، زیر سینک خیس شده.', priority: 'HIGH', hoursAgo: 30, by: owner },
+    [{ kind: 'status', status: 'REVIEWING', hoursAgo: 28 }, { kind: 'assign', status: 'ASSIGNED', note: 'حسن سرایدار · فردا ساعت ۱۰', hoursAgo: 27 }], { assigneeId: staff, entryAllowed: true, visitWindow: 'صبح‌ها تا ساعت ۱۲' });
+  const lobby = await req(1002, { kind: 'REPAIR', category: 'elevator', scope: 'COMMON', location: 'آسانسور شمالی', title: 'آسانسور شمالی بین طبقه‌ها می‌ایستد', priority: 'URGENT', hoursAgo: 6, by: tenant },
+    [{ kind: 'status', status: 'REVIEWING', hoursAgo: 5 }, { kind: 'assign', status: 'ASSIGNED', note: 'آسانسور پارس', hoursAgo: 5 }], { contractor: 'آسانسور پارس', contractorPhone: '02188000000' });
+  await prisma.requestFollower.create({ data: { requestId: lobby.id, userId: owner, unitId: byNumber('1204').id } });
+  await prisma.requestEvent.create({ data: { requestId: lobby.id, actorId: owner, kind: 'follow', createdAt: new Date(now - 4 * H) } });
+  await req(1003, { kind: 'CLEANING', category: 'parking', scope: 'COMMON', location: 'پارکینگ طبقهٔ ۱-', title: 'لکهٔ روغن کنار ستون ۸', priority: 'LOW', hoursAgo: 50, by: owner },
+    [{ kind: 'assign', status: 'ASSIGNED', note: 'حسن سرایدار', hoursAgo: 48 }, { kind: 'status', status: 'DONE', note: 'با پودر جاذب تمیز شد', by: staff, hoursAgo: 20 }], { assigneeId: staff, doneAt: new Date(now - 20 * H) });
+  await req(1004, { kind: 'REPAIR', category: 'electrical', scope: 'COMMON', location: 'راه‌پلهٔ طبقهٔ ۸', title: 'لامپ راه‌پله سوخته', priority: 'NORMAL', hoursAgo: 120, by: tenant },
+    [{ kind: 'assign', status: 'ASSIGNED', note: 'حسن سرایدار', hoursAgo: 110 }, { kind: 'status', status: 'DONE', by: staff, hoursAgo: 100 }, { kind: 'rate', status: 'CLOSED', note: '5/5 · سریع بود، ممنون', by: tenant, hoursAgo: 96 }],
+    { assigneeId: staff, doneAt: new Date(now - 100 * H), closedAt: new Date(now - 96 * H), rating: 5, feedback: 'سریع بود، ممنون' });
+  await req(1005, { kind: 'OTHER', category: 'noise', scope: 'COMMON', location: 'حیاط', title: 'سروصدای کارگاه ساختمانی همسایه بعد از ساعت ۱۰ شب', priority: 'NORMAL', hoursAgo: 80, by: tenant });
+  const day = 86_400_000;
+  await prisma.maintenancePlan.createMany({
+    data: [
+      { buildingId: building.id, title: 'نظافت هفتگی لابی و آسانسورها', kind: 'CLEANING', category: 'common', location: 'لابی', everyDays: 7, nextDueAt: new Date(now + 2 * day), assigneeId: staff, createdById: users.MANAGER },
+      { buildingId: building.id, title: 'سرویس ماهانهٔ آسانسورها', kind: 'REPAIR', category: 'elevator', location: 'آسانسورها', everyDays: 30, nextDueAt: new Date(now + 11 * day), contractor: 'آسانسور پارس', createdById: users.MANAGER },
+      { buildingId: building.id, title: 'سم‌پاشی فصلی', kind: 'CLEANING', category: 'pest', location: 'پارکینگ و موتورخانه', everyDays: 90, nextDueAt: new Date(now + 40 * day), createdById: users.MANAGER },
+    ],
+  });
 
   console.log(`seed: ${building.name} · ${unitRows.length} units · Aban closed (${abanEntries.length} entries) · Azar open (${azar.id})`);
   console.log('sign in (dev OTP = OTP_DEV_CODE):');

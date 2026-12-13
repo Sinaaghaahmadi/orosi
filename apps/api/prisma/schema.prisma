@@ -29,6 +29,12 @@ model User {
   audits      AuditEvent[]
   paymentsMade    Payment[] @relation("PaymentMaker")
   paymentsChecked Payment[] @relation("PaymentChecker")
+  requestsMade     ServiceRequest[]  @relation("RequestRequester")
+  requestsAssigned ServiceRequest[]  @relation("RequestAssignee")
+  requestEvents    RequestEvent[]
+  requestFollows   RequestFollower[]
+  requestPhotos    RequestPhoto[]
+  plansCreated     MaintenancePlan[] @relation("PlanCreator")
 }
 
 enum Role {
@@ -60,6 +66,8 @@ model Building {
   statements  Statement[]
   audits      AuditEvent[]
   payments    Payment[]
+  requests    ServiceRequest[]
+  maintenancePlans MaintenancePlan[]
 }
 
 model Unit {
@@ -75,6 +83,8 @@ model Unit {
   statements Statement[]
   invites    Invite[]
   payments   Payment[]
+  requests   ServiceRequest[]
+  requestFollows RequestFollower[]
 
   @@unique([buildingId, number])
 }
@@ -370,4 +380,141 @@ model AuditEvent {
   createdAt  DateTime  @default(now())
 
   @@index([buildingId, createdAt])
+}
+
+// ---------- service requests: repairs, cleaning and other care ("رسیدگی") ----------
+// A request has a due time from its priority (SLA). Every change is a RequestEvent, so the timeline is the record.
+// A request is closed by the person who raised it (or, after 7 quiet days in DONE, automatically, swept on read).
+
+enum RequestKind {
+  REPAIR
+  CLEANING
+  OTHER
+}
+
+enum RequestScope {
+  UNIT // inside a unit: seen by that unit's people and staff
+  COMMON // common areas: seen by every member, without the requester's name
+}
+
+enum RequestPriority {
+  URGENT
+  HIGH
+  NORMAL
+  LOW
+}
+
+enum RequestStatus {
+  RECEIVED
+  REVIEWING
+  ASSIGNED
+  DONE
+  CLOSED
+  CANCELED
+}
+
+model ServiceRequest {
+  id             String          @id @default(cuid())
+  buildingId     String
+  building       Building        @relation(fields: [buildingId], references: [id])
+  number         Int // per-building tracking number
+  kind           RequestKind
+  category       String // plumbing, electrical, elevator, hvac, ...
+  scope          RequestScope
+  unitId         String?
+  unit           Unit?           @relation(fields: [unitId], references: [id])
+  location       String? // for common areas: "لابی", "پارکینگ -۱", ...
+  title          String
+  body           String?
+  priority       RequestPriority @default(NORMAL)
+  status         RequestStatus   @default(RECEIVED)
+  dueAt          DateTime
+  requesterId    String
+  requester      User            @relation("RequestRequester", fields: [requesterId], references: [id])
+  assigneeId     String?
+  assignee       User?           @relation("RequestAssignee", fields: [assigneeId], references: [id])
+  contractor     String?
+  contractorPhone String?
+  costRial       Decimal?        @db.Decimal(24, 0)
+  expenseId      String?
+  entryAllowed   Boolean         @default(false) // staff may enter the unit when nobody is home
+  visitWindow    String? // "عصرها بعد از ۵"
+  planId         String?
+  plan           MaintenancePlan? @relation(fields: [planId], references: [id])
+  rating         Int?
+  feedback       String?
+  reopenCount    Int             @default(0)
+  doneAt         DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime        @default(now())
+  events         RequestEvent[]
+  followers      RequestFollower[]
+  photos         RequestPhoto[]
+
+  @@unique([buildingId, number])
+  @@index([buildingId, status])
+}
+
+model RequestEvent {
+  id        String         @id @default(cuid())
+  requestId String
+  request   ServiceRequest @relation(fields: [requestId], references: [id])
+  actorId   String?
+  actor     User?          @relation(fields: [actorId], references: [id])
+  kind      String // created, status, assign, priority, note, follow, rate, reopen, cost, auto-close
+  status    RequestStatus?
+  note      String?
+  internal  Boolean        @default(false) // staff-only note
+  createdAt DateTime       @default(now())
+
+  @@index([requestId, createdAt])
+}
+
+model RequestFollower {
+  requestId String
+  request   ServiceRequest @relation(fields: [requestId], references: [id])
+  userId    String
+  user      User           @relation(fields: [userId], references: [id])
+  unitId    String?
+  unit      Unit?          @relation(fields: [unitId], references: [id])
+  createdAt DateTime       @default(now())
+
+  @@id([requestId, userId])
+}
+
+model RequestPhoto {
+  id           String         @id @default(cuid())
+  requestId    String
+  request      ServiceRequest @relation(fields: [requestId], references: [id])
+  mime         String
+  bytes        Bytes
+  sha256       String
+  uploadedById String
+  uploadedBy   User           @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime       @default(now())
+
+  @@index([requestId])
+}
+
+// Planned care that repeats: lobby cleaning every 7 days, elevator service every 30. Each due date opens a request.
+model MaintenancePlan {
+  id         String          @id @default(cuid())
+  buildingId String
+  building   Building        @relation(fields: [buildingId], references: [id])
+  title      String
+  kind       RequestKind
+  category   String
+  location   String?
+  everyDays  Int
+  nextDueAt  DateTime
+  priority   RequestPriority @default(NORMAL)
+  assigneeId String?
+  contractor String?
+  createdById String
+  createdBy  User            @relation("PlanCreator", fields: [createdById], references: [id])
+  active     Boolean         @default(true)
+  createdAt  DateTime        @default(now())
+  requests   ServiceRequest[]
+
+  @@index([buildingId, active])
 }
