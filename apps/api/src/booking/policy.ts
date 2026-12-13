@@ -22,7 +22,7 @@ export interface HoursWindow {
 /** Statuses that hold a place in a session. */
 export const HOLDING: BookingStatus[] = ['PENDING', 'CONFIRMED', 'ATTENDED'];
 export const MANAGE_ROLES: Role[] = ['MANAGER', 'BOARD', 'ADMIN'];
-export const DESK_ROLES: Role[] = [...MANAGE_ROLES, 'STAFF'];
+export const DESK_ROLES: Role[] = [...MANAGE_ROLES, 'STAFF', 'LOBBY'];
 export const canManage = (roles: Role[]) => roles.some((r) => MANAGE_ROLES.includes(r));
 export const atDesk = (roles: Role[]) => roles.some((r) => DESK_ROLES.includes(r));
 
