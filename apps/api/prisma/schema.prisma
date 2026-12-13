@@ -43,6 +43,7 @@ model User {
   pollsCreated     Poll[]
   pollVotes        PollVote[]
   clearances       Clearance[]
+  contractsMade    Contract[]       @relation("ContractMaker")
   shiftNotes       ShiftNote[]
   packagesLogged   Package[]   @relation("PackageReceiver")
   visitsCreated    Visit[]     @relation("VisitCreator")
@@ -90,6 +91,7 @@ model Building {
   notices     Notice[]
   polls       Poll[]
   clearances  Clearance[]
+  contracts   Contract[]
   shiftNotes  ShiftNote[]
   packages    Package[]
   visits      Visit[]
@@ -954,4 +956,55 @@ model Clearance {
 
   @@unique([buildingId, number])
   @@index([unitId, issuedAt])
+}
+
+// ---------- contracts and certificates with an end date («قراردادها») ----------
+
+/// SERVICE: a maintenance contract (elevator, pump, fire system, cleaning); INSURANCE: a policy;
+/// LICENSE: a permit or inspection certificate that must be renewed (elevator standard, fire department).
+enum ContractKind {
+  SERVICE
+  INSURANCE
+  LICENSE
+}
+
+model Contract {
+  id          String       @id @default(cuid())
+  buildingId  String
+  building    Building     @relation(fields: [buildingId], references: [id])
+  number      Int
+  kind        ContractKind
+  /// elevator, pump, fire, cleaning, security, garden, building, other
+  category    String
+  title       String
+  vendor      String?
+  vendorPhone String?
+  startsOn    DateTime?
+  endsOn      DateTime
+  /// what it costs, and per what: MONTH, YEAR, or TOTAL for the whole term
+  amountRial  Decimal?     @db.Decimal(24, 0)
+  cycle       String?
+  /// how many days before the end the office is told
+  noticeDays  Int          @default(30)
+  note        String?
+  docMime     String?
+  doc         Bytes?
+  docSha256   String?
+  createdById String
+  createdBy   User         @relation("ContractMaker", fields: [createdById], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  /// stopped before its end (cancelled, vendor changed)
+  endedAt     DateTime?
+  endedReason String?
+  /// the contract this one renews
+  renewsId    String?      @unique
+  renews      Contract?    @relation("Renewal", fields: [renewsId], references: [id])
+  renewedBy   Contract?    @relation("Renewal")
+  /// when the office was told it is ending soon, and that it has ended
+  warnedAt    DateTime?
+  lapsedAt    DateTime?
+
+  @@unique([buildingId, number])
+  @@index([buildingId, endsOn])
 }

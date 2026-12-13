@@ -339,6 +339,22 @@ async function main() {
     note(users.MANAGER, { kind: 'clearance', title: 'گواهی عدم بدهی واحد ۱۲۰۴ صادر شد', body: cl.purpose!, link: `/c/${cl.code}`, refType: 'clearance', refId: cl.id, minsAgo: 3 * 24 * 60, read: true }),
   ] });
 
+  // contracts: one ending soon, a lapsed permit, a policy in force, a renewed pump contract, an ended one
+  const ct = async (number: number, d: Record<string, unknown>) => prisma.contract.create({ data: { buildingId: building.id, number, createdById: users.MANAGER, ...d } as never });
+  const pdf = Buffer.from('%PDF-1.4\n% نمونهٔ قرارداد\n');
+  const lift = await ct(1, { kind: 'SERVICE', category: 'elevator', title: 'سرویس ماهانهٔ آسانسورها', vendor: 'آسانسور نمونه', vendorPhone: '02188001122', startsOn: new Date(now - 353 * day), endsOn: new Date(now + 12 * day), amountRial: '180000000', cycle: 'MONTH', noticeDays: 30, note: 'دو بازدید در ماه، تعویض قطعه با پیش‌فاکتور جدا، پاسخ اضطراری زیر ۲ ساعت.', docMime: 'application/pdf', doc: new Uint8Array(pdf), docSha256: createHash('sha256').update(pdf).digest('hex'), warnedAt: new Date(now - 18 * day) });
+  const permit = await ct(2, { kind: 'LICENSE', category: 'elevator', title: 'گواهی استاندارد آسانسور شمالی', vendor: 'شرکت بازرسی نمونه', endsOn: new Date(now - 3 * day), noticeDays: 60, warnedAt: new Date(now - 63 * day), lapsedAt: new Date(now - 2 * day) });
+  await ct(3, { kind: 'INSURANCE', category: 'building', title: 'بیمهٔ آتش‌سوزی و مسئولیت مشاعات', vendor: 'بیمهٔ نمونه', vendorPhone: '02161000000', startsOn: new Date(now - 120 * day), endsOn: new Date(now + 245 * day), amountRial: '420000000', cycle: 'YEAR', noticeDays: 45 });
+  const pumpOld = await ct(4, { kind: 'SERVICE', category: 'pump', title: 'نگهداری موتورخانه و پمپ‌ها', vendor: 'تأسیسات نمونه', vendorPhone: '09125550000', startsOn: new Date(now - 400 * day), endsOn: new Date(now - 35 * day), amountRial: '90000000', cycle: 'MONTH', noticeDays: 30, warnedAt: new Date(now - 65 * day) });
+  await ct(5, { kind: 'SERVICE', category: 'pump', title: 'نگهداری موتورخانه و پمپ‌ها', vendor: 'تأسیسات نمونه', vendorPhone: '09125550000', startsOn: new Date(now - 34 * day), endsOn: new Date(now + 331 * day), amountRial: '110000000', cycle: 'MONTH', noticeDays: 30, renewsId: pumpOld.id });
+  await ct(6, { kind: 'SERVICE', category: 'cleaning', title: 'نظافت مشاعات', vendor: 'خدمات نظافتی پاکان', startsOn: new Date(now - 200 * day), endsOn: new Date(now + 165 * day), amountRial: '60000000', cycle: 'MONTH', endedAt: new Date(now - 20 * day), endedReason: 'کیفیت پایین؛ نظافت به سرایدار سپرده شد' });
+  await ct(7, { kind: 'SERVICE', category: 'fire', title: 'شارژ کپسول‌ها و بازدید سامانهٔ اطفا', vendor: 'ایمن‌سازان', endsOn: new Date(now + 70 * day), amountRial: '35000000', cycle: 'YEAR', noticeDays: 30 });
+  const mgrBoard = (await prisma.membership.findMany({ where: { buildingId: building.id, role: { in: ['MANAGER', 'BOARD'] } }, select: { userId: true } })).map((m) => m.userId);
+  await prisma.notification.createMany({ data: mgrBoard.flatMap((u) => [
+    note(u, { kind: 'contract', title: 'قرارداد «سرویس ماهانهٔ آسانسورها» ۳۰ روز دیگر تمام می‌شود', body: 'برای تمدید یا عوض کردن پیمانکار وقت هست · آسانسور نمونه', link: `/console/contracts/${lift.id}`, refType: 'contract', refId: lift.id, minsAgo: 18 * 24 * 60, read: true }),
+    note(u, { kind: 'contract', title: 'پروانه «گواهی استاندارد آسانسور شمالی» تمام شده و تمدید نشده است', body: '۲ روز از پایانش گذشته · شرکت بازرسی نمونه', link: `/console/contracts/${permit.id}`, refType: 'contract', refId: permit.id, urgent: true, minsAgo: 2 * 24 * 60 }),
+  ]) });
+
   console.log(`seed: ${building.name} · ${unitRows.length} units · Aban closed (${abanEntries.length} entries) · Azar open (${azar.id})`);
   console.log('sign in (dev OTP = OTP_DEV_CODE):');
   for (const p of people) console.log(`  ${p.role.padEnd(10)} ${p.phone}  ${p.displayName}`);

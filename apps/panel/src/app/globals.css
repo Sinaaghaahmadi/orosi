@@ -328,3 +328,4 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 /* «حساب واحد» */
 .cert{display:grid; gap:8px; justify-items:start} .cert > span{color:var(--text2); font-size:.875rem} .cert .code b{letter-spacing:.15em}
 .clearance .kv{width:100%; max-width:340px; text-align:start}
+.jdate{display:grid; grid-template-columns:1fr 1.6fr 1.2fr; gap:8px}

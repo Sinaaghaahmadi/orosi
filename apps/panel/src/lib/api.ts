@@ -160,3 +160,15 @@ export interface MyPayment { id: string; amountRial: string; bankReference: stri
 export interface ClearanceView { id: string; number: number; code: string; balanceRial: string; purpose: string | null; issuedAt: string; validUntil: string; valid: boolean; ledgerHash: string | null; unit: string }
 export interface DuesMine { units: { id: string; number: string; owedRial: string }[]; payments: MyPayment[]; clearances: ClearanceView[] }
 export interface Debtor { unitId: string; number: string; owedRial: string; overdue: number; overdueSince: string | null; reachable: boolean; remindedAt: string | null }
+
+export type ContractKind = 'SERVICE' | 'INSURANCE' | 'LICENSE';
+export type ContractStatus = 'ACTIVE' | 'ENDING' | 'LAPSED' | 'RENEWED' | 'ENDED';
+export interface Contract {
+  id: string; number: number; kind: ContractKind; category: string; title: string; vendor: string | null; vendorPhone: string | null;
+  startsOn: string | null; endsOn: string; daysLeft: number; status: ContractStatus;
+  renews: { id: string; number: number } | null; renewedBy: { id: string; number: number } | null;
+  // the office only
+  amountRial?: string | null; cycle?: 'MONTH' | 'YEAR' | 'TOTAL' | null; noticeDays?: number; note?: string | null; hasDoc?: boolean;
+  endedAt?: string | null; endedReason?: string | null; warnedAt?: string | null; lapsedAt?: string | null; createdAt?: string;
+}
+export interface ContractSummary { active: number; ending: number; lapsed: number; next: { id: string; title: string; daysLeft: number; status: ContractStatus } | null }

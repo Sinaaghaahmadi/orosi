@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Card, Empty, ErrorNote, Eyebrow, Seal, Skeleton } from '@/components/ui';
 import { YearLattice } from '@/components/YearLattice';
-import { api, type BuildingSummary, type LatticeMonth, type LedgerEntry, type Report } from '@/lib/api';
+import { api, type BuildingSummary, type Contract, type LatticeMonth, type LedgerEntry, type Report } from '@/lib/api';
+import { CATEGORY, KIND, STATUS } from '@/lib/contracts';
 import { accountName, faDigits, FUND_FA, jalaliDate, KIND_FA, periodLabel, toman, tomanCompact } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
@@ -17,6 +18,11 @@ export default function BuildingPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cover, setCover] = useState<Contract[] | null>(null);
+
+  useEffect(() => {
+    if (buildingId) api<Contract[]>(`/buildings/${buildingId}/contracts`).then((l) => setCover(l.filter((c) => c.status !== 'RENEWED' && c.status !== 'ENDED'))).catch(() => setCover([]));
+  }, [buildingId]);
 
   useEffect(() => {
     if (!buildingId) return;
@@ -101,6 +107,20 @@ export default function BuildingPage() {
                 ))}
               </div>
             )}
+          </Card>
+        ) : null}
+
+        {cover && cover.length ? (
+          <Card>
+            <span className="lbl cardh">پوشش ساختمان: نگهداری، بیمه و پروانه</span>
+            <div className="list">
+              {cover.map((c) => (
+                <div key={c.id} className="row">
+                  <div className="grow"><span className="t">{c.title}</span><small>{KIND[c.kind]} · {CATEGORY[c.category] ?? c.category}{c.vendor ? ` · ${c.vendor}` : ''} · تا {jalaliDate(c.endsOn, { day: 'numeric', month: 'long', year: 'numeric' })}</small></div>
+                  <span className={`chip ${STATUS[c.status].tone}`}>{STATUS[c.status].label}</span>
+                </div>
+              ))}
+            </div>
           </Card>
         ) : null}
       </main>
