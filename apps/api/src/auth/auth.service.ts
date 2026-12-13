@@ -127,6 +127,9 @@ export class AuthService {
       },
     });
     if (!user) throw new UnauthorizedException();
+    // presence for the manager's lights: one cheap write an hour at most
+    if (!user.lastSeenAt || Date.now() - user.lastSeenAt.getTime() > 3_600_000)
+      await this.prisma.user.updateMany({ where: { id: userId, OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(Date.now() - 3_600_000) } }] }, data: { lastSeenAt: new Date() } });
     return {
       id: user.id,
       phone: user.phone,

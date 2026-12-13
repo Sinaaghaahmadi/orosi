@@ -20,6 +20,8 @@ model User {
   displayName String?
   locale      String       @default("fa")
   createdAt   DateTime     @default(now())
+  /// when the app last opened a session for them (refreshed at most hourly): the manager's presence lights
+  lastSeenAt  DateTime?
   memberships Membership[]
   invitesSent Invite[]     @relation("InviteSender")
   approvals   Approval[]
