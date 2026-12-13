@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ParcelRow, VisitChip } from '@/components/Lobby';
 import { TopBar } from '@/components/Shell';
@@ -58,6 +59,7 @@ function Desk() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
+        <Link className="btn sec" href="/parking">پارکینگ: پلاک و جای مهمان</Link>
 
         {d ? (
           <div className="tiles four">

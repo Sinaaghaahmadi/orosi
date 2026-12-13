@@ -329,3 +329,15 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 .cert{display:grid; gap:8px; justify-items:start} .cert > span{color:var(--text2); font-size:.875rem} .cert .code b{letter-spacing:.15em}
 .clearance .kv{width:100%; max-width:340px; text-align:start}
 .jdate{display:grid; grid-template-columns:1fr 1.6fr 1.2fr; gap:8px}
+.plate{display:inline-flex; align-items:center; gap:6px; direction:ltr; padding:3px 8px 3px 0; border-radius:6px; background:#f4f1e6; color:#111; border:2px solid #1c1c1c; font-family:var(--font-body); line-height:1.1; overflow:hidden; white-space:nowrap}
+.plate .ir{align-self:stretch; display:grid; place-items:center; background:#1f4fa8; color:#fff; font-size:.45rem; padding:0 4px; font-weight:700; text-align:center}
+.plate b{font-size:1rem; font-weight:800} .plate .l{color:#b3261e}
+.plate .rg{display:grid; justify-items:center; border-inline-start:2px solid #1c1c1c; padding-inline-start:6px} .plate .rg small{font-size:.5rem; color:#333}
+.plate-in{display:grid; grid-template-columns:1fr 1.2fr 1.4fr 1fr; gap:6px; direction:ltr}
+.plate-in input,.plate-in select{text-align:center; font-weight:700}
+.plate-in .rg{display:grid; gap:2px} .plate-in .rg small{font-size:.65rem; color:var(--text2); text-align:center}
+.chips{display:flex; flex-wrap:wrap; gap:6px}
+.plate{justify-self:start; width:max-content}
+.plate-in{align-items:end}
+.wk.days{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+.plate-in>*{min-width:0} .plate-in input,.plate-in select{width:100%; min-width:0}

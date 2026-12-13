@@ -23,6 +23,7 @@ const KIND_GLYPH: Record<string, { g: string; c: string }> = {
   debt: { g: 'شا', c: 'debt' },
   clearance: { g: 'گو', c: 'pay' },
   contract: { g: 'قر', c: 'debt' },
+  parking: { g: 'پا', c: 'inc' },
 };
 
 /** IN-01 The inbox: everything اُرُسی told this person, newest first; a visitor at the door can be answered right here. */
