@@ -187,3 +187,13 @@ export type PlateLookup =
   | { plate: string; kind: 'resident'; unit: string; block: string | null; label: string | null; spots: string[] }
   | { plate: string; kind: 'guest'; unit: string; guestName: string | null; spot: string; startsAt: string; endsAt: string }
   | { plate: string; kind: 'unknown' };
+
+export type PermitPhase = 'REQUESTED' | 'UPCOMING' | 'ACTIVE' | 'OVERDUE' | 'REJECTED' | 'CANCELED' | 'DONE';
+export interface Permit {
+  id: string; number: number; unit: { id: string; number: string; block: string | null; floor: number };
+  scope: string[]; scopeFa: string[]; description: string; contractor: string | null; contractorPhone: string | null; crew: number | null;
+  startsOn: string; endsOn: string; days: number; hoursFrom: string; hoursTo: string;
+  status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'CANCELED' | 'DONE'; phase: PermitPhase; workingNow: boolean;
+  conditions: string | null; reason: string | null; requestedBy: string | null; decidedAt: string | null; doneAt: string | null; createdAt: string;
+}
+export interface PermitsMine { permits: Permit[]; canAsk: { id: string; number: string }[]; limits: { maxDays: number; earliest: string; latest: string } }

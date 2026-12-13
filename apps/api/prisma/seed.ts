@@ -376,6 +376,17 @@ async function main() {
     note(tenant, { kind: 'parking', title: 'خودروی شما (۲۲ ی ۴۵۶ ـ ۷۸) راه یک خودرو را بسته است', body: al.note!, link: `/parking#alert-${al.id}`, refType: 'alert', refId: al.id, urgent: true, minsAgo: 6 }),
   ] });
 
+  // renovation permits: unit 1601 is mid-way through new floors; 1204 waits for a painting permit
+  const dayT = (plusDays: number) => new Date(`${tDate(now + plusDays * day)}T00:00:00+03:30`);
+  await prisma.renovationPermit.create({ data: {
+    buildingId: building.id, unitId: late.id, number: 1, scope: ['FLOORING', 'PAINT'], description: 'برداشتن سرامیک کف پذیرایی و اجرای پارکت؛ نقاشی دیوارها', contractor: 'کارگاه پارکت نمونه', contractorPhone: '02100000000', crew: 3,
+    startsOn: dayT(-3), endsOn: dayT(9), hoursFrom: '08:00', hoursTo: '17:00', status: 'APPROVED', conditions: 'نخاله تا ساعت ۱۷ با کیسه بیرون برود؛ کف و دیوارهٔ آسانسور پوشانده شود', requestedById: lateOwner.id, decidedById: users.MANAGER, decidedAt: new Date(now - 5 * day),
+  } });
+  await prisma.renovationPermit.create({ data: {
+    buildingId: building.id, unitId: byNumber('1204').id, number: 2, scope: ['PAINT'], description: 'نقاشی اتاق‌خواب‌ها و راهرو؛ بدون تخریب', contractor: 'آقای نقاش نمونه', crew: 2,
+    startsOn: dayT(5), endsOn: dayT(8), hoursFrom: '09:00', hoursTo: '16:00', requestedById: owner,
+  } });
+
   console.log(`seed: ${building.name} · ${unitRows.length} units · Aban closed (${abanEntries.length} entries) · Azar open (${azar.id})`);
   console.log('sign in (dev OTP = OTP_DEV_CODE):');
   for (const p of people) console.log(`  ${p.role.padEnd(10)} ${p.phone}  ${p.displayName}`);

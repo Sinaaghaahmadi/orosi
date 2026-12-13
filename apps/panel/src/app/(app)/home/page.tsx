@@ -100,6 +100,13 @@ export default function HomePage() {
           </Link>
         ) : null}
 
+        {unit ? (
+          <Link href="/renovation" className="card lobby-card">
+            <Eyebrow brand="بازسازی">مجوز بازسازی</Eyebrow>
+            <span className="lbl">درخواست بازسازی واحد، شرط‌های مدیر و روزهای کار</span>
+          </Link>
+        ) : null}
+
         {/* Building finance */}
         {summary ? (
           <Card>
