@@ -8,16 +8,26 @@ describe('fixed demo sign-in code', () => {
   });
 
   it('is never allowed in production without DEMO_MODE', () => {
-    expect(fixedCodeAllowed({ NODE_ENV: 'production' }, ['demo-emarat-almas'])).toBe(false);
-    expect(fixedCodeAllowed({ NODE_ENV: 'production', DEMO_MODE: 'false' }, ['example-tower'])).toBe(false);
+    expect(
+      fixedCodeAllowed({ NODE_ENV: 'production' }, ['demo-emarat-almas']),
+    ).toBe(false);
+    expect(
+      fixedCodeAllowed({ NODE_ENV: 'production', DEMO_MODE: 'false' }, [
+        'example-tower',
+      ]),
+    ).toBe(false);
   });
 
   it('with DEMO_MODE, only for phones that belong to sandbox buildings alone', () => {
     const env = { NODE_ENV: 'production', DEMO_MODE: 'true' };
     expect(fixedCodeAllowed(env, ['demo-free-golha'])).toBe(true);
-    expect(fixedCodeAllowed(env, ['example-tower', 'demo-talar-aseman'])).toBe(true);
+    expect(fixedCodeAllowed(env, ['example-tower', 'demo-talar-aseman'])).toBe(
+      true,
+    );
     // a real building anywhere in the list closes the door, and so does no building at all
-    expect(fixedCodeAllowed(env, ['demo-free-golha', 'milad-tower'])).toBe(false);
+    expect(fixedCodeAllowed(env, ['demo-free-golha', 'milad-tower'])).toBe(
+      false,
+    );
     expect(fixedCodeAllowed(env, ['milad-tower'])).toBe(false);
     expect(fixedCodeAllowed(env, [])).toBe(false);
   });

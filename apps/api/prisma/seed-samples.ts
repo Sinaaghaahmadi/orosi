@@ -14,7 +14,7 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createHash, randomBytes } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import type { Prisma, Role, Fund, EntryKind, FacilityKind } from '../src/generated/prisma/client.js';
 import { chainHash, sha256 } from '../src/common/hash.js';
@@ -23,6 +23,16 @@ import { allocateByWeight } from '../src/common/money.js';
 import { refreshUnitStatements } from '../src/statements/statement-status.js';
 import { LEAK_JPG, PANEL_JPG, RECEIPT_JPG } from './sample-assets.js';
 
+/** The sample documents kept beside the Example Tower seed (invoices, quotes, photos, a contract). */
+const SEED_MIME: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
+const fileCache = new Map<string, { mime: string; bytes: Buffer; sha256: string }>();
+function seedFile(name: string) {
+  if (!fileCache.has(name)) {
+    const bytes = readFileSync(new URL(`./seed-files/${name}`, import.meta.url));
+    fileCache.set(name, { mime: SEED_MIME[name.split('.').pop()!], bytes, sha256: createHash('sha256').update(bytes).digest('hex') });
+  }
+  return fileCache.get(name)!;
+}
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: (process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL)! }) });
 
 // ---------------------------------------------------------------- helpers
@@ -415,10 +425,20 @@ async function seedBuilding(s: Spec, adminId: string) {
   // receipts on a few resident reports so the image preview has something to show
   const withReceipt = payments.filter((p) => p.source === 'RESIDENT').slice(0, 3);
   for (const p of withReceipt) await prisma.payment.update({ where: { id: p.id! }, data: { receiptMime: 'image/jpeg', receipt: new Uint8Array(RECEIPT_JPG), receiptSha256: sha256(RECEIPT_JPG.toString('base64')) } });
-  // posted expenses with their approvals and evidence fingerprints
+  // evidence with the real file behind it (its SHA-256 is the declared fingerprint)
+  const attach = async (expenseId: string, papers: [('INVOICE' | 'QUOTE' | 'PHOTO' | 'MINUTES'), string][], at: Date) => {
+    for (const [kind, name] of papers) {
+      const f = seedFile(name);
+      const v = await prisma.evidence.create({ data: { expenseId, kind, fileKey: `seed/${name}`, sha256: f.sha256, createdAt: at } });
+      await prisma.evidenceFile.create({ data: { evidenceId: v.id, mime: f.mime, bytes: new Uint8Array(f.bytes), size: f.bytes.length, uploadedById: manager, createdAt: at } });
+    }
+  };
+  // posted expenses with their approvals and evidence files
   for (const x of expensesPosted) {
     const ex = await prisma.expense.create({ data: { buildingId: B, title: x.title, vendor: x.vendor, category: x.category, fund: x.fund, amountRial: T(x.toman), band: x.band, status: 'POSTED', makerId: manager, entryId: x.entryId, createdAt: new Date(x.at.getTime() - 2 * DAY),
-      evidence: { create: [{ kind: 'INVOICE', fileKey: `samples/${s.slug}/${x.entryId}-invoice.pdf`, sha256: sha256(x.entryId + 'inv') }, ...(x.band !== 'A' ? [{ kind: 'QUOTE' as const, fileKey: `samples/${s.slug}/${x.entryId}-q1.pdf`, sha256: sha256(x.entryId + 'q1') }] : []), ...(x.band === 'C' ? [{ kind: 'QUOTE' as const, fileKey: `samples/${s.slug}/${x.entryId}-q2.pdf`, sha256: sha256(x.entryId + 'q2') }] : [])] } } });
+      } });
+    const papers: ['INVOICE' | 'QUOTE', string][] = [['INVOICE', x.category === 'elevator' ? 'lift-aban-invoice.jpg' : x.category === 'cleaning' ? 'cleaning-aban-invoice.pdf' : x.category === 'plumbing' ? 'pump-invoice.pdf' : 'lobby-paint-invoice.jpg'], ...(x.band !== 'A' ? [['QUOTE', 'quote-azmoon.jpg'] as ['QUOTE', string]] : []), ...(x.band === 'C' ? [['QUOTE', 'quote-nemooneh.pdf'] as ['QUOTE', string]] : [])];
+    await attach(ex.id, papers, x.at);
     const approvers = x.band === 'C' ? board.slice(0, 2) : [board[0]];
     for (const a of approvers) await prisma.approval.create({ data: { expenseId: ex.id, approverId: a, decision: 'APPROVED', createdAt: new Date(x.at.getTime() - DAY) } });
   }
@@ -431,8 +451,8 @@ async function seedBuilding(s: Spec, adminId: string) {
     const dueDate = statementDueDate(y, m, 15);
     const sts = units.map((u, i) => {
       const lines = [
-        { label: 'سهم هزینه‌های جاری', basis: `بر اساس متراژ ${u.areaM2.toFixed(2)} م²`, amountRial: opShares[i].toString(), evidenceCount: 1 },
-        { label: 'سهم صندوق ذخیره', basis: 'طبق مصوبه‌ی مجمع', amountRial: reserve.toString(), evidenceCount: 1 },
+        { label: 'سهم هزینه‌های جاری', basis: `بر اساس متراژ ${u.areaM2.toFixed(2)} م²`, amountRial: opShares[i].toString(), fund: 'OPERATING' },
+        { label: 'سهم صندوق ذخیره', basis: 'طبق مصوبه‌ی مجمع', amountRial: reserve.toString(), fund: 'RESERVE' },
       ];
       const total = opShares[i] + reserve;
       return { id: id(), buildingId: B, periodId: pid, unitId: u.id, amountRial: total.toString(), dueDate, lines, hash: chainHash(hash, { periodId: pid, unitId: u.id, total: total.toString(), lines }), issuedAt: jDate(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, 3, 9) };
@@ -456,13 +476,16 @@ async function seedBuilding(s: Spec, adminId: string) {
   if (debtors[2]) pendingPays.push({ buildingId: B, unitId: debtors[2].id, amountRial: T(1_000_000), bankReference: '1111', memo: 'کارت‌به‌کارت', status: 'REJECTED', reason: 'مبلغ و شمارهٔ پیگیری با صورت‌حساب بانک نمی‌خواند؛ لطفاً رسید را دوباره بفرستید', makerId: residentOf(debtors[2]), checkerId: accountant, source: 'RESIDENT', createdAt: ago(60), decidedAt: ago(40) });
   for (const p of pendingPays) await prisma.payment.create({ data: p });
 
-  const ev = (k: string, kind: 'INVOICE' | 'QUOTE' | 'PHOTO' | 'MINUTES') => ({ kind, fileKey: `samples/${s.slug}/${k}`, sha256: sha256(s.slug + k) });
-  const pendA = await prisma.expense.create({ data: { buildingId: B, title: 'خرید سطل‌های تفکیک زباله', vendor: 'فروشگاه سبزینه', category: 'cleaning', amountRial: T(9_800_000), band: 'A', makerId: crew[0] ? manager : manager, evidence: { create: [ev('bins.pdf', 'INVOICE')] } } });
-  const pendB = await prisma.expense.create({ data: { buildingId: B, title: 'تعمیر درِ اتوماتیک پارکینگ', vendor: 'درب‌های برقی پارس', category: 'maintenance', amountRial: T(68_000_000), band: 'B', makerId: manager, evidence: { create: [ev('gate-invoice.pdf', 'INVOICE'), ev('gate-quote.pdf', 'QUOTE')] } } });
+  const pendA = await prisma.expense.create({ data: { buildingId: B, title: 'خرید سطل‌های تفکیک زباله', vendor: 'فروشگاه سبزینه', category: 'cleaning', amountRial: T(9_800_000), band: 'A', makerId: manager } });
+  await attach(pendA.id, [['INVOICE', 'cleaning-aban-invoice.pdf']], ago(30));
+  const pendB = await prisma.expense.create({ data: { buildingId: B, title: 'تعمیر درِ اتوماتیک پارکینگ', vendor: 'درب‌های برقی پارس', category: 'maintenance', amountRial: T(68_000_000), band: 'B', makerId: manager, } });
+  await attach(pendB.id, [['INVOICE', 'lift-aban-invoice.jpg'], ['QUOTE', 'quote-azmoon.jpg']], ago(20));
   const cToman = s.plan === 'EMARAT' ? 1_450_000_000 : s.plan === 'TALAR' ? 420_000_000 : 185_000_000;
-  const pendC = await prisma.expense.create({ data: { buildingId: B, title: s.plan === 'EMARAT' ? 'نوسازی موتورخانه و تعویض دو دیگ' : 'تعویض پمپ‌های آب‌رسانی', vendor: 'تأسیسات نوین گرما', category: 'maintenance', fund: 'RESERVE', amountRial: T(cToman), band: 'C', makerId: manager, evidence: { create: [ev('boiler-invoice.pdf', 'INVOICE'), ev('boiler-q1.pdf', 'QUOTE'), ev('boiler-q2.pdf', 'QUOTE'), ev('boiler-photo.jpg', 'PHOTO')] } } });
+  const pendC = await prisma.expense.create({ data: { buildingId: B, title: s.plan === 'EMARAT' ? 'نوسازی موتورخانه و تعویض دو دیگ' : 'تعویض پمپ‌های آب‌رسانی', vendor: 'تأسیسات نوین گرما', category: 'maintenance', fund: 'RESERVE', amountRial: T(cToman), band: 'C', makerId: manager, } });
+  await attach(pendC.id, [['INVOICE', 'pump-invoice.pdf'], ['QUOTE', 'quote-nemooneh.pdf'], ['QUOTE', 'quote-azmoon.jpg'], ['PHOTO', 'pump-1.jpg'], ['PHOTO', 'pump-2.jpg']], ago(10));
   await prisma.approval.create({ data: { expenseId: pendC.id, approverId: board[0], decision: 'APPROVED' } });
-  const rej = await prisma.expense.create({ data: { buildingId: B, title: 'خرید مبلمان لابی', vendor: 'مبل آرا', category: 'other', amountRial: T(55_000_000), band: 'B', status: 'REJECTED', makerId: manager, createdAt: ago(24 * 12), evidence: { create: [ev('sofa.pdf', 'INVOICE'), ev('sofa-q.pdf', 'QUOTE')] } } });
+  const rej = await prisma.expense.create({ data: { buildingId: B, title: 'خرید مبلمان لابی', vendor: 'مبل آرا', category: 'other', amountRial: T(55_000_000), band: 'B', status: 'REJECTED', makerId: manager, createdAt: ago(24 * 12), } });
+  await attach(rej.id, [['INVOICE', 'lobby-paint-invoice.jpg'], ['QUOTE', 'quote-azmoon.jpg']], ago(24 * 12));
   await prisma.approval.create({ data: { expenseId: rej.id, approverId: board[1] ?? board[0], decision: 'REJECTED', reason: 'اولویت امسال تعمیرات موتورخانه است؛ خرید مبلمان به سال بعد موکول شود.', createdAt: ago(24 * 11) } });
 
   // ---- notifications helpers
@@ -666,7 +689,7 @@ async function seedBuilding(s: Spec, adminId: string) {
   // ---- contracts
   if (s.contracts) {
     const ct = async (number: number, d: Record<string, unknown>) => prisma.contract.create({ data: { buildingId: B, number, createdById: manager, ...d } as never });
-    const pdf = Buffer.from(`%PDF-1.4\n% ${s.name} · قرارداد نمونه (داده‌ی آزمایشی)\n`);
+    const pdf = seedFile('contract-lift.pdf').bytes;
     const lift = await ct(1, { kind: 'SERVICE', category: 'elevator', title: 'سرویس ماهانهٔ آسانسورها', vendor: 'آسانسور ایمن‌رو', vendorPhone: '02188776655', startsOn: ago(24 * 353), endsOn: ahead(24 * 12), amountRial: T(Math.round(12_000_000 * Math.max(1, scale))), cycle: 'MONTH', noticeDays: 30, note: 'دو بازدید در ماه، پاسخ اضطراری زیر ۲ ساعت.', docMime: 'application/pdf', doc: new Uint8Array(pdf), docSha256: createHash('sha256').update(pdf).digest('hex'), warnedAt: ago(24 * 18) });
     await ct(2, { kind: 'INSURANCE', category: 'building', title: 'بیمهٔ آتش‌سوزی و مسئولیت مشاعات', vendor: 'بیمهٔ پارسیان', vendorPhone: '02161000000', startsOn: ago(24 * 120), endsOn: ahead(24 * 245), amountRial: T(Math.round(42_000_000 * Math.max(1, scale))), cycle: 'YEAR', noticeDays: 45 });
     if (s.plan !== 'FREE') {

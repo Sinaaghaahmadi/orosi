@@ -7,9 +7,13 @@
  *   to, any real building gets a random code like everyone else, so turning DEMO_MODE on for a test drive never
  *   opens real residents' accounts to the published test code.
  */
-export const isSandboxSlug = (slug: string) => slug.startsWith('demo-') || slug === 'example-tower';
+export const isSandboxSlug = (slug: string) =>
+  slug.startsWith('demo-') || slug === 'example-tower';
 
-export function fixedCodeAllowed(env: { NODE_ENV?: string; DEMO_MODE?: string }, buildingSlugs: string[]): boolean {
+export function fixedCodeAllowed(
+  env: { NODE_ENV?: string; DEMO_MODE?: string },
+  buildingSlugs: string[],
+): boolean {
   if (env.NODE_ENV !== 'production') return true;
   if (env.DEMO_MODE !== 'true') return false;
   return buildingSlugs.length > 0 && buildingSlugs.every(isSandboxSlug);
