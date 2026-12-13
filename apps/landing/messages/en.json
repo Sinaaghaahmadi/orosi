@@ -15,14 +15,14 @@
    "plaque": "Plaque",
    "pricing": "Pricing",
    "tale": "The story",
-   "invite": "Request invitation",
+   "invite": "Register building",
    "signin": "Sign in",
    "other": "فا"
   },
   "hero": {
    "h": "A building worthy of you, accounts worthy of the building",
    "lead": "Orosi runs the funds, the spending and the daily life of luxury towers in one place. Every rial is in plain sight: for the manager, the board, the resident, and the owner thousands of kilometres away.",
-   "cta": "Request an invitation",
+   "cta": "Register your building free",
    "how": "See how it works",
    "aria": "An orosi window of coloured glass whose sash rises as you scroll",
    "hint": "Scroll",
@@ -345,7 +345,7 @@
    "perUnit": "{n} tomans per unit a month",
    "upfront": "{n} tomans paid at once for {m} months",
    "soon": "Soon",
-   "cta": "Request an invitation",
+   "cta": "Register your building free",
    "plans": [
     {
      "name": "Panjereh",
@@ -457,7 +457,7 @@
    ]
   },
   "invite": {
-   "kicker": "By invitation",
+   "kicker": "Register your building",
    "h": "Orosi is not for every building",
    "lead": "We take on only a few new buildings each month, so each one is set up with care.",
    "steps": [
@@ -474,13 +474,13 @@
      ""
     ]
    ],
-   "formH": "Request an invitation",
+   "formH": "Register your building free",
    "name": "Building name",
    "units": "Number of units",
    "area": "Neighbourhood",
    "phone": "Mobile number",
    "role": "I manage, sit on the board of, or am developing this building",
-   "send": "Send request",
+   "send": "Register building",
    "missing": "Please complete: ",
    "missName": "building name",
    "missUnits": "number of units",
