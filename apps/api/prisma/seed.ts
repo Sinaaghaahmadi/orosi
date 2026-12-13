@@ -387,6 +387,10 @@ async function main() {
     startsOn: dayT(5), endsOn: dayT(8), hoursFrom: '09:00', hoursTo: '16:00', requestedById: owner,
   } });
 
+  // keys at the desk: 1204 left one for the cleaner; 0802 is bringing a spare
+  await prisma.keyDeposit.create({ data: { buildingId: building.id, unitId: byNumber('1204').id, number: 1, kind: 'HANDOFF', label: 'در اصلی واحد', forName: 'خانم احمدی (نظافت)', validUntil: new Date(now + 3 * day), code: '482915', slot: 'A-3', status: 'HELD', createdById: owner, receivedAt: new Date(now - 2 * H), handledById: users.LOBBY } });
+  await prisma.keyDeposit.create({ data: { buildingId: building.id, unitId: byNumber('0802').id, number: 2, kind: 'SPARE', label: 'یدک در اصلی', code: '730264', status: 'EXPECTED', createdById: tenant, createdAt: new Date(now - 20 * 60_000) } });
+
   console.log(`seed: ${building.name} · ${unitRows.length} units · Aban closed (${abanEntries.length} entries) · Azar open (${azar.id})`);
   console.log('sign in (dev OTP = OTP_DEV_CODE):');
   for (const p of people) console.log(`  ${p.role.padEnd(10)} ${p.phone}  ${p.displayName}`);

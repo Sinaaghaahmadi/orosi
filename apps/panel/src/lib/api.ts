@@ -197,3 +197,11 @@ export interface Permit {
   conditions: string | null; reason: string | null; requestedBy: string | null; decidedAt: string | null; doneAt: string | null; createdAt: string;
 }
 export interface PermitsMine { permits: Permit[]; canAsk: { id: string; number: string }[]; limits: { maxDays: number; earliest: string; latest: string } }
+
+export interface KeyItem {
+  id: string; number: number; kind: 'HANDOFF' | 'SPARE'; label: string; forName: string | null; forPhone: string | null; validUntil: string | null;
+  expired: boolean; locked: boolean; slot: string | null; status: 'EXPECTED' | 'HELD' | 'GIVEN' | 'CANCELED';
+  receivedAt: string | null; givenAt: string | null; givenTo: string | null; override: string | null; createdAt: string;
+  unit: { id: string; number: string; block: string | null }; by: string | null; code?: string;
+}
+export interface KeyDesk { keys: KeyItem[]; units: { id: string; number: string; block: string | null }[] }

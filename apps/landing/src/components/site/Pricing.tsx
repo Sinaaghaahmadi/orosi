@@ -109,7 +109,7 @@ export function Pricing({ c, locale }: { c: SiteCopy['pricing']; locale: string 
                 </p>
                 <p className="inc">{p.inc}</p>
                 <ul>
-                  {p.li.map((x) => (
+                  {(p.li as { t: string; soon?: boolean }[]).map((x) => (
                     <li key={x.t}>
                       <span>{x.t}</span>
                       {x.soon ? <em>{c.soon}</em> : null}

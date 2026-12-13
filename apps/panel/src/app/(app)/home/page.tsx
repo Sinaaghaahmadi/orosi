@@ -107,6 +107,13 @@ export default function HomePage() {
           </Link>
         ) : null}
 
+        {unit ? (
+          <Link href="/keys" className="card lobby-card">
+            <Eyebrow brand="کلید">کلید امانتی</Eyebrow>
+            <span className="lbl">کلید را برای نظافت، مهمان یا تعمیرکار به لابی بسپارید؛ با کد تحویل داده می‌شود</span>
+          </Link>
+        ) : null}
+
         {/* Building finance */}
         {summary ? (
           <Card>

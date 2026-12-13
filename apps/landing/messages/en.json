@@ -393,8 +393,7 @@
        "t": "Parking: each unit's space, guest space booking and a heads-up to a car's owner"
       },
       {
-       "t": "Renovation permits, requested and approved",
-       "soon": true
+       "t": "Renovation permits, requested and approved"
       }
      ]
     },
@@ -407,8 +406,7 @@
        "t": "Lobby desk: visitors and parcels"
       },
       {
-       "t": "Keys left in trust",
-       "soon": true
+       "t": "Keys left in trust"
       },
       {
        "t": "Guard shift log with a hand-over note"
