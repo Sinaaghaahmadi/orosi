@@ -345,6 +345,19 @@ model Evidence {
   fileKey   String
   sha256    String
   createdAt DateTime     @default(now())
+  file      EvidenceFile?
+}
+
+/// The file behind a piece of evidence (an image or a PDF), stored once. Its SHA-256 must equal the fingerprint
+/// declared when the expense was made, so the file can never differ from what the approvers were promised.
+model EvidenceFile {
+  evidenceId   String   @id
+  evidence     Evidence @relation(fields: [evidenceId], references: [id])
+  mime         String
+  bytes        Bytes
+  size         Int
+  uploadedById String
+  createdAt    DateTime @default(now())
 }
 
 enum Decision {

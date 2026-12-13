@@ -17,8 +17,8 @@ async function bootstrap() {
   app.set('trust proxy', 1); // behind nginx
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cookieParser());
-  // request photos travel as base64 JSON (at most 600 KB of image); everything else is far smaller
-  app.useBodyParser('json', { limit: '1mb' });
+  // photos and documents travel as base64 JSON (at most 700 KB of file, about 950 KB encoded); everything else is far smaller
+  app.useBodyParser('json', { limit: '1200kb' });
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
@@ -40,6 +40,11 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3001);
   await app.listen(port, '0.0.0.0');
+  // a proxy in front (nginx, or the panel's rewrite) reuses idle connections: keep ours open longer than it does,
+  // or it may send a request down a socket we are closing (ECONNRESET)
+  const server = app.getHttpServer() as import('node:http').Server;
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
   logger.log(`Orosi API listening on :${port} (docs at /api/docs)`);
 }
 

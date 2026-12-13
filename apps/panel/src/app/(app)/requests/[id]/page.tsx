@@ -1,4 +1,5 @@
 'use client';
+import { DocStrip } from '@/components/Docs';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ReqStatus, Stars, Steps } from '@/components/Requests';
@@ -95,17 +96,12 @@ export default function RequestPage() {
         {r.photos.length || open ? (
           <Card>
             <span className="lbl cardh">عکس‌ها</span>
-            <div className="thumbs">
-              {r.photos.map((p, i) => (
-                <a key={p.id} href={apiUrl(`/buildings/${buildingId}/requests/${r.id}/photos/${p.id}`)} target="_blank" rel="noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={apiUrl(`/buildings/${buildingId}/requests/${r.id}/photos/${p.id}`)} alt={`عکس ${faDigits(i + 1)}`} loading="lazy" />
-                </a>
-              ))}
-              {open && r.photos.length < 4 && (isStaff || r.mine || r.scope === 'UNIT') ? (
+            <DocStrip items={r.photos.map((p, i) => ({ key: p.id, src: apiUrl(`/buildings/${buildingId}/requests/${r.id}/photos/${p.id}`), mime: 'image/jpeg', label: `عکس ${faDigits(i + 1)}`, sub: r.title }))} />
+            {open && r.photos.length < 4 && (isStaff || r.mine || r.scope === 'UNIT') ? (
+              <div className="thumbs">
                 <label className="add"><input type="file" accept="image/*" capture="environment" disabled={busy} onChange={(e) => { void addPhoto(e.target.files); e.target.value = ''; }} /><span>+ عکس</span></label>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
           </Card>
         ) : null}
 

@@ -11,10 +11,10 @@ import { InboxService } from '../inbox/inbox.service.js';
 import { LobbyService } from '../lobby/lobby.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RequestsService } from '../requests/requests.service.js';
+import { phone } from './phone.js';
 
 const run = !!process.env.DATABASE_URL;
 const tag = () => randomBytes(4).toString('hex');
-const phone = () => `+98912${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
 const H = 3600_000;
 const OFF = 210 * 60_000;
 const today = () => new Date(Date.now() + OFF).toISOString().slice(0, 10);

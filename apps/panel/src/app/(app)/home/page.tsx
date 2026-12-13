@@ -135,7 +135,7 @@ export default function HomePage() {
           <span className="lbl cardh">هزینه‌های اخیر</span>
           <div className="list">
             {expenses === null ? <Skeleton h={56} n={3} /> : expenses.length === 0 ? <Empty text="هنوز هزینه‌ای ثبت نشده است." /> : expenses.map((e) => (
-              <Row key={e.id} title={e.title} sub={`${faDigits(e.evidence.length)} سند${e.vendor ? ' · ' + e.vendor : ''}`} trailing={<><Amount rial={e.amountRial} size="table" /><Pips required={e.policy.required} received={e.policy.received} /></>} />
+              <Row key={e.id} onClick={() => router.push(`/console/expenses/${e.id}`)} title={e.title} sub={`${faDigits(e.evidence.length)} سند${e.vendor ? ' · ' + e.vendor : ''}`} trailing={<><Amount rial={e.amountRial} size="table" /><Pips required={e.policy.required} received={e.policy.received} /></>} />
             ))}
           </div>
           {isStaff ? <Link className="btn sec" href="/console">صندوق تأیید</Link> : null}

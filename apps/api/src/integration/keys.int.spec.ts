@@ -11,10 +11,10 @@ import type { Role } from '../generated/prisma/enums.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { KeysService } from '../keys/keys.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { phone } from './phone.js';
 
 const run = !!process.env.DATABASE_URL;
 const tag = () => randomBytes(4).toString('hex');
-const phone = () => `+98912${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
 
 describe.skipIf(!run)('keys left at the desk against PostgreSQL', () => {
   let prisma: PrismaService;

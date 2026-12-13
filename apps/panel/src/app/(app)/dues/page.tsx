@@ -1,4 +1,5 @@
 'use client';
+import { DocStrip } from '@/components/Docs';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -117,7 +118,7 @@ function Dues() {
                   <span className="t"><Amount rial={p.amountRial} size="table" /></span>
                   <small><bdi dir="ltr">{p.bankReference}</bdi> · {jalaliDate(p.paidOn ?? p.createdAt)}{p.source === 'RESIDENT' ? ' · گزارش شما' : ' · ثبت دفتر'}</small>
                   {p.status === 'REJECTED' && p.reason ? <small className="late">{p.reason}</small> : null}
-                  {p.hasReceipt ? <a className="lbl" href={apiUrl(`/buildings/${buildingId}/dues/payments/${p.id}/receipt`)} target="_blank" rel="noreferrer">دیدن رسید</a> : null}
+                  {p.hasReceipt ? <DocStrip size="sm" items={[{ key: p.id, src: apiUrl(`/buildings/${buildingId}/dues/payments/${p.id}/receipt`), mime: 'image/jpeg', label: 'رسید واریز', sub: p.bankReference }]} /> : null}
                 </div>
                 <div className="trail"><span className={`chip ${PAY[p.status].tone}`}>{PAY[p.status].label}</span></div>
               </div>

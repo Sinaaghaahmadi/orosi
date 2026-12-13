@@ -1,4 +1,5 @@
 'use client';
+import { DocStrip } from '@/components/Docs';
 import { useCallback, useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
@@ -133,7 +134,7 @@ function Payments() {
               return (
                 <div key={p.id} style={{ display: 'grid', gap: 8 }}>
                   <Row title={`واحد ${faDigits(p.unit.number)} · ${p.bankReference}`} sub={`${p.maker.displayName ?? 'مدیر'} · ${p.paidOn ? `واریز ${jalaliDate(p.paidOn)} · ` : ''}${jalaliDateTime(p.createdAt)}${p.memo ? ' · ' + p.memo : ''}`} trailing={<><Amount rial={p.amountRial} size="table" />{p.source === 'RESIDENT' ? <span className="chip">گزارش ساکن</span> : null}</>} />
-                  {p.hasReceipt ? <a className="lbl" href={apiUrl(`/buildings/${buildingId}/dues/payments/${p.id}/receipt`)} target="_blank" rel="noreferrer">دیدن عکس رسید</a> : null}
+                  {p.hasReceipt ? <DocStrip items={[{ key: p.id, src: apiUrl(`/buildings/${buildingId}/dues/payments/${p.id}/receipt`), mime: 'image/jpeg', label: 'رسید واریز', sub: `واحد ${faDigits(p.unit.number)}` }]} /> : null}
                   {checker && !mine ? (
                     rejecting === p.id ? (
                       <div className="form">

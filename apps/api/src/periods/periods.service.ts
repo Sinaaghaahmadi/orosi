@@ -85,7 +85,7 @@ export class PeriodsService {
           label: fund === 'OPERATING' ? 'سهم هزینه‌های جاری' : fund === 'RESERVE' ? 'سهم صندوق ذخیره' : 'شارژ ویژه',
           basis: fund === 'OPERATING' ? `بر اساس متراژ ${u.areaM2.toString()} م²` : 'طبق مصوبه‌ی مجمع',
           amountRial: rialToString(amt),
-          evidenceCount: 1,
+          fund,
         }));
         const stHash = chainHash(hash, { periodId: p.id, unitId: u.id, total: total.toString(), lines });
         const st = await tx.statement.create({ data: { buildingId, periodId: p.id, unitId: u.id, amountRial: total.toString(), dueDate, lines, hash: stHash } });

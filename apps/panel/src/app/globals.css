@@ -413,3 +413,40 @@ button.row.note{font:inherit} .row.note.urgent .t{color:var(--gold2)} .row.note 
 .signin.door-office .med{filter:drop-shadow(0 20px 30px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(227,166,40,.35))}
 .signin.door-desk .med{filter:drop-shadow(0 20px 30px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(27,167,168,.35))}
 .signin.door-crew .med{filter:drop-shadow(0 20px 30px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(200,97,31,.35))}
+
+/* ---- documents: small previews that open full-screen ---- */
+.docs{display:flex; flex-wrap:wrap; gap:10px}
+.docs .doc{display:grid; justify-items:center; gap:4px; width:var(--dw); padding:0; background:none; border:0; color:var(--text); cursor:pointer; text-align:center; font:inherit}
+.docs.md{--dw:104px; --dh:136px} .docs.sm{--dw:72px; --dh:94px}
+.docs .doc.nofile{cursor:default; opacity:.75}
+.docs .sheet{position:relative; display:block; width:var(--dw); height:var(--dh); border-radius:6px; overflow:hidden; background:#fff; box-shadow:0 0 0 1px var(--goldd), 0 10px 18px -12px #000; transition:transform .15s, box-shadow .15s}
+.docs .doc:hover .sheet,.docs .doc:focus-visible .sheet{transform:translateY(-2px); box-shadow:0 0 0 2px var(--gold), 0 14px 24px -12px #000}
+.docs .sheet img{width:100%; height:100%; object-fit:cover; object-position:top; display:block}
+.docs .sheet canvas{width:100%; height:auto; display:block}
+.docs .sheet em{position:absolute; inset-block-end:5px; inset-inline-start:5px; font-style:normal; font-size:.625rem; font-weight:800; letter-spacing:.04em; background:#b3262e; color:#fff; border-radius:3px; padding:0 5px; line-height:1.6; font-family:var(--font-latin)}
+.docs .sheet.blank,.docs .sheet .blank{display:grid; align-content:start; gap:7px; padding:16px 12px; background:linear-gradient(160deg,var(--parchment),var(--parchment2))}
+.docs .sheet.blank i,.docs .sheet .blank i{display:block; height:5px; border-radius:3px; background:color-mix(in srgb,var(--sepia) 35%,transparent)} .docs .sheet.blank i:nth-child(2),.docs .sheet .blank i:nth-child(2){width:70%}
+.docs .cap{display:grid; line-height:1.4; max-width:var(--dw)} .docs .cap b{font-size:.75rem; font-weight:600} .docs .cap small{font-size:.6875rem; color:var(--text2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.docs.sm .cap small{display:none}
+.card.parch .docs .doc{color:var(--sepia)} .card.parch .docs .cap small{color:var(--sepia2)}
+
+.viewer{position:fixed; inset:0; z-index:100; display:grid; grid-template-rows:auto 1fr auto; background:rgba(5,6,16,.94); color:#fff; animation:vfade .15s ease-out}
+@keyframes vfade{from{opacity:0}}
+.viewer header{display:flex; align-items:center; gap:10px; padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px}
+.viewer .vt{flex:1; display:grid; line-height:1.5; min-width:0} .viewer .vt b{font-size:.9375rem} .viewer .vt small{font-size:.75rem; color:#c9c9d6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.viewer .vn{font-size:.8125rem; color:#c9c9d6; white-space:nowrap}
+.viewer .vx{width:44px; height:44px; border-radius:50%; border:0; background:rgba(255,255,255,.12); color:#fff; font-size:1.75rem; line-height:1; cursor:pointer; flex:none}
+.viewer .stage{overflow:auto; display:grid; place-items:center; padding:8px 12px; min-height:0; overscroll-behavior:contain}
+.viewer .stage img{max-width:100%; max-height:100%; object-fit:contain; border-radius:4px; cursor:zoom-in; box-shadow:0 20px 50px -20px #000; background:#fff}
+.viewer .stage.zoom{place-items:start center} .viewer .stage.zoom img{max-width:none; max-height:none; cursor:zoom-out}
+.viewer .pages{width:min(100%,900px); align-self:start; display:grid; gap:12px; justify-items:center}
+.viewer .pages canvas{width:100%; height:auto; background:#fff; border-radius:3px; box-shadow:0 20px 50px -20px #000}
+.viewer .pages canvas:not([width]){display:none}
+.viewer .vload{padding:40px 10px; color:#c9c9d6; font-size:.875rem; text-align:center}
+.viewer .vnav{position:absolute; top:50%; translate:0 -50%; width:46px; height:64px; border:0; border-radius:10px; background:rgba(255,255,255,.12); color:#fff; font-size:2rem; cursor:pointer}
+.viewer .vnav.prev{inset-inline-start:10px} .viewer .vnav.next{inset-inline-end:10px}
+.viewer footer{display:flex; justify-content:center; gap:22px; padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.viewer footer a{color:var(--gold2); font-size:.875rem}
+@media (max-width:560px){.viewer .vnav{display:none}}
+.stline{display:grid; gap:8px; padding-block-end:10px; border-block-end:1px solid rgba(125,93,39,.25)} .stline .row{border:0} .stline:last-child{border:0}
+.viewer .vt small{text-align:right} .viewer .stage.zoom{place-items:start}

@@ -12,9 +12,9 @@ import { ChargesService } from '../journal/charges.service.js';
 import { JournalService } from '../journal/journal.service.js';
 import { PeriodsService } from '../periods/periods.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { phone } from './phone.js';
 
 const run = !!process.env.DATABASE_URL;
-const phone = () => `+98912${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
 
 describe('inbox sections', () => {
   it('files every kind under one section; unknown kinds under the building', () => {

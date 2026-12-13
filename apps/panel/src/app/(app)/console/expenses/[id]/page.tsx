@@ -5,13 +5,14 @@ import { Amount, Card, ErrorNote, Pips, Row, Seal, Skeleton, StatusChip } from '
 import { api, ApiError, type Expense } from '@/lib/api';
 import { faDigits, FUND_FA, jalaliDateTime } from '@/lib/format';
 import { useSession } from '@/lib/session';
+import { DocStrip } from '@/components/Docs';
+import { expenseDocs } from '@/lib/docs';
 
-const KIND: Record<string, string> = { INVOICE: 'فاکتور', QUOTE: 'پیش‌فاکتور', PHOTO: 'عکس', MINUTES: 'صورتجلسه', OTHER: 'سند' };
 
 /** BD-02 Expense approval: evidence first, policy line, approve with reason-less tap, reject with a reason ≥10 chars. */
 export default function ExpensePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { buildingId, me, roles } = useSession();
+  const { buildingId, me, roles, isStaff, loading } = useSession();
   const [e, setE] = useState<Expense | null>(null);
   const [reason, setReason] = useState('');
   const [mode, setMode] = useState<'view' | 'reject'>('view');
@@ -20,7 +21,10 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
   const [ok, setOk] = useState<string | null>(null);
 
   useEffect(() => {
-    if (buildingId) api<Expense>(`/buildings/${buildingId}/expenses/${id}`).then(setE).catch((er) => setError(er.message));
+    if (buildingId) api<Expense>(`/buildings/${buildingId}/expenses/${id}`).then((x) => {
+      setE(x);
+      if (new URLSearchParams(window.location.search).get('upload') === 'failed') setError('هزینه ثبت شد، اما بارگذاری فایل یک یا چند سند انجام نشد. اثر انگشت آن‌ها ثبت است.');
+    }).catch((er) => setError(er.message));
   }, [buildingId, id]);
 
   const isMaker = e && me ? e.maker.id === me.id : false;
@@ -41,7 +45,7 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
 
   return (
     <>
-      <TopBar title={e?.title ?? 'هزینه'} sub={e?.vendor ?? undefined} back="/console" />
+      <TopBar title={e?.title ?? 'هزینه'} sub={e?.vendor ?? undefined} back={loading ? undefined : isStaff ? '/console' : '/home'} />
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
@@ -55,8 +59,8 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
 
             <Card>
               <span className="lbl cardh">مستندات ({faDigits(e.evidence.length)})</span>
-              <div className="ev">{e.evidence.map((v) => <i key={v.id} title={v.sha256}>{KIND[v.kind] ?? v.kind}</i>)}</div>
-              <span className="lbl">هر سند با اثر انگشت SHA-256 ثبت شده است. بازکردن فایل‌ها در نسخه‌ی بعد.</span>
+              {buildingId ? <DocStrip items={expenseDocs(buildingId, e)} /> : null}
+              <span className="lbl">برای دیدن هر سند در اندازهٔ کامل رویش بزنید. هر فایل با اثر انگشت SHA-256 ثبت شده و پس از ثبت قابل تغییر نیست.</span>
             </Card>
 
             <Card>
