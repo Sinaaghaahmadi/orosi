@@ -62,11 +62,13 @@ Seed the Dockerized database once: `docker compose exec api pnpm prisma:seed`.
 - **Double-entry journal, balanced per fund** (OPERATING / RESERVE / SPECIAL). `JournalService.assertBalanced` + a deferred DB constraint trigger.
 - **Append-only ledger.** `JournalEntry`, `JournalLine`, `Approval`, `Evidence`, `AuditEvent` reject UPDATE/DELETE at the database (triggers in `20261110000100_append_only`). Corrections are reversal entries.
 - **Forward-only monthly close** with a SHA-256 hash chain over entries; close issues one immutable statement per unit (only `status` may change afterwards) and opens the next period.
-- **Maker-checker expenses.** Bands: A ≤ 20M toman (1 approval, manager or board) · B ≤ 100M toman (1 board approval + 1 quote) · C above (2 board approvals + 2 quotes). The maker never approves their own; a rejection needs a reason ≥ 10 chars. Final approval posts the entry.
+- **Maker-checker expenses.** Bands: A ≤ 20M toman (1 approval, manager or board) · B ≤ 100M toman (1 board approval + 1 quote) · C above (2 board approvals + 2 quotes). The maker never approves their own; a rejection needs a reason ≥ 10 chars. Final approval posts the entry, and re-checks the fund balance under the building ledger lock: a fund never goes negative.
+- **Maker-checker payments.** A payment the manager records waits (`PENDING`) until an accountant confirms it against the bank (or rejects it with a reason); one the accountant records posts at once. Nobody confirms their own.
+- **Statement status is derived.** `statements/statement-status.ts` spreads what a unit has paid over its statements oldest first (D-60) after every payment, reversal and close; a statement not fully paid becomes `OVERDUE` the day after its due date (swept on read, so no scheduler is needed on Vercel or Docker).
 - **Money is integer rials** in the DB (`Decimal(24,0)`), crosses JSON as decimal strings, is `bigint` in services, and is displayed in tomans with Persian digits. Charges are issued in whole tomans.
 - **Jalali fiscal periods** (Asia/Tehran). `common/jalali.ts` is a self-contained jalaali port.
-- **OTP sign-in only via invite**; httpOnly cookie `orosi_session` (JWT); building-scoped RBAC (`RolesGuard`).
-- **Lobby & owners see percentages, not names.** Owner-audience ledger aggregates other units' lines.
+- **OTP sign-in only via invite**; httpOnly cookie `orosi_session` (JWT with a session id; signing out revokes it); building-scoped RBAC (`RolesGuard`); the admin who creates a building is its admin. Code requests are limited per phone (30 s) and per client address (`OTP_IP_MAX_PER_15MIN`, default 30).
+- **Lobby & owners see percentages, not names.** Owner-audience ledger aggregates other units' lines and merges other units' charges and payments into one row per month and kind.
 - Service worker never caches `/api/*`.
 
 ## Repo layout

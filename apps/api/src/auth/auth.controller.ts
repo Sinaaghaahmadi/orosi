@@ -32,8 +32,8 @@ export class AuthController {
   @Public()
   @Post('otp/request')
   @HttpCode(200)
-  request(@Body() dto: RequestOtpDto) {
-    return this.auth.requestOtp(dto.phone);
+  request(@Body() dto: RequestOtpDto, @Req() req: Request) {
+    return this.auth.requestOtp(dto.phone, req.ip);
   }
 
   @Public()
@@ -54,7 +54,8 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(204)
-  logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@CurrentUser() user: SessionUser, @Req() req: Request & { session?: { jti: string; exp: number } }, @Res({ passthrough: true }) res: Response) {
+    if (req.session) await this.auth.revoke(req.session, user.id);
     res.clearCookie(SESSION_COOKIE, { path: '/' });
   }
 

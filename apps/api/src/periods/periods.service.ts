@@ -2,9 +2,10 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { AuditService } from '../common/audit.service.js';
 import { chainHash, sha256 } from '../common/hash.js';
 import { lockBuildingLedger } from '../common/locks.js';
-import { periodLabel, toGregorian, toJalali } from '../common/jalali.js';
+import { periodLabel, statementDueDate, toJalali } from '../common/jalali.js';
 import { parseRial, rialToString } from '../common/money.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { refreshUnitStatements } from '../statements/statement-status.js';
 
 export type PaneState = 'none' | 'future' | 'open' | 'closing' | 'closed' | 'latest';
 
@@ -51,7 +52,7 @@ export class PeriodsService {
    * later entries), and one immutable statement per unit is issued from the period's CHARGE entries.
    * Publication (Orosi Hour) is a separate timestamp.
    */
-  async close(buildingId: string, year: number, month: number, actorId: string, dueDay = 15) {
+  async close(buildingId: string, year: number, month: number, actorId: string, dueDayOverride?: number) {
     return this.prisma.$transaction(async (tx) => {
       // no entry may be posted between reading the period's entries and locking the period
       await lockBuildingLedger(tx, buildingId);
@@ -68,8 +69,9 @@ export class PeriodsService {
       // statements: per unit, sum of receivable debits in CHARGE entries of this period
       const units = await tx.unit.findMany({ where: { buildingId } });
       const nextMonth = month === 12 ? { y: year + 1, m: 1 } : { y: year, m: month + 1 };
-      const dueDate = toGregorian(nextMonth.y, nextMonth.m, dueDay);
-      let issued = 0;
+      // the due day announced with the month's charge, unless the accountant sets one now; 15 by default
+      const dueDate = statementDueDate(year, month, dueDayOverride ?? p.dueDay ?? 15);
+      const issuedUnits: string[] = [];
       for (const u of units) {
         const charge = entries.filter((e) => e.kind === 'CHARGE').flatMap((e) => e.lines).filter((l) => l.unitId === u.id && l.account === 'receivable');
         if (charge.length === 0) continue;
@@ -84,10 +86,14 @@ export class PeriodsService {
         }));
         const stHash = chainHash(hash, { periodId: p.id, unitId: u.id, total: total.toString(), lines });
         await tx.statement.create({ data: { buildingId, periodId: p.id, unitId: u.id, amountRial: total.toString(), dueDate, lines, hash: stHash } });
-        issued++;
+        issuedUnits.push(u.id);
       }
 
+      const issued = issuedUnits.length;
       const closed = await tx.fiscalPeriod.update({ where: { id: p.id }, data: { status: 'CLOSED', closedAt: new Date(), closedById: actorId, hash } });
+      // a statement starts life with the status the unit has earned: a unit that already paid this month's charge
+      // (or has credit) gets PAID, not DUE. Runs after the period is CLOSED so its charge counts as billed once.
+      await refreshUnitStatements(tx, issuedUnits);
       await this.audit.record(tx, { buildingId, actorId, action: 'period.close', targetType: 'FiscalPeriod', targetId: p.id, payload: { hash, entries: entries.length, statements: issued } });
       // make sure the next month exists so new entries have somewhere to go
       await tx.fiscalPeriod.upsert({ where: { buildingId_year_month: { buildingId, year: nextMonth.y, month: nextMonth.m } }, update: {}, create: { buildingId, year: nextMonth.y, month: nextMonth.m } });

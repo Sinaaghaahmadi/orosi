@@ -12,7 +12,7 @@ import { useSession } from '@/lib/session';
 /** MP-01 / BD-04 / AP-01 in one mobile console: approvals inbox, collection, close status, units. */
 export default function ConsolePage() {
   const router = useRouter();
-  const { buildingId, roles, isStaff, loading, me, signOut } = useSession();
+  const { buildingId, setBuildingId, roles, isStaff, loading, me, signOut } = useSession();
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
   const [pending, setPending] = useState<Expense[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,18 +26,29 @@ export default function ConsolePage() {
   if (loading) return <main className="screen"><Skeleton h={56} /><Skeleton h={120} n={2} /></main>;
   if (!isStaff) return <><TopBar title="مدیریت" /><main className="screen"><Empty text="این بخش برای مدیر، حسابدار و هیئت‌مدیره است." /></main></>;
 
-  const canClose = roles.includes('ACCOUNTANT') || roles.includes('ADMIN');
-  const canApprove = roles.includes('BOARD') || roles.includes('MANAGER') || roles.includes('ADMIN');
+  const has = (...rs: string[]) => roles.includes('ADMIN') || rs.some((r) => roles.includes(r as never));
+  const canClose = has('ACCOUNTANT');
+  const canApprove = has('BOARD', 'MANAGER');
+  const buildings = [...new Map((me?.memberships ?? []).map((m) => [m.building.id, m.building])).values()];
+  const isAdminAnywhere = !!me?.memberships.some((m) => m.role === 'ADMIN');
 
   return (
     <>
       <TopBar title="مدیریت" sub={`${me?.displayName ?? ''} · ${roles.map((r) => ROLE_FA[r]).join('، ')}`} />
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
+        {buildings.length > 1 ? (
+          <div className="field">
+            <label htmlFor="bld">ساختمان</label>
+            <select id="bld" value={buildingId ?? ''} onChange={(e) => { setSummary(null); setPending(null); setBuildingId(e.target.value); }}>
+              {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
+        ) : null}
 
         {summary ? (
           <div className="panes">
-            <div><b className="num">{summary.collectionPct !== null ? `${faDigits(summary.collectionPct)}٪` : '—'}</b><small>وصول {summary.latestClosed ? periodLabel(summary.latestClosed.year, summary.latestClosed.month).split(' ')[0] : ''}</small></div>
+            <div><b className="num">{summary.collectionPct !== null ? `${faDigits(summary.collectionPct)}٪` : '—'}</b><small>وصول {summary.collectionPeriod ? periodLabel(summary.collectionPeriod.year, summary.collectionPeriod.month).split(' ')[0] : ''}</small></div>
             <div><b className="num">{pending ? faDigits(pending.length) : '…'}</b><small>در انتظار تأیید</small></div>
             <div><b>{summary.openPeriod ? periodLabel(summary.openPeriod.year, summary.openPeriod.month).split(' ')[0] : '—'}</b><small>دوره‌ی باز</small></div>
           </div>
@@ -56,9 +67,15 @@ export default function ConsolePage() {
         <Card>
           <span className="lbl cardh">عملیات</span>
           <div className="list">
+            {has('MANAGER') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/charges')} title="صدور شارژ ماهانه" sub={summary?.openPeriod ? `دوره‌ی باز: ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)}` : undefined} trailing={<span className="chip neutral">مدیر</span>} /> : null}
+            {has('MANAGER', 'ACCOUNTANT') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/payments')} title="پرداخت‌ها" sub={canClose ? 'ثبت و تأیید پرداخت بانکی' : 'ثبت پرداخت بانکی (با تأیید حسابدار)'} trailing={<span className="chip neutral">{canClose ? 'حسابدار' : 'مدیر'}</span>} /> : null}
+            {has('MANAGER', 'BOARD') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/expenses/new')} title="ثبت هزینه" sub="با فاکتور و پیش‌فاکتور، برای تأیید" /> : null}
             <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/units')} title="واحدها و افراد" sub={summary ? `${faDigits(summary.unitCount)} واحد` : undefined} trailing={<span className="chip neutral">مدیر</span>} />
+            {has('MANAGER') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/invites')} title="دعوت افراد" sub={roles.includes('ADMIN') ? 'همه‌ی نقش‌ها' : 'مالک، مستأجر، نماینده، کارکنان'} /> : null}
             <Row lead={<span className="lead bare" aria-hidden="true"><WaxSeal /></span>} onClick={() => router.push('/console/close')} title="بستن ماه" sub={summary?.openPeriod ? `دوره‌ی باز: ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)}` : undefined} trailing={<span className={`chip ${canClose ? 'info' : 'neutral'}`}>{canClose ? 'حسابدار' : 'فقط حسابدار'}</span>} />
+            {canClose ? <Row lead={<span className="lead bare" aria-hidden="true"><WaxSeal color="ruby" /></span>} onClick={() => router.push('/console/ledger')} title="دفتر و سند معکوس" sub="اصلاح سند ثبت‌شده" trailing={<span className="chip info">حسابدار</span>} /> : null}
             <Row lead={<span className="lead bare" aria-hidden="true"><WaxSeal color="lapis" /></span>} onClick={() => router.push('/building')} title="مالی ساختمان و دفتر" sub="نمای مالکان" />
+            {isAdminAnywhere ? <Row lead={<span className="lead bare" aria-hidden="true"><WaxSeal color="emerald" /></span>} onClick={() => router.push('/console/buildings/new')} title="ساختمان جدید" trailing={<span className="chip neutral">ادمین</span>} /> : null}
           </div>
         </Card>
 

@@ -27,6 +27,8 @@ model User {
   entries     JournalEntry[] @relation("EntryAuthor")
   closedPeriods FiscalPeriod[] @relation("PeriodCloser")
   audits      AuditEvent[]
+  paymentsMade    Payment[] @relation("PaymentMaker")
+  paymentsChecked Payment[] @relation("PaymentChecker")
 }
 
 enum Role {
@@ -57,6 +59,7 @@ model Building {
   expenses    Expense[]
   statements  Statement[]
   audits      AuditEvent[]
+  payments    Payment[]
 }
 
 model Unit {
@@ -71,6 +74,7 @@ model Unit {
   lines      JournalLine[]
   statements Statement[]
   invites    Invite[]
+  payments   Payment[]
 
   @@unique([buildingId, number])
 }
@@ -108,6 +112,16 @@ model Invite {
   @@index([phone])
 }
 
+// A signed-out session: its token id (jti) is refused until the token would have expired anyway.
+model RevokedSession {
+  jti       String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 model OtpCode {
   id         String    @id @default(cuid())
   phone      String
@@ -115,9 +129,11 @@ model OtpCode {
   expiresAt  DateTime
   attempts   Int       @default(0)
   consumedAt DateTime?
+  ip         String? // client address of the request, for the per-address rate limit
   createdAt  DateTime  @default(now())
 
   @@index([phone, createdAt])
+  @@index([ip, createdAt])
 }
 
 // ---------- fiscal periods ----------
@@ -140,6 +156,7 @@ model FiscalPeriod {
   closedBy   User?        @relation("PeriodCloser", fields: [closedById], references: [id])
   hash       String? // SHA-256 of the period's ledger at close
   publishedAt DateTime?
+  dueDay     Int? // Jalali day of the next month the statements fall due, announced with the month's charge
   entries    JournalEntry[]
   statements Statement[]
 
@@ -182,6 +199,7 @@ model JournalEntry {
   createdAt   DateTime      @default(now())
   lines       JournalLine[]
   expense     Expense?
+  payment     Payment?
 
   @@unique([buildingId, seq])
   @@index([periodId])
@@ -273,6 +291,39 @@ model Approval {
   createdAt  DateTime @default(now())
 
   @@unique([expenseId, approverId])
+}
+
+// ---------- payments: maker–checker ----------
+// A payment recorded by the manager waits for the accountant (checker) before it reaches the journal.
+// A payment recorded by the accountant is posted at once (the accountant is the checker of payments).
+
+enum PaymentStatus {
+  PENDING
+  POSTED
+  REJECTED
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  buildingId    String
+  building      Building      @relation(fields: [buildingId], references: [id])
+  unitId        String
+  unit          Unit          @relation(fields: [unitId], references: [id])
+  amountRial    Decimal       @db.Decimal(24, 0)
+  bankReference String
+  memo          String?
+  status        PaymentStatus @default(PENDING)
+  makerId       String
+  maker         User          @relation("PaymentMaker", fields: [makerId], references: [id])
+  checkerId     String?
+  checker       User?         @relation("PaymentChecker", fields: [checkerId], references: [id])
+  reason        String? // why the checker rejected it
+  entryId       String?       @unique
+  entry         JournalEntry? @relation(fields: [entryId], references: [id])
+  createdAt     DateTime      @default(now())
+  decidedAt     DateTime?
+
+  @@index([buildingId, status])
 }
 
 // ---------- statements (issued at close, immutable) ----------

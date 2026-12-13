@@ -19,8 +19,8 @@ export class PeriodsController {
   constructor(private readonly periods: PeriodsService) {}
 
   @Get()
-  lattice(@Param('buildingId') buildingId: string, @Query('year') year?: string) {
-    return this.periods.yearLattice(buildingId, year ? Number(year) : undefined);
+  lattice(@Param('buildingId') buildingId: string, @Query('year', new ParseIntPipe({ optional: true })) year?: number) {
+    return this.periods.yearLattice(buildingId, year);
   }
 
   @Get(':year/:month/report')
@@ -38,7 +38,7 @@ export class PeriodsController {
     @Body() dto: CloseDto,
     @CurrentUser() user: SessionUser,
   ) {
-    return this.periods.close(buildingId, year, month, user.id, dto.dueDay ?? 15);
+    return this.periods.close(buildingId, year, month, user.id, dto.dueDay);
   }
 
   @Post(':year/:month/publish')

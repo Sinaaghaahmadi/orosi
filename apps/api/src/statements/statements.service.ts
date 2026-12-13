@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { periodLabel } from '../common/jalali.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { sweepOverdue } from './statement-status.js';
 
 @Injectable()
 export class StatementsService {
@@ -10,6 +11,7 @@ export class StatementsService {
   async mine(userId: string) {
     const ms = await this.prisma.membership.findMany({ where: { userId, unitId: { not: null } }, select: { unitId: true } });
     const unitIds = ms.map((m) => m.unitId!).filter(Boolean);
+    await sweepOverdue(this.prisma, { unitIds });
     const rows = await this.prisma.statement.findMany({
       where: { unitId: { in: unitIds }, period: { publishedAt: { not: null } } },
       orderBy: [{ issuedAt: 'desc' }],
@@ -19,6 +21,7 @@ export class StatementsService {
   }
 
   async get(userId: string, id: string) {
+    await sweepOverdue(this.prisma, { statementId: id });
     const s = await this.prisma.statement.findUnique({ where: { id }, include: { period: { include: { closedBy: { select: { displayName: true } } } }, unit: { select: { id: true, number: true } }, building: { select: { id: true, name: true, ibanMasked: true, bankName: true } } } });
     if (!s) throw new NotFoundException('صورت‌حساب پیدا نشد');
     const allowed = await this.prisma.membership.findFirst({ where: { userId, buildingId: s.buildingId, OR: [{ unitId: s.unitId }, { role: { in: ['MANAGER', 'ACCOUNTANT', 'BOARD', 'ADMIN'] } }] } });

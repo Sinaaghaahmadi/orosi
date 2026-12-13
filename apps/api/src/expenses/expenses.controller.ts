@@ -1,10 +1,10 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseEnumPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMinSize, IsArray, IsEnum, IsOptional, IsString, Length, Matches, ValidateNested } from 'class-validator';
 import type { SessionUser } from '../auth/auth.service.js';
 import { CurrentRoles, CurrentUser, Roles } from '../auth/decorators.js';
-import { EvidenceKind, Fund } from '../generated/prisma/enums.js';
+import { EvidenceKind, ExpenseStatus, Fund } from '../generated/prisma/enums.js';
 import { ExpensesService } from './expenses.service.js';
 
 class EvidenceDto {
@@ -32,7 +32,7 @@ export class ExpensesController {
   constructor(private readonly expenses: ExpensesService) {}
 
   @Get()
-  list(@Param('buildingId') buildingId: string, @Query('status') status?: string) {
+  list(@Param('buildingId') buildingId: string, @Query('status', new ParseEnumPipe(ExpenseStatus, { optional: true })) status?: ExpenseStatus) {
     return this.expenses.list(buildingId, status);
   }
 
