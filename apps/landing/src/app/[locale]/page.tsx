@@ -4,6 +4,7 @@ import { Defs } from '@/components/Bits';
 import { Abroad } from '@/components/site/Abroad';
 import { Invite } from '@/components/site/Invite';
 import { Nav } from '@/components/site/Nav';
+import { Pricing } from '@/components/site/Pricing';
 import {
   Footer,
   Hero,
@@ -36,6 +37,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <Roles c={c.roles} />
         <Abroad c={c.abroad} globe={globeSvg(c.abroad.cities, c.abroad.tehran)} />
         <Plaque c={c.plaque} />
+        <Pricing c={c.pricing} locale={locale} />
         <Invite c={c.invite} seal={sealSvg(0, c.seals.wax[0]).replaceAll('s0', 'sdone')} />
         <Tale c={c.tale} />
       </main>

@@ -13,6 +13,7 @@
    "year": "Reports",
    "roles": "Three views",
    "plaque": "Plaque",
+   "pricing": "Pricing",
    "tale": "The story",
    "invite": "Request invitation",
    "signin": "Sign in",
@@ -322,6 +323,140 @@
     "This building keeps clear accounts",
     "اُرُسی",
     "No discrepancies since autumn 1405"
+   ]
+  },
+  "pricing": {
+   "kicker": "Pricing",
+   "h": "Sized to your building, no more",
+   "lead": "What Orosi costs depends only on how many units you have and the plan you choose. Every unit has the same rate and there is no minimum.",
+   "free": "The first {free} months are free, through your first monthly report",
+   "unitsQ": "How many units does your building have?",
+   "unitsHint": "{min} or more",
+   "less": "One unit fewer",
+   "more": "One unit more",
+   "termQ": "Billing period",
+   "terms": [
+    "Quarterly",
+    "Six months",
+    "Yearly"
+   ],
+   "off": "{n}% off",
+   "perMonth": "tomans a month",
+   "perUnit": "{n} tomans per unit a month",
+   "upfront": "{n} tomans paid at once for {m} months",
+   "soon": "Soon",
+   "cta": "Request an invitation",
+   "plans": [
+    {
+     "name": "Panjereh",
+     "for": "For a building that wants a clear account before anything else",
+     "inc": "The building's full account:",
+     "li": [
+      {
+       "t": "Monthly charges by floor area, with three separate funds"
+      },
+      {
+       "t": "A ledger with no eraser: corrections only by reversal"
+      },
+      {
+       "t": "Multi-signature expense approval with board limits"
+      },
+      {
+       "t": "Month close by the accountant and a monthly report for all"
+      },
+      {
+       "t": "SMS sign-in and resident invitations by role"
+      },
+      {
+       "t": "Residents report their own transfers, debt reminders, clearance certificates",
+       "soon": true
+      },
+      {
+       "t": "Notices to a block or unit, and tracked repair requests"
+      },
+      {
+       "t": "Resident voting with a quorum",
+       "soon": true
+      }
+     ]
+    },
+    {
+     "name": "Talar",
+     "for": "For a tower with a pool, hall, gym or shared space taken in turns",
+     "inc": "All of Panjereh, plus:",
+     "li": [
+      {
+       "t": "Pool, hall and gym booking with slots and a waiting list"
+      },
+      {
+       "t": "Maintenance contracts with end-date reminders",
+       "soon": true
+      },
+      {
+       "t": "Parking: each unit's space, guest spaces and neighbours' free spaces",
+       "soon": true
+      },
+      {
+       "t": "Renovation permits, requested and approved",
+       "soon": true
+      }
+     ]
+    },
+    {
+     "name": "Emarat",
+     "for": "For a tower with a lobby, guards and a gate",
+     "inc": "All of Talar, plus:",
+     "li": [
+      {
+       "t": "Lobby desk: visitors and parcels"
+      },
+      {
+       "t": "Keys left in trust",
+       "soon": true
+      },
+      {
+       "t": "Guard shift log with a hand-over note"
+      }
+     ]
+    }
+   ],
+   "unsure": "Not sure which? During the {free} free months everything in Emarat is open, and you choose a plan afterwards.",
+   "vows": [
+    [
+     "No commission",
+     "We take no share of what residents pay."
+    ],
+    [
+     "Nothing up front",
+     "No bank card to start, and nothing is ever charged automatically."
+    ],
+    [
+     "Set up with us",
+     "The opening session and the first monthly report are included."
+    ],
+    [
+     "The account is the building's",
+     "If you ever leave, you take the building's full ledger with you."
+    ]
+   ],
+   "faqH": "About pricing",
+   "faq": [
+    [
+     "How is the price worked out?",
+     "Units times the plan's rate. Paying for six months costs 5% less, and for a year 10% less."
+    ],
+    [
+     "Which plan do I have while it's free?",
+     "For the first {free} months everything in Emarat is open. After your first monthly report you choose the plan that fits your building."
+    ],
+    [
+     "Can I change plans later?",
+     "Yes. A higher plan opens the same day and you pay only the difference for the days left. A lower plan starts from the next period, and no data is removed."
+    ],
+    [
+     "What if I don't renew?",
+     "The building's ledger is never deleted. New entries pause until you renew, but everyone can still read past reports."
+    ]
    ]
   },
   "invite": {

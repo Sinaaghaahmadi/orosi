@@ -11,6 +11,7 @@ const ITEMS = [
   'year:year',
   'roles:roles',
   'plaque:plaque',
+  'pricing:pricing',
   'tale:tale',
 ].map((s) => s.split(':') as [keyof SiteCopy['nav'], string]);
 
