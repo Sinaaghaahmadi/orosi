@@ -7,6 +7,7 @@ import type { Role } from '../generated/prisma/enums.js';
 import { JournalService } from '../journal/journal.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DUE_DAY_MS, sweepOverdue } from '../statements/statement-status.js';
+import { payLightOf, presenceOf } from '../lights/lights.js';
 
 @Injectable()
 export class BuildingsService {
@@ -105,6 +106,52 @@ export class BuildingsService {
       // the unit's standing for the list and its filter: OVERDUE if any statement is overdue, else the latest statement's status
       standing: u._count.statements > 0 ? 'OVERDUE' : (u.statements[0]?.status ?? null),
     }));
+  }
+
+  /**
+   * The manager's lights: every unit with a presence lamp (who is there and whether they use the app) and a
+   * payment lamp (paid, transfer reported, due, overdue), grouped by floor on the page.
+   */
+  async lights(buildingId: string) {
+    await sweepOverdue(this.prisma, { buildingId });
+    const now = new Date();
+    const [units, invites, pending, overdue] = await Promise.all([
+      this.prisma.unit.findMany({
+        where: { buildingId },
+        orderBy: [{ floor: 'desc' }, { number: 'asc' }],
+        include: {
+          memberships: { where: { role: { in: ['OWNER', 'TENANT', 'PROXY'] } }, select: { role: true, user: { select: { displayName: true, lastSeenAt: true } } } },
+          statements: { orderBy: { issuedAt: 'desc' }, take: 1, select: { id: true, status: true, amountRial: true, dueDate: true } },
+          _count: { select: { statements: { where: { status: 'OVERDUE' } } } },
+        },
+      }),
+      this.prisma.invite.groupBy({ by: ['unitId'], where: { buildingId, usedAt: null, expiresAt: { gt: now }, unitId: { not: null } }, _count: true }),
+      this.prisma.payment.groupBy({ by: ['unitId'], where: { buildingId, status: 'PENDING' }, _count: true }),
+      this.prisma.statement.groupBy({ by: ['unitId'], where: { buildingId, status: 'OVERDUE' }, _sum: { amountRial: true }, _min: { dueDate: true } }),
+    ]);
+    const inv = new Map(invites.map((i) => [i.unitId, i._count]));
+    const pend = new Map(pending.map((p) => [p.unitId, p._count]));
+    const owed = new Map(overdue.map((o) => [o.unitId, { amountRial: (o._sum.amountRial ?? 0).toString(), since: o._min.dueDate }]));
+    const rows = units.map((u) => {
+      const people = u.memberships.map((m) => ({ role: m.role, name: m.user.displayName, lastSeenAt: m.user.lastSeenAt }));
+      const latest = u.statements[0] ?? null;
+      const presence = presenceOf(people, inv.get(u.id) ?? 0, now.getTime());
+      const pay = payLightOf(latest?.status ?? null, u._count.statements, pend.get(u.id) ?? 0);
+      const seen = people.map((p) => p.lastSeenAt?.getTime() ?? 0).reduce((a, b) => Math.max(a, b), 0);
+      return {
+        id: u.id, number: u.number, floor: u.floor, block: u.block, areaM2: u.areaM2.toString(),
+        occupancy: people.some((p) => p.role === 'TENANT') ? 'tenant' : people.some((p) => p.role === 'PROXY') ? 'proxy' : people.length ? 'owner' : 'empty',
+        presence, pay,
+        people: people.map((p) => ({ role: p.role, name: p.name })),
+        lastSeenAt: seen ? new Date(seen) : null,
+        invites: inv.get(u.id) ?? 0,
+        pendingReports: pend.get(u.id) ?? 0,
+        latest: latest ? { id: latest.id, status: latest.status, amountRial: latest.amountRial.toString(), dueDate: latest.dueDate } : null,
+        overdue: owed.get(u.id) ?? null,
+      };
+    });
+    const count = <K extends string>(k: (r: (typeof rows)[number]) => K) => rows.reduce<Record<string, number>>((a, r) => ((a[k(r)] = (a[k(r)] ?? 0) + 1), a), {});
+    return { units: rows, presence: count((r) => r.presence), pay: count((r) => r.pay), at: now };
   }
 
   async create(input: { slug: string; name: string; nameEn?: string; bankName?: string; ibanMasked?: string }, actorId: string) {

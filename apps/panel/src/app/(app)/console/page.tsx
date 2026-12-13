@@ -7,6 +7,7 @@ import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, ErrorNote, Pips, Row, Skeleton, StatusChip } from '@/components/ui';
 import { api, type BuildingSummary, type ContractSummary, type Expense } from '@/lib/api';
 import { leftFa } from '@/lib/contracts';
+import type { Lights } from '@/lib/lights';
 import { faDigits, periodLabel, ROLE_FA } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
@@ -17,6 +18,7 @@ export default function ConsolePage() {
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
   const [pending, setPending] = useState<Expense[] | null>(null);
   const [contracts, setContracts] = useState<ContractSummary | null>(null);
+  const [lights, setLights] = useState<Lights | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -25,6 +27,7 @@ export default function ConsolePage() {
     api<Expense[]>(`/buildings/${buildingId}/expenses?status=PENDING`).then(setPending).catch((e) => setError(e.message));
     // reading the summary is also what sends the «ending soon» reminders
     api<ContractSummary>(`/buildings/${buildingId}/contracts/summary`).then(setContracts).catch(() => setContracts(null));
+    api<Lights>(`/buildings/${buildingId}/lights`).then(setLights).catch(() => setLights(null));
   }, [buildingId, isStaff]);
 
   if (loading) return <main className="screen"><Skeleton h={56} /><Skeleton h={120} n={2} /></main>;
@@ -57,6 +60,14 @@ export default function ConsolePage() {
             <div><b>{summary.openPeriod ? periodLabel(summary.openPeriod.year, summary.openPeriod.month).split(' ')[0] : '—'}</b><small>دوره‌ی باز</small></div>
           </div>
         ) : <Skeleton h={80} />}
+
+        {lights && lights.units.length ? (
+          <Link href="/console/lights" className="card lightstrip" aria-label="چراغ‌های ساختمان">
+            <span className="lbl cardh">چراغ‌های ساختمان</span>
+            <span className="strip" aria-hidden="true">{lights.units.slice(0, 48).map((u) => <span key={u.id}><i className={`lamp p-${u.presence}`} /><i className={`lamp m-${u.pay}`} /></span>)}</span>
+            <span className="lbl">{faDigits(lights.presence.active ?? 0)} واحد فعال · {faDigits(lights.pay.paid ?? 0)} پرداخت‌شده{lights.pay.pending ? ` · ${faDigits(lights.pay.pending)} واریز در انتظار تأیید` : ''}{lights.pay.overdue ? ` · ${faDigits(lights.pay.overdue)} سررسیدگذشته` : ''}{(lights.presence.none ?? 0) + (lights.presence.invited ?? 0) ? ` · ${faDigits((lights.presence.none ?? 0) + (lights.presence.invited ?? 0))} واحد هنوز وارد نشده` : ''}</span>
+          </Link>
+        ) : null}
 
         <Card>
           <span className="lbl cardh">صندوق تأیید · هیچ گره‌ای تنها نیست</span>

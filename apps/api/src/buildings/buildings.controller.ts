@@ -58,6 +58,12 @@ export class BuildingsController {
     return this.buildings.units(buildingId);
   }
 
+  @Get(':buildingId/lights')
+  @Roles('MANAGER', 'ACCOUNTANT', 'BOARD')
+  lights(@Param('buildingId') buildingId: string) {
+    return this.buildings.lights(buildingId);
+  }
+
   @Post(':buildingId/units')
   @Roles('MANAGER', 'ADMIN')
   importUnits(@Param('buildingId') buildingId: string, @Body() dto: ImportUnitsDto, @CurrentUser() user: SessionUser) {

@@ -366,3 +366,30 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 .imrow ul{margin:0; padding-inline-start:16px; display:grid; gap:2px; font-size:.8125rem; line-height:1.7}
 .imrow .acts{color:var(--text)} .imrow .iss li.error{color:var(--crit)} .imrow .iss li.warn{color:var(--warn)} .imrow .iss li.info{color:var(--text2)}
 .sheetcta{text-decoration:none; color:inherit; transition:border-color .2s} .sheetcta:hover{border-color:var(--gold)}
+/* «چراغ‌های ساختمان»: every unit a window, two lamps on its sill */
+.lamp{display:inline-block; width:10px; height:10px; border-radius:50%; flex:none; background:#2a2d48; box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.lamp.p-active{background:#5be39b; box-shadow:0 0 8px 2px rgba(91,227,155,.75)}
+.lamp.p-joined{background:#3d8f68; box-shadow:0 0 4px rgba(61,143,104,.5)}
+.lamp.p-invited{background:#e3c25b; box-shadow:0 0 6px 1px rgba(227,194,91,.6); animation:blink 2.4s ease-in-out infinite}
+.lamp.p-none,.lamp.m-none{background:#2a2d48}
+.lamp.m-paid{background:#e3a628; box-shadow:0 0 8px 2px rgba(227,166,40,.75)}
+.lamp.m-pending{background:#5bb6e3; box-shadow:0 0 7px 2px rgba(91,182,227,.65)}
+.lamp.m-due{background:#a99d7a; box-shadow:0 0 3px rgba(169,157,122,.5)}
+.lamp.m-overdue{background:#ff5a5f; box-shadow:0 0 9px 3px rgba(255,90,95,.75); animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1} 50%{opacity:.45}}
+.legend{gap:12px} .legend .lbl b{color:var(--gold2)}
+.lamps{display:flex; flex-wrap:wrap; gap:6px}
+.lampkey{display:inline-flex; align-items:center; gap:7px; height:36px; padding-inline:12px; border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--text2); font-size:.8125rem; cursor:pointer}
+.lampkey b{font-variant-numeric:tabular-nums; color:var(--text)} .lampkey[aria-pressed="true"]{border-color:var(--gold); background:color-mix(in srgb,var(--gold) 14%,transparent); color:var(--text)}
+.facade{display:grid; gap:6px; padding:18px 10px 12px; border:2px solid var(--gold); border-radius:50% 50% 10px 10px/70px 70px 10px 10px; background:radial-gradient(90% 60% at 50% 0%,rgba(37,70,176,.25),transparent 70%),linear-gradient(180deg,#0b0e24,#0d1030); padding-top:46px}
+.storey{display:grid; grid-template-columns:30px minmax(0,1fr); gap:8px; align-items:center}
+.storey .fl{font-size:.6875rem; color:var(--text2); text-align:center; font-variant-numeric:tabular-nums}
+.wins{display:grid; grid-template-columns:repeat(auto-fill,minmax(54px,1fr)); gap:6px}
+.win{display:grid; gap:4px; justify-items:center; padding:12px 2px 6px; border-radius:22px 22px 3px 3px; border:1px solid color-mix(in srgb,var(--gold) 35%,transparent); background:linear-gradient(170deg,#1c2150,#11142f); color:var(--text); cursor:pointer; transition:opacity .2s,border-color .2s,transform .2s}
+.win .no{font-size:.75rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1}
+.win .pair{display:flex; gap:6px}
+.win:hover{border-color:var(--gold)} .win.on{border-color:var(--gold2); box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 40%,transparent); transform:translateY(-2px)}
+.win.dim{opacity:.22}
+.kv dt .lamp{margin-inline-end:4px; vertical-align:middle}
+@media (prefers-reduced-motion: reduce){ .lamp{animation:none !important} }
+.lightstrip{text-decoration:none; color:inherit} .lightstrip:hover{border-color:var(--gold)} .lightstrip .strip{display:flex; flex-wrap:wrap; gap:5px} .lightstrip .strip > span{display:inline-flex; gap:2px; padding:3px 3px; border-radius:8px 8px 2px 2px; background:#12152f; border:1px solid var(--line)} .lightstrip .lamp{width:7px; height:7px}
