@@ -46,7 +46,8 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
             {s.status !== 'PAID' ? (
               <>
                 <button className="btn" type="button" disabled title="درگاه بانک در نسخه‌ی ۰٫۳ فعال می‌شود">پرداخت <Amount rial={s.amountRial} /></button>
-                <p className="lbl" style={{ textAlign: 'center', fontSize: '.8125rem', color: 'var(--text2)' }}>درگاه پرداخت بانک در مرحله‌ی بعد فعال می‌شود. فعلاً پرداخت شما را حسابدار ثبت می‌کند.</p>
+                <Link className="btn sec" href={`/dues?amount=${s.amountRial}`}>کارت‌به‌کارت یا واریز کرده‌ام: گزارش واریز</Link>
+                <p className="lbl" style={{ textAlign: 'center', fontSize: '.8125rem', color: 'var(--text2)' }}>درگاه بانک بعداً فعال می‌شود. تا آن موقع واریزتان را گزارش کنید تا حسابدار با صورت‌حساب بانک تطبیق دهد و در دفتر بنشیند.</p>
               </>
             ) : null}
             <Link className="btn sec" href="/help">سؤال درباره‌ی یک قلم</Link>

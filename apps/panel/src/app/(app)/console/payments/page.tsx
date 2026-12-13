@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
 import { Amount, Card, Empty, ErrorNote, Row, Skeleton } from '@/components/ui';
-import { api, ApiError, type Payment, type UnitRow } from '@/lib/api';
-import { faDigits, jalaliDateTime, toman } from '@/lib/format';
+import { api, ApiError, apiUrl, type Debtor, type Payment, type UnitRow } from '@/lib/api';
+import { faDigits, jalaliDate, jalaliDateTime, toman } from '@/lib/format';
 import { tomanToRial } from '@/lib/input';
 import { useSession } from '@/lib/session';
 
@@ -36,10 +36,12 @@ function Payments() {
   const [ok, setOk] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [debtors, setDebtors] = useState<Debtor[] | null>(null);
 
   const load = useCallback(() => {
     if (!buildingId) return;
     api<Payment[]>(`/buildings/${buildingId}/payments`).then(setList).catch((e) => setError(e.message));
+    api<Debtor[]>(`/buildings/${buildingId}/dues/debtors`).then(setDebtors).catch(() => setDebtors([]));
   }, [buildingId]);
   useEffect(() => {
     if (!buildingId) return;
@@ -73,6 +75,19 @@ function Payments() {
     } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); }
     finally { setBusy(false); }
   };
+
+  const remind = async () => {
+    if (!buildingId) return;
+    setBusy(true); setError(null); setOk(null);
+    try {
+      const r = await api<{ reminded: number; skipped: number; unreachable: number; people: number }>(`/buildings/${buildingId}/dues/remind`, { json: {} });
+      setOk(r.reminded ? `یادآوری برای ${faDigits(r.reminded)} واحد (${faDigits(r.people)} نفر) فرستاده شد.${r.skipped ? ` ${faDigits(r.skipped)} واحد در سه روز گذشته یادآوری گرفته بودند.` : ''}${r.unreachable ? ` ${faDigits(r.unreachable)} واحد هنوز ساکنی در اُرُسی ندارد.` : ''}` : 'همهٔ واحدهای بدهکار در سه روز گذشته یادآوری گرفته‌اند.');
+      load();
+    } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); }
+    finally { setBusy(false); }
+  };
+  const remindable = debtors?.filter((d) => d.overdue > 0 && d.reachable && !d.remindedAt).length ?? 0;
+  const owedTotal = debtors?.reduce((t, d) => t + BigInt(d.owedRial), 0n) ?? 0n;
 
   const pending = list?.filter((p) => p.status === 'PENDING') ?? null;
   const recent = list?.filter((p) => p.status !== 'PENDING').slice(0, 20) ?? null;
@@ -117,7 +132,8 @@ function Payments() {
               const mine = p.maker.id === me?.id;
               return (
                 <div key={p.id} style={{ display: 'grid', gap: 8 }}>
-                  <Row title={`واحد ${faDigits(p.unit.number)} · ${p.bankReference}`} sub={`${p.maker.displayName ?? 'مدیر'} · ${jalaliDateTime(p.createdAt)}${p.memo ? ' · ' + p.memo : ''}`} trailing={<Amount rial={p.amountRial} size="table" />} />
+                  <Row title={`واحد ${faDigits(p.unit.number)} · ${p.bankReference}`} sub={`${p.maker.displayName ?? 'مدیر'} · ${p.paidOn ? `واریز ${jalaliDate(p.paidOn)} · ` : ''}${jalaliDateTime(p.createdAt)}${p.memo ? ' · ' + p.memo : ''}`} trailing={<><Amount rial={p.amountRial} size="table" />{p.source === 'RESIDENT' ? <span className="chip">گزارش ساکن</span> : null}</>} />
+                  {p.hasReceipt ? <a className="lbl" href={apiUrl(`/buildings/${buildingId}/dues/payments/${p.id}/receipt`)} target="_blank" rel="noreferrer">دیدن عکس رسید</a> : null}
                   {checker && !mine ? (
                     rejecting === p.id ? (
                       <div className="form">
@@ -135,10 +151,26 @@ function Payments() {
         </Card>
 
         <Card>
+          <span className="lbl cardh">واحدهای بدهکار</span>
+          {debtors && debtors.length ? <span className="lbl">{faDigits(debtors.length)} واحد · جمع مانده {toman(owedTotal.toString())} تومان</span> : null}
+          <div className="list">
+            {debtors === null ? <Skeleton h={48} n={2} /> : debtors.length === 0 ? <Empty text="هیچ واحدی بدهکار نیست." /> : debtors.slice(0, 30).map((d) => (
+              <Row key={d.unitId} title={`واحد ${faDigits(d.number)}`} sub={`${d.overdue ? `${faDigits(d.overdue)} صورت‌حساب سررسیدگذشته${d.overdueSince ? ` از ${jalaliDate(d.overdueSince)}` : ''}` : 'هنوز سررسید نشده'}${d.remindedAt ? ` · یادآوری ${jalaliDate(d.remindedAt)}` : !d.reachable ? ' · هنوز ساکنی در اُرُسی ندارد' : ''}`} trailing={<Amount rial={d.owedRial} size="table" />} />
+            ))}
+          </div>
+          {debtors && debtors.some((d) => d.overdue > 0) ? (
+            <>
+              <button className="btn sec" type="button" disabled={busy || remindable === 0} onClick={() => void remind()}>{remindable ? `یادآوری به ${faDigits(remindable)} واحد سررسیدگذشته` : 'یادآوری‌ها فرستاده شده'}</button>
+              <span className="lbl">یادآوری داخل اپ و پیامک به مالک و ساکن واحد می‌رسد. هر واحد هر سه روز یک بار.</span>
+            </>
+          ) : null}
+        </Card>
+
+        <Card>
           <span className="lbl cardh">پرداخت‌های اخیر</span>
           <div className="list">
             {recent === null ? <Skeleton h={56} n={2} /> : recent.length === 0 ? <Empty text="هنوز پرداختی ثبت نشده است." /> : recent.map((p) => (
-              <Row key={p.id} title={`واحد ${faDigits(p.unit.number)} · ${p.bankReference}`} sub={`${jalaliDateTime(p.decidedAt ?? p.createdAt)}${p.reason ? ' · ' + p.reason : ''}`} trailing={<><Amount rial={p.amountRial} size="table" /><span className={`chip ${PAY_STATUS[p.status].tone}`}>{PAY_STATUS[p.status].label}</span></>} />
+              <Row key={p.id} title={`واحد ${faDigits(p.unit.number)} · ${p.bankReference}`} sub={`${p.source === 'RESIDENT' ? 'گزارش ساکن · ' : ''}${jalaliDateTime(p.decidedAt ?? p.createdAt)}${p.reason ? ' · ' + p.reason : ''}`} trailing={<><Amount rial={p.amountRial} size="table" /><span className={`chip ${PAY_STATUS[p.status].tone}`}>{PAY_STATUS[p.status].label}</span></>} />
             ))}
           </div>
         </Card>

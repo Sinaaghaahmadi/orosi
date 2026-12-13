@@ -19,6 +19,9 @@ const KIND_GLYPH: Record<string, { g: string; c: string }> = {
   incident: { g: 'رو', c: 'inc' },
   booking: { g: 'تا', c: 'bk' },
   poll: { g: 'رأ', c: 'poll' },
+  payment: { g: 'وا', c: 'pay' },
+  debt: { g: 'شا', c: 'debt' },
+  clearance: { g: 'گو', c: 'pay' },
 };
 
 /** IN-01 The inbox: everything اُرُسی told this person, newest first; a visitor at the door can be answered right here. */

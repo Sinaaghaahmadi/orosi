@@ -42,6 +42,7 @@ model User {
   noticesWritten   Notice[]
   pollsCreated     Poll[]
   pollVotes        PollVote[]
+  clearances       Clearance[]
   shiftNotes       ShiftNote[]
   packagesLogged   Package[]   @relation("PackageReceiver")
   visitsCreated    Visit[]     @relation("VisitCreator")
@@ -88,6 +89,7 @@ model Building {
   notifications Notification[]
   notices     Notice[]
   polls       Poll[]
+  clearances  Clearance[]
   shiftNotes  ShiftNote[]
   packages    Package[]
   visits      Visit[]
@@ -117,6 +119,7 @@ model Unit {
   passes     VisitorPass[]
   deskNote   DeskNote?
   votes      PollVote[]
+  clearances Clearance[]
 
   @@unique([buildingId, number])
 }
@@ -339,6 +342,11 @@ model Approval {
 // A payment recorded by the manager waits for the accountant (checker) before it reaches the journal.
 // A payment recorded by the accountant is posted at once (the accountant is the checker of payments).
 
+enum PaymentSource {
+  STAFF
+  RESIDENT
+}
+
 enum PaymentStatus {
   PENDING
   POSTED
@@ -364,6 +372,14 @@ model Payment {
   entry         JournalEntry? @relation(fields: [entryId], references: [id])
   createdAt     DateTime      @default(now())
   decidedAt     DateTime?
+  /// who wrote it down: the office (STAFF), or the resident reporting their own transfer (RESIDENT)
+  source        PaymentSource @default(STAFF)
+  /// the day the money left the payer's account, as the resident reports it
+  paidOn        DateTime?
+  /// the bank receipt the resident attached (a photo or screenshot), kept with its fingerprint
+  receiptMime   String?
+  receipt       Bytes?
+  receiptSha256 String?
 
   @@index([buildingId, status])
 }
@@ -909,4 +925,33 @@ model PollVote {
   createdAt DateTime @default(now())
 
   @@unique([pollId, unitId])
+}
+
+// ---------- no-debt certificate («گواهی عدم بدهی») ----------
+
+/**
+ * Issued only when the unit owes nothing on the ledger at that moment. Immutable; anyone holding the code can check
+ * it on the public page (building, unit, date, validity: no names, no amounts).
+ */
+model Clearance {
+  id            String   @id @default(cuid())
+  buildingId    String
+  building      Building @relation(fields: [buildingId], references: [id])
+  unitId        String
+  unit          Unit     @relation(fields: [unitId], references: [id])
+  number        Int
+  /// short public code printed on the certificate
+  code          String   @unique
+  /// what the unit owed when issued (≤ 0: a negative value is credit)
+  balanceRial   Decimal  @db.Decimal(24, 0)
+  /// hash of the newest journal entry it was checked against
+  ledgerHash    String?
+  purpose       String?
+  issuedToId    String
+  issuedTo      User     @relation(fields: [issuedToId], references: [id])
+  issuedAt      DateTime @default(now())
+  validUntil    DateTime
+
+  @@unique([buildingId, number])
+  @@index([unitId, issuedAt])
 }
