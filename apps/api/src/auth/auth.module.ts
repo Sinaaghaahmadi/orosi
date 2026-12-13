@@ -15,6 +15,6 @@ import { SmsService } from './sms.service.js';
   ],
   controllers: [AuthController],
   providers: [AuthService, SmsService],
-  exports: [AuthService, JwtModule],
+  exports: [AuthService, JwtModule, SmsService],
 })
 export class AuthModule {}
