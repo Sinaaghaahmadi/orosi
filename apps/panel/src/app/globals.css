@@ -307,3 +307,19 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 .lobby-card.hot{border-color:color-mix(in srgb,var(--warn) 60%,transparent)} .lobby-card .hot-t{color:var(--warn)}
 .lobby-nums{display:grid; grid-template-columns:repeat(3,1fr); gap:8px} .lobby-nums span{display:grid; gap:2px} .lobby-nums b{font-size:1.25rem; color:var(--gold2)} .lobby-nums small{font-size:.75rem; color:var(--text2)}
 .ask-b .btn:last-child:nth-child(2){grid-column:1 / -1}
+
+/* «رأی‌گیری» */
+.req-k.poll{background:linear-gradient(180deg,#f7e3a1,#d8a93e 60%,#9a7020); color:#2a1d04} .req-k.poll.done{filter:saturate(.35) brightness(.85)}
+.poll-q{font-family:var(--font-head); font-size:1.5rem; line-height:1.8; margin:0; color:var(--gold2); font-weight:700}
+.poll-tags{display:flex; flex-wrap:wrap; gap:6px} .poll-tags i{font-style:normal; font-size:.75rem; padding:2px 10px; border-radius:999px; border:1px solid var(--line); color:var(--text2)}
+.choices{display:grid; gap:8px}
+.choices button{display:flex; align-items:center; gap:12px; min-height:54px; padding-inline:16px; border-radius:14px; border:1px solid var(--line); background:var(--glass); color:inherit; font:inherit; font-weight:600; cursor:pointer; text-align:start}
+.choices .dot{flex:none; width:16px; height:16px; rotate:45deg; border:1.5px solid var(--gold2)}
+.choices button[aria-checked="true"]{border-color:var(--gold); background:color-mix(in srgb,var(--gold) 14%,transparent)} .choices button[aria-checked="true"] .dot{background:var(--gold)}
+.bars{display:grid; gap:14px}
+.bar{display:grid; gap:4px} .bar .bl{display:flex; justify-content:space-between; gap:8px} .bar .bl em{font-style:normal; color:var(--gold2); font-size:.8125rem} .bar small{color:var(--text3); font-size:.75rem}
+.bt{position:relative; height:10px; border-radius:6px; background:var(--sunken); overflow:visible}
+.bt i{position:absolute; inset-block:0; inset-inline-start:0; border-radius:6px; background:color-mix(in srgb,var(--gold) 45%,var(--sunken))}
+.bar.lead .bt i{background:var(--foil-btn)} .bar.lead .bl b{color:var(--gold2)}
+.turnout{display:grid; gap:6px; padding-top:6px; border-top:1px dashed var(--line)} .turnout small{color:var(--text2); font-size:.8125rem}
+.turnout .bt i{background:var(--info)} .turnout .bt b{position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--warn)}

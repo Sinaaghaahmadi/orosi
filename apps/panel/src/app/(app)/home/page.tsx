@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, ErrorNote, Eyebrow, Pips, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
 import { YearLattice } from '@/components/YearLattice';
-import { api, type BuildingSummary, type Expense, type LatticeMonth, type LobbyMine, type Statement } from '@/lib/api';
+import { api, type BuildingSummary, type Expense, type LatticeMonth, type LobbyMine, type Poll, type Statement } from '@/lib/api';
 import { faDigits, jalaliDate, periodLabel, tomanCompact } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
@@ -14,6 +14,7 @@ export default function HomePage() {
   const { me, loading, buildingId, unit, isStaff, crewOnly, atDesk } = useSession();
   const router = useRouter();
   const [lobby, setLobby] = useState<LobbyMine | null>(null);
+  const [polls, setPolls] = useState<Poll[]>([]);
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
   const [statements, setStatements] = useState<Statement[] | null>(null);
   const [lattice, setLattice] = useState<LatticeMonth[] | null>(null);
@@ -24,6 +25,7 @@ export default function HomePage() {
   useEffect(() => { if (!loading && crewOnly) router.replace(atDesk ? '/lobby' : '/console/requests'); }, [loading, crewOnly, atDesk, router]);
   useEffect(() => {
     if (buildingId && unit) api<LobbyMine>(`/buildings/${buildingId}/lobby/mine`).then(setLobby).catch(() => {});
+    if (buildingId && unit) api<Poll[]>(`/buildings/${buildingId}/polls`).then((l) => setPolls(l.filter((p) => p.can.vote))).catch(() => {});
   }, [buildingId, unit]);
 
   useEffect(() => {
@@ -62,6 +64,15 @@ export default function HomePage() {
         ) : (
           <Card><Empty text={summary?.openPeriod ? `اولین صورت‌حساب پس از بستن ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)} منتشر می‌شود.` : 'هنوز صورت‌حسابی منتشر نشده است.'} /></Card>
         )}
+
+        {/* a poll waiting for this person's vote */}
+        {polls.map((p) => (
+          <Link key={p.id} href={`/polls/${p.id}`} className="card lobby-card hot">
+            <Eyebrow brand="رأی">رأی‌گیری باز</Eyebrow>
+            <b>{p.title}</b>
+            <span className="lbl">{faDigits(p.votedUnits)} از {faDigits(p.eligibleUnits)} واحد رأی داده‌اند · رأی شما هنوز ثبت نشده</span>
+          </Link>
+        ))}
 
         {/* «لابی من» */}
         {lobby && lobby.units.length ? (() => {
