@@ -145,3 +145,11 @@ export interface LobbyDesk {
   notices: NoticeView[];
 }
 export interface LobbyMine { units: UnitRef[]; packages: Parcel[]; visits: Visit[]; passes: VisitorPass[]; notes: { unitId: string; text: string | null; quietFrom: string | null; quietTo: string | null; holdPackages: boolean }[] }
+
+// ---------- «رأی‌گیری» ----------
+export interface PollTally { options: { votes: number; weight: number; pct: number }[]; voted: number; eligible: number; votedWeight: number; eligibleWeight: number; turnoutPct: number; quorumMet: boolean; leader: number | null }
+export interface Poll {
+  id: string; number: number; title: string; body: string | null; options: string[]; voters: 'OWNERS' | 'RESIDENTS'; weight: 'UNIT' | 'AREA'; audience: NoticeAudience; quorumPct: number; liveResults: boolean;
+  closesAt: string; closedAt: string | null; createdAt: string; by: string | null; open: boolean; eligibleUnits: number; votedUnits: number;
+  mine: { unitId: string; number: string; choice: number | null }[]; tally: PollTally | null; can: { vote: boolean; manage: boolean }; waiting?: string[];
+}

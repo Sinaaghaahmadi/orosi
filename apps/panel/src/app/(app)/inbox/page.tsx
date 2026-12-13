@@ -18,6 +18,7 @@ const KIND_GLYPH: Record<string, { g: string; c: string }> = {
   request: { g: 'رس', c: '' },
   incident: { g: 'رو', c: 'inc' },
   booking: { g: 'تا', c: 'bk' },
+  poll: { g: 'رأ', c: 'poll' },
 };
 
 /** IN-01 The inbox: everything اُرُسی told this person, newest first; a visitor at the door can be answered right here. */

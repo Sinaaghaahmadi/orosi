@@ -15,6 +15,7 @@ import { RequestsModule } from './requests/requests.module.js';
 import { BookingModule } from './booking/booking.module.js';
 import { InboxModule } from './inbox/inbox.module.js';
 import { LobbyModule } from './lobby/lobby.module.js';
+import { PollsModule } from './polls/polls.module.js';
 import { StatementsModule } from './statements/statements.module.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { StatementsModule } from './statements/statements.module.js';
     BookingModule,
     InboxModule,
     LobbyModule,
+    PollsModule,
     HealthModule,
   ],
   providers: [

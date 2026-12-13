@@ -59,3 +59,6 @@ export const accountName = (code: string) => ACCOUNT_FA[code] ?? (code.startsWit
 /** Areas arrive as decimals ("210.00"); whole numbers lose the zeros. */
 export const area = (m2: string) => faDigits(m2.replace(/\.0+(?!\d)/, '').replace('.', '٫'));
 export const KIND_FA: Record<string, string> = { OPENING: 'مانده‌ی آغاز', CHARGE: 'شارژ', PAYMENT: 'پرداخت', EXPENSE: 'هزینه', REVERSAL: 'سند معکوس', ADJUSTMENT: 'اصلاح' };
+
+/** 12.5 → «۱۲٫۵» with the Persian decimal sign */
+export const pctFa = (x: number) => faDigits(String(x).replace('.', '٫'));

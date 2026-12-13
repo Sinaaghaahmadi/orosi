@@ -302,6 +302,24 @@ async function main() {
     note(staff, { kind: 'job', title: 'کار تازه برای شما: چکهٔ شیر آب آشپزخانه', body: '#1001 · واحد 1204 · اجازهٔ ورود دارد · صبح‌ها تا ساعت ۱۲', link: '/console/requests', minsAgo: 27 * 60, read: true }),
   ] });
 
+  // «رأی‌گیری»: one open question to the owners, one finished one for the residents of block الف
+  const owners = await prisma.membership.findMany({ where: { buildingId: building.id, role: 'OWNER', unitId: { not: null } }, select: { userId: true, unitId: true } });
+  const gate = await prisma.poll.create({ data: {
+    buildingId: building.id, number: 1, title: 'تعویض درِ پارکینگ با درِ برقی ریموت‌دار', body: 'دو پیش‌فاکتور گرفته شده: ۴۲۰ و ۴۸۰ میلیون تومان. هزینه از صندوق ذخیره برداشته می‌شود و شارژ ماهانه تغییر نمی‌کند.',
+    options: ['موافقم', 'مخالفم'], voters: 'OWNERS', weight: 'AREA', audience: { all: true }, quorumPct: 50, closesAt: new Date(now + 4 * day), createdById: users.MANAGER, createdAt: new Date(now - 2 * day),
+  } });
+  for (const [i, m] of owners.filter((m) => m.userId !== owner).slice(0, 5).entries()) await prisma.pollVote.create({ data: { pollId: gate.id, unitId: m.unitId!, voterId: m.userId, choice: i === 3 ? 1 : 0, createdAt: new Date(now - (40 - i * 5) * H) } });
+  const quiet = await prisma.poll.create({ data: {
+    buildingId: building.id, number: 2, title: 'ساعت آرامش بلوک الف از ۲۲ به ۲۳ برود؟', options: ['بله، ساعت ۲۳', 'نه، همان ۲۲', 'فرقی نمی‌کند'], voters: 'RESIDENTS', weight: 'UNIT', audience: { blocks: ['الف'] },
+    closesAt: new Date(now - 3 * day), closedAt: new Date(now - 3 * day), liveResults: true, createdById: users.BOARD, createdAt: new Date(now - 10 * day),
+  } });
+  const blockAOcc = await prisma.membership.findMany({ where: { buildingId: building.id, unitId: { in: blockA }, role: { in: ['OWNER', 'TENANT'] } }, select: { userId: true, unitId: true, role: true } });
+  const seen = new Set<string>();
+  for (const [i, m] of blockAOcc.entries()) { if (seen.has(m.unitId!)) continue; seen.add(m.unitId!); await prisma.pollVote.create({ data: { pollId: quiet.id, unitId: m.unitId!, voterId: m.userId, choice: [0, 1, 0, 2][i % 4], createdAt: new Date(now - 5 * day) } }); }
+  await prisma.notification.createMany({ data: [
+    note(owner, { kind: 'poll', title: `رأی‌گیری: ${gate.title}`, body: 'تا چهار روز دیگر فرصت رأی دادن دارید.', link: `/polls/${gate.id}`, refType: 'poll', refId: gate.id, minsAgo: 48 * 60 }),
+  ] });
+
   console.log(`seed: ${building.name} · ${unitRows.length} units · Aban closed (${abanEntries.length} entries) · Azar open (${azar.id})`);
   console.log('sign in (dev OTP = OTP_DEV_CODE):');
   for (const p of people) console.log(`  ${p.role.padEnd(10)} ${p.phone}  ${p.displayName}`);

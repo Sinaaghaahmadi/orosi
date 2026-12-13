@@ -40,6 +40,8 @@ model User {
   bookingEvents    BookingEvent[]
   notifications    Notification[]
   noticesWritten   Notice[]
+  pollsCreated     Poll[]
+  pollVotes        PollVote[]
   shiftNotes       ShiftNote[]
   packagesLogged   Package[]   @relation("PackageReceiver")
   visitsCreated    Visit[]     @relation("VisitCreator")
@@ -85,6 +87,7 @@ model Building {
   bookings    Booking[]
   notifications Notification[]
   notices     Notice[]
+  polls       Poll[]
   shiftNotes  ShiftNote[]
   packages    Package[]
   visits      Visit[]
@@ -113,6 +116,7 @@ model Unit {
   visits     Visit[]
   passes     VisitorPass[]
   deskNote   DeskNote?
+  votes      PollVote[]
 
   @@unique([buildingId, number])
 }
@@ -845,4 +849,64 @@ model ShiftNote {
   createdAt  DateTime @default(now())
 
   @@index([buildingId, createdAt])
+}
+
+// ---------- polls («رأی‌گیری») ----------
+
+enum PollVoters {
+  /// owners (and their proxies): decisions about the property and the money
+  OWNERS
+  /// whoever lives there: tenants when the unit has any, else owners
+  RESIDENTS
+}
+
+enum PollWeight {
+  /// one unit, one vote
+  UNIT
+  /// each unit's vote counts by its floor area, like the charge
+  AREA
+}
+
+/// A question to the building. One vote per unit, final once cast; results are kept with the poll.
+model Poll {
+  id          String     @id @default(cuid())
+  buildingId  String
+  building    Building   @relation(fields: [buildingId], references: [id])
+  number      Int
+  title       String
+  body        String?
+  /// option labels, in order; a yes/no poll is ["موافقم", "مخالفم"]
+  options     String[]
+  voters      PollVoters @default(OWNERS)
+  weight      PollWeight @default(UNIT)
+  /// { all: true } | { blocks: string[] } | { units: string[] }
+  audience    Json
+  /// share of eligible units (or area) that must vote for the result to count
+  quorumPct   Int        @default(0)
+  /// residents see the tally only after they vote (or after it closes)
+  liveResults Boolean    @default(false)
+  closesAt    DateTime
+  closedAt    DateTime?
+  closedById  String?
+  createdById String
+  createdBy   User       @relation(fields: [createdById], references: [id])
+  createdAt   DateTime   @default(now())
+  votes       PollVote[]
+
+  @@unique([buildingId, number])
+  @@index([buildingId, closesAt])
+}
+
+model PollVote {
+  id        String   @id @default(cuid())
+  pollId    String
+  poll      Poll     @relation(fields: [pollId], references: [id])
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id])
+  voterId   String
+  voter     User     @relation(fields: [voterId], references: [id])
+  choice    Int
+  createdAt DateTime @default(now())
+
+  @@unique([pollId, unitId])
 }
