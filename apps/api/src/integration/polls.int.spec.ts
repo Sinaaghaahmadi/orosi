@@ -9,10 +9,10 @@ import type { Role } from '../generated/prisma/enums.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { PollsService } from '../polls/polls.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { phone } from './phone.js';
 
 const run = !!process.env.DATABASE_URL;
 const tag = () => randomBytes(4).toString('hex');
-const phone = () => `+98912${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
 const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
 
 describe.skipIf(!run)('polls against PostgreSQL', () => {

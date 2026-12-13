@@ -5,12 +5,19 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: (process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL)! }) });
 
 function canonical(v: unknown) {
   return JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x));
+}
+/** Sample documents (invoices, photos, a bank receipt, a contract) rendered once and kept beside the seed. */
+const SEED_MIME: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
+function seedFile(name: string) {
+  const bytes = readFileSync(new URL(`./seed-files/${name}`, import.meta.url));
+  return { name, mime: SEED_MIME[name.split('.').pop()!], bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 function chain(prev: string | null, payload: unknown) {
   return createHash('sha256').update(`${prev ?? ''}|${canonical(payload)}`).digest('hex');
@@ -115,6 +122,25 @@ async function main() {
     ], acc);
   }
 
+  // Aban spending, approved and posted, each with its papers: what residents see behind their statement lines
+  const spend = async (d: { title: string; vendor: string; category: string; fund: 'OPERATING' | 'RESERVE'; amountRial: bigint; approver: string; files: [('INVOICE' | 'QUOTE' | 'PHOTO' | 'MINUTES' | 'OTHER'), string][]; daysAgo: number }) => {
+    const entry = await post(aban.id, 'EXPENSE', `${d.title} · ${d.vendor}`, [
+      { fund: d.fund, account: `expense:${d.category}`, debitRial: d.amountRial },
+      { fund: d.fund, account: 'bank', creditRial: d.amountRial },
+    ], d.approver);
+    const at = new Date(Date.UTC(2026, 10, 25) - d.daysAgo * 24 * 3600_000);
+    const e = await prisma.expense.create({ data: { buildingId: building.id, title: d.title, vendor: d.vendor, category: d.category, fund: d.fund, amountRial: d.amountRial.toString(), band: 'A', status: 'POSTED', makerId: users.MANAGER, entryId: entry.id, createdAt: at } });
+    for (const [kind, name] of d.files) {
+      const f = seedFile(name);
+      const v = await prisma.evidence.create({ data: { expenseId: e.id, kind, fileKey: `seed/${name}`, sha256: f.sha256, createdAt: at } });
+      await prisma.evidenceFile.create({ data: { evidenceId: v.id, mime: f.mime, bytes: new Uint8Array(f.bytes), size: f.bytes.length, uploadedById: users.MANAGER, createdAt: at } });
+    }
+    await prisma.approval.create({ data: { expenseId: e.id, approverId: d.approver, decision: 'APPROVED', createdAt: new Date(at.getTime() + 5 * 3600_000) } });
+  };
+  await spend({ title: 'خرید مواد شوینده و نظافت', vendor: 'فروشگاه شوینده‌های پاک', category: 'cleaning', fund: 'OPERATING', amountRial: 83_200_000n, approver: users.BOARD, files: [['INVOICE', 'cleaning-aban-invoice.pdf']], daysAgo: 13 });
+  await spend({ title: 'رنگ‌آمیزی لابی', vendor: 'کارگاه نقاشی نمونه', category: 'maintenance', fund: 'RESERVE', amountRial: 180_000_000n, approver: users.BOARD, files: [['INVOICE', 'lobby-paint-invoice.jpg']], daysAgo: 5 });
+  await spend({ title: 'سرویس ماهانهٔ آسانسورها · آبان', vendor: 'آسانسور نمونه', category: 'elevator', fund: 'OPERATING', amountRial: 180_000_000n, approver: users.BOARD, files: [['INVOICE', 'lift-aban-invoice.jpg'], ['MINUTES', 'lift-aban-report.pdf']], daysAgo: 0 });
+
   // close Aban: hash + statements, published at Orosi Hour
   const abanEntries = await prisma.journalEntry.findMany({ where: { periodId: aban.id }, orderBy: { seq: 'asc' }, include: { lines: true } });
   const periodHash = createHash('sha256').update(abanEntries.map((e) => e.hash).join('|')).digest('hex');
@@ -126,13 +152,13 @@ async function main() {
     const total = op + rs;
     const lines = u.number === '1204'
       ? [
-          { label: 'سهم هزینه‌های جاری', basis: 'بر اساس متراژ ۲۱۰ م²', amountRial: '31500000', evidenceCount: 2 },
-          { label: 'سهم صندوق ذخیره', basis: 'طبق مصوبه‌ی مجمع', amountRial: '12000000', evidenceCount: 1 },
-          { label: 'سرویس آسانسور', basis: 'تقسیم مساوی', amountRial: '5000000', evidenceCount: 1 },
+          { label: 'سهم هزینه‌های جاری', basis: 'بر اساس متراژ ۲۱۰ م²', amountRial: '31500000', fund: 'OPERATING' },
+          { label: 'سهم صندوق ذخیره', basis: 'طبق مصوبه‌ی مجمع', amountRial: '12000000', fund: 'RESERVE' },
+          { label: 'سرویس آسانسور', basis: 'تقسیم مساوی', amountRial: '5000000', fund: 'OPERATING', category: 'elevator' },
         ]
       : [
-          { label: 'سهم هزینه‌های جاری', basis: `بر اساس متراژ ${u.areaM2.toString()} م²`, amountRial: op.toString(), evidenceCount: 2 },
-          { label: 'سهم صندوق ذخیره', basis: 'طبق مصوبه‌ی مجمع', amountRial: rs.toString(), evidenceCount: 1 },
+          { label: 'سهم هزینه‌های جاری', basis: `بر اساس متراژ ${u.areaM2.toString()} م²`, amountRial: op.toString(), fund: 'OPERATING' },
+          { label: 'سهم صندوق ذخیره', basis: 'طبق مصوبه‌ی مجمع', amountRial: rs.toString(), fund: 'RESERVE' },
         ];
     const isPaid = paid.some((p) => p.id === u.id);
     await prisma.statement.create({ data: { buildingId: building.id, periodId: aban.id, unitId: u.id, amountRial: total.toString(), dueDate, status: isPaid ? 'PAID' : 'DUE', lines, hash: chain(periodHash, { unit: u.id, total: total.toString() }) } });
@@ -140,16 +166,11 @@ async function main() {
   await prisma.fiscalPeriod.update({ where: { id: aban.id }, data: { status: 'CLOSED', closedAt: new Date(Date.UTC(2026, 10, 26, 9, 0)), closedById: acc, hash: periodHash, publishedAt: new Date(Date.UTC(2026, 10, 27, 5, 30)) } });
 
   // pending expense in Azar: water-pump repair, 180M toman, band C, 1 of 2 approvals
+  const pumpFiles = ([['INVOICE', 'pump-invoice.pdf'], ['PHOTO', 'pump-1.jpg'], ['PHOTO', 'pump-2.jpg'], ['QUOTE', 'quote-nemooneh.pdf'], ['QUOTE', 'quote-azmoon.jpg']] as const).map(([k, n]) => [k, seedFile(n)] as const);
   const exp = await prisma.expense.create({
     data: {
       buildingId: building.id, title: 'تعمیر پمپ آب‌رسانی', vendor: 'شرکت تأسیسات نمونه', category: 'maintenance', fund: 'OPERATING', amountRial: '1800000000', band: 'C', makerId: users.MANAGER,
-      evidence: { create: [
-        { kind: 'INVOICE', fileKey: 'seed/pump-invoice.pdf', sha256: createHash('sha256').update('invoice').digest('hex') },
-        { kind: 'PHOTO', fileKey: 'seed/pump-1.jpg', sha256: createHash('sha256').update('photo1').digest('hex') },
-        { kind: 'PHOTO', fileKey: 'seed/pump-2.jpg', sha256: createHash('sha256').update('photo2').digest('hex') },
-        { kind: 'QUOTE', fileKey: 'seed/quote-nemooneh.pdf', sha256: createHash('sha256').update('q1').digest('hex') },
-        { kind: 'QUOTE', fileKey: 'seed/quote-azmoon.pdf', sha256: createHash('sha256').update('q2').digest('hex') },
-      ] },
+      evidence: { create: pumpFiles.map(([kind, f]) => ({ kind, fileKey: `seed/${f.name}`, sha256: f.sha256, file: { create: { mime: f.mime, bytes: new Uint8Array(f.bytes), size: f.bytes.length, uploadedById: users.MANAGER } } })) },
     },
   });
   await prisma.approval.create({ data: { expenseId: exp.id, approverId: users.BOARD, decision: 'APPROVED' } });
@@ -191,6 +212,8 @@ async function main() {
   await req(1006, { kind: 'REPAIR', category: 'electrical', scope: 'COMMON', location: 'پارکینگ طبقهٔ ۲-', title: 'سه چراغ پارکینگ چشمک می‌زنند', priority: 'HIGH', hoursAgo: 3, by: owner },
     [{ kind: 'status', status: 'REVIEWING', hoursAgo: 2.5 }, { kind: 'assign', status: 'ASSIGNED', note: 'مهدی تکنسین · امروز عصر', hoursAgo: 2 }], { assigneeId: users.TECHNICIAN });
   await req(1005, { kind: 'OTHER', category: 'noise', scope: 'COMMON', location: 'حیاط', title: 'سروصدای کارگاه ساختمانی همسایه بعد از ساعت ۱۰ شب', priority: 'NORMAL', hoursAgo: 80, by: tenant });
+  const damp = await req(1007, { kind: 'REPAIR', category: 'plumbing', scope: 'COMMON', location: 'راهروی طبقهٔ ۱۲', title: 'لکهٔ نم روی سقف راهرو', body: 'از دو روز پیش بزرگ‌تر شده؛ احتمالاً از لوله‌های طبقهٔ ۱۳ است.', priority: 'NORMAL', hoursAgo: 9, by: owner });
+  { const f = seedFile('leak-photo.jpg'); await prisma.requestPhoto.create({ data: { requestId: damp.id, mime: f.mime, bytes: new Uint8Array(f.bytes), sha256: f.sha256, uploadedById: owner, createdAt: new Date(now - 9 * H) } }); }
   const day = 86_400_000;
   await prisma.maintenancePlan.createMany({
     data: [
@@ -328,6 +351,7 @@ async function main() {
   const rep = await prisma.payment.create({ data: {
     buildingId: building.id, unitId: late.id, amountRial: lateSt.amountRial, bankReference: '6037-998812', memo: 'کارت‌به‌کارت از بانک ملی', status: 'PENDING', makerId: lateOwner.id,
     source: 'RESIDENT', paidOn: new Date(now - day), createdAt: new Date(now - 20 * H),
+    ...(() => { const r = seedFile('receipt-1601.jpg'); return { receiptMime: r.mime, receipt: new Uint8Array(r.bytes), receiptSha256: r.sha256 }; })(),
   } });
   const lastEntry = await prisma.journalEntry.findFirst({ where: { buildingId: building.id }, orderBy: { seq: 'desc' }, select: { hash: true } });
   const cl = await prisma.clearance.create({ data: {
@@ -341,7 +365,7 @@ async function main() {
 
   // contracts: one ending soon, a lapsed permit, a policy in force, a renewed pump contract, an ended one
   const ct = async (number: number, d: Record<string, unknown>) => prisma.contract.create({ data: { buildingId: building.id, number, createdById: users.MANAGER, ...d } as never });
-  const pdf = Buffer.from('%PDF-1.4\n% نمونهٔ قرارداد\n');
+  const pdf = seedFile('contract-lift.pdf').bytes;
   const lift = await ct(1, { kind: 'SERVICE', category: 'elevator', title: 'سرویس ماهانهٔ آسانسورها', vendor: 'آسانسور نمونه', vendorPhone: '02188001122', startsOn: new Date(now - 353 * day), endsOn: new Date(now + 12 * day), amountRial: '180000000', cycle: 'MONTH', noticeDays: 30, note: 'دو بازدید در ماه، تعویض قطعه با پیش‌فاکتور جدا، پاسخ اضطراری زیر ۲ ساعت.', docMime: 'application/pdf', doc: new Uint8Array(pdf), docSha256: createHash('sha256').update(pdf).digest('hex'), warnedAt: new Date(now - 18 * day) });
   const permit = await ct(2, { kind: 'LICENSE', category: 'elevator', title: 'گواهی استاندارد آسانسور شمالی', vendor: 'شرکت بازرسی نمونه', endsOn: new Date(now - 3 * day), noticeDays: 60, warnedAt: new Date(now - 63 * day), lapsedAt: new Date(now - 2 * day) });
   await ct(3, { kind: 'INSURANCE', category: 'building', title: 'بیمهٔ آتش‌سوزی و مسئولیت مشاعات', vendor: 'بیمهٔ نمونه', vendorPhone: '02161000000', startsOn: new Date(now - 120 * day), endsOn: new Date(now + 245 * day), amountRial: '420000000', cycle: 'YEAR', noticeDays: 45 });

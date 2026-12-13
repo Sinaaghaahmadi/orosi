@@ -5,6 +5,8 @@ import { TopBar } from '@/components/Shell';
 import { Amount, Card, ErrorNote, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
 import { api, type Statement } from '@/lib/api';
 import { area, faDigits, jalaliDate } from '@/lib/format';
+import { DocStrip } from '@/components/Docs';
+import { statementDocs } from '@/lib/docs';
 
 /** OA-05 Statement detail: every line with its basis and evidence; the closing seal; pay. */
 export default function StatementPage({ params }: { params: Promise<{ id: string }> }) {
@@ -30,9 +32,13 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
               <span className="lbl cardh">ریز شارژ</span>
               <div className="list">
                 {s.lines.map((l, i) => (
-                  <Row key={i} title={l.label} sub={area(l.basis)} trailing={<><Amount rial={l.amountRial} size="table" /><span className="ev">{Array.from({ length: l.evidenceCount }, (_, k) => <i key={k}>سند</i>)}</span></>} />
+                  <div key={i} className="stline">
+                    <Row title={l.label} sub={area(l.basis)} trailing={<Amount rial={l.amountRial} size="table" />} />
+                    {l.docs?.length ? <DocStrip size="sm" items={statementDocs(s.building.id, l.docs)} /> : null}
+                  </div>
                 ))}
               </div>
+              <span className="lbl">اسناد زیر هر قلم، فاکتورها و گزارش‌های هزینه‌هایی است که در {s.period.label} از همان صندوق پرداخت شده است. برای دیدن کامل هر سند رویش بزنید.</span>
             </Card>
             <Card className="sunk">
               <Seal color={s.status === 'PAID' ? 'emerald' : 'ruby'} label={s.status === 'PAID' ? 'پرداخت شد' : 'بسته شد'} text={`بسته‌شده توسط حسابدار${s.period.closedBy ? ` (${s.period.closedBy})` : ''}${s.period.closedAt ? ' · ' + jalaliDate(s.period.closedAt) : ''}`} />

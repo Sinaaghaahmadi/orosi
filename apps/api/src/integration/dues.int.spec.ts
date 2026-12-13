@@ -14,10 +14,10 @@ import { ChargesService } from '../journal/charges.service.js';
 import { JournalService } from '../journal/journal.service.js';
 import { PeriodsService } from '../periods/periods.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { phone } from './phone.js';
 
 const run = !!process.env.DATABASE_URL;
 const tag = () => randomBytes(4).toString('hex');
-const phone = () => `+98912${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
 // a 1x1 PNG
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 

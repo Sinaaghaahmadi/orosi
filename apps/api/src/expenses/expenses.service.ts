@@ -7,6 +7,7 @@ import { JournalService } from '../journal/journal.service.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { faDigits } from '../common/jalali.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { readDoc } from '../common/files.js';
 
 /** Approval policy (D-47/51). Thresholds in rials; configurable per building later. */
 export const BANDS = {
@@ -14,6 +15,9 @@ export const BANDS = {
   B: { maxRial: 100_000_000n * 10n, approvals: 1, approverRoles: ['BOARD'] as const, quotes: 1 }, // ≤ 100M toman
   C: { maxRial: null, approvals: 2, approverRoles: ['BOARD'] as const, quotes: 2 }, // above: 2 of 3 + 2 quotes
 };
+
+/** Evidence with what is known of its file, never the bytes. */
+const EVIDENCE = { include: { file: { select: { mime: true, size: true } } }, orderBy: { createdAt: 'asc' as const } };
 
 const FUND_FA: Record<Fund, string> = { OPERATING: 'جاری', RESERVE: 'ذخیره', SPECIAL: 'ویژه' };
 
@@ -36,7 +40,7 @@ export class ExpensesService {
     const rows = await this.prisma.expense.findMany({
       where: { buildingId, ...(status ? { status } : {}) },
       orderBy: { createdAt: 'desc' },
-      include: { evidence: true, approvals: { include: { approver: { select: { id: true, displayName: true } } } }, maker: { select: { id: true, displayName: true } } },
+      include: { evidence: EVIDENCE, approvals: { include: { approver: { select: { id: true, displayName: true } } } }, maker: { select: { id: true, displayName: true } } },
     });
     return rows.map((e) => this.view(e));
   }
@@ -44,7 +48,7 @@ export class ExpensesService {
   async get(buildingId: string, id: string) {
     const e = await this.prisma.expense.findFirst({
       where: { id, buildingId },
-      include: { evidence: true, approvals: { include: { approver: { select: { id: true, displayName: true } } } }, maker: { select: { id: true, displayName: true } }, entry: { select: { id: true, seq: true, hash: true } } },
+      include: { evidence: EVIDENCE, approvals: { include: { approver: { select: { id: true, displayName: true } } } }, maker: { select: { id: true, displayName: true } }, entry: { select: { id: true, seq: true, hash: true } } },
     });
     if (!e) throw new NotFoundException('هزینه پیدا نشد');
     return this.view(e);
@@ -71,7 +75,7 @@ export class ExpensesService {
     return this.prisma.$transaction(async (tx) => {
       const e = await tx.expense.create({
         data: { buildingId, title: input.title, vendor: input.vendor, category: input.category, fund: input.fund, amountRial: rialToString(amount), band, makerId, evidence: { create: input.evidence } },
-        include: { evidence: true, approvals: true, maker: { select: { id: true, displayName: true } } },
+        include: { evidence: EVIDENCE, approvals: true, maker: { select: { id: true, displayName: true } } },
       });
       await this.audit.record(tx, { buildingId, actorId: makerId, action: 'expense.create', targetType: 'Expense', targetId: e.id, payload: { band, amountRial: rialToString(amount) } });
       // the people who can approve it hear at once; the maker is never one of them
@@ -143,10 +147,35 @@ export class ExpensesService {
     return this.get(buildingId, id);
   }
 
+  /**
+   * The file behind a piece of evidence, uploaded once by whoever recorded the expense (or the manager). Its SHA-256 must
+   * equal the fingerprint declared with the expense, so approvers and residents see exactly what was promised.
+   */
+  async attachFile(buildingId: string, expenseId: string, evidenceId: string, input: { mime: string; dataBase64: string }, userId: string, roles: string[]) {
+    const v = await this.prisma.evidence.findFirst({ where: { id: evidenceId, expenseId, expense: { buildingId } }, include: { expense: { select: { makerId: true } }, file: { select: { evidenceId: true } } } });
+    if (!v) throw new NotFoundException('سند پیدا نشد');
+    if (v.expense.makerId !== userId && !roles.some((r) => r === 'MANAGER' || r === 'ADMIN')) throw new ForbiddenException('فقط ثبت‌کنندهٔ هزینه یا مدیر فایل سند را بارگذاری می‌کند');
+    if (v.file) throw new ConflictException('فایل این سند قبلاً بارگذاری شده است');
+    const doc = readDoc(input);
+    if (doc.sha256 !== v.sha256) throw new BadRequestException('این فایل با اثر انگشت ثبت‌شده برای سند یکی نیست');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.evidenceFile.create({ data: { evidenceId, mime: doc.mime, bytes: new Uint8Array(doc.bytes), size: doc.bytes.length, uploadedById: userId } });
+      await this.audit.record(tx, { buildingId, actorId: userId, action: 'expense.evidence.file', targetType: 'Evidence', targetId: evidenceId, payload: { expenseId, mime: doc.mime, size: doc.bytes.length } });
+    });
+    return this.get(buildingId, expenseId);
+  }
+
+  /** Anyone in the building may see the papers behind its spending, as they may see the spending itself. */
+  async file(buildingId: string, expenseId: string, evidenceId: string) {
+    const f = await this.prisma.evidenceFile.findFirst({ where: { evidenceId, evidence: { expenseId, expense: { buildingId } } }, select: { mime: true, bytes: true } });
+    if (!f) throw new NotFoundException('فایل سند پیدا نشد');
+    return { mime: f.mime, bytes: Buffer.from(f.bytes) };
+  }
+
   private view(e: {
     id: string; title: string; vendor: string | null; category: string; fund: Fund; amountRial: { toString(): string }; band: ExpenseBand; status: string; createdAt: Date;
     maker: { id: string; displayName: string | null };
-    evidence: { id: string; kind: EvidenceKind; sha256: string; createdAt: Date }[];
+    evidence: { id: string; kind: EvidenceKind; sha256: string; fileKey: string; createdAt: Date; file?: { mime: string; size: number } | null }[];
     approvals: { id: string; decision: string; reason: string | null; createdAt: Date; approver?: { id: string; displayName: string | null } }[];
     entry?: { id: string; seq: number; hash: string } | null;
   }) {
@@ -162,10 +191,15 @@ export class ExpensesService {
       status: e.status,
       createdAt: e.createdAt,
       maker: e.maker,
-      evidence: e.evidence.map((v) => ({ id: v.id, kind: v.kind, sha256: v.sha256, createdAt: v.createdAt })),
+      evidence: e.evidence.map((v) => ({ id: v.id, kind: v.kind, sha256: v.sha256, name: fileName(v.fileKey), createdAt: v.createdAt, mime: v.file?.mime ?? null, size: v.file?.size ?? null })),
       approvals: e.approvals.map((a) => ({ id: a.id, decision: a.decision, reason: a.reason, createdAt: a.createdAt, approver: a.approver ?? null })),
       policy: { required: policy.approvals, received: e.approvals.filter((a) => a.decision === 'APPROVED').length, quotesRequired: policy.quotes, approverRoles: policy.approverRoles },
       entry: e.entry ?? null,
     };
   }
+}
+
+/** The name the maker's file had, from the key recorded with the evidence (upload/<name> or seed/<name>). */
+function fileName(key: string): string {
+  return key.replace(/^[a-z]+\//, '').replace(/_+$/, '');
 }

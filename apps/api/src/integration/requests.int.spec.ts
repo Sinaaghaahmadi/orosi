@@ -10,10 +10,10 @@ import { AuditService } from '../common/audit.service.js';
 import type { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RequestsService } from '../requests/requests.service.js';
+import { phone } from './phone.js';
 
 const run = !!process.env.DATABASE_URL;
 const tag = () => randomBytes(4).toString('hex');
-const phone = () => `+98912${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
 const DAY = 86_400_000;
 
 describe.skipIf(!run)('service requests against PostgreSQL', () => {

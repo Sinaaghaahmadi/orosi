@@ -19,10 +19,10 @@ import { JournalService } from '../journal/journal.service.js';
 import { PeriodsService } from '../periods/periods.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { sweepOverdue } from '../statements/statement-status.js';
+import { phone } from './phone.js';
 
 const run = !!process.env.DATABASE_URL;
 const tag = () => randomBytes(4).toString('hex');
-const phone = () => `+98912${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
 const sha = 'a'.repeat(64);
 
 describe.skipIf(!run)('QA fixes against PostgreSQL', () => {

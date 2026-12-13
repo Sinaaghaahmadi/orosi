@@ -1,4 +1,5 @@
 'use client';
+import { DocStrip } from '@/components/Docs';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -83,7 +84,7 @@ function ContractView() {
             {c.noticeDays ? <><dt>یادآوری</dt><dd>{faDigits(c.noticeDays)} روز پیش از پایان{c.warnedAt ? ` · فرستاده شد ${jalaliDate(c.warnedAt)}` : ''}</dd></> : null}
           </dl>
           {c.note ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{c.note}</p> : null}
-          {c.hasDoc ? <a className="btn sec" href={apiUrl(`/buildings/${buildingId}/contracts/${c.id}/doc`)} target="_blank" rel="noreferrer">دیدن سند</a> : null}
+          {c.hasDoc ? <DocStrip items={[{ key: 'doc', src: apiUrl(`/buildings/${buildingId}/contracts/${c.id}/doc`), mime: c.docMime ?? 'application/pdf', label: c.kind === 'LICENSE' ? 'سند پروانه' : c.kind === 'INSURANCE' ? 'بیمه‌نامه' : 'سند قرارداد', sub: c.title }]} /> : null}
         </Card>
 
         {manager && open ? (

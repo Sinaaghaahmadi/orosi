@@ -10,10 +10,10 @@ import { tehranDate, tehranInstant } from '../booking/policy.js';
 import { AuditService } from '../common/audit.service.js';
 import type { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { phone } from './phone.js';
 
 const run = !!process.env.DATABASE_URL;
 const tag = () => randomBytes(4).toString('hex');
-const phone = () => `+98912${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`;
 const DAY = 86_400_000;
 const H = 3600_000;
 const allWeek = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, from: '00:00', to: '24:00', audience: 'ALL' }));

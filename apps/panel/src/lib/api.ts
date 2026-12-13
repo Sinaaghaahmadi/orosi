@@ -45,16 +45,19 @@ export interface BuildingSummary {
 }
 export interface Statement {
   id: string; amountRial: string; dueDate: string; status: 'DUE' | 'PARTIAL' | 'PAID' | 'OVERDUE'; hash: string; issuedAt: string;
-  lines: { label: string; basis: string; amountRial: string; evidenceCount: number }[];
+  lines: { label: string; basis: string; amountRial: string; docs?: StatementDoc[] }[];
   period: { id: string; year: number; month: number; label: string; labelEn: string; closedAt: string | null; publishedAt: string | null; closedBy: string | null };
   unit: { id: string; number: string };
   building: { id: string; name: string; ibanMasked: string | null; bankName: string | null };
 }
 export interface LatticeMonth { year: number; month: number; label: string; labelEn: string; state: 'none' | 'future' | 'open' | 'closing' | 'closed' | 'latest'; periodId: string | null; closedAt: string | null; hash: string | null }
+/** A paper behind a statement line: one piece of evidence of an expense posted that month. */
+export interface StatementDoc { expenseId: string; expenseTitle: string; evidenceId: string; kind: string; mime: string | null }
+
 export interface Expense {
   id: string; title: string; vendor: string | null; category: string; fund: Fund; amountRial: string; band: 'A' | 'B' | 'C'; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'POSTED'; createdAt: string;
   maker: { id: string; displayName: string | null };
-  evidence: { id: string; kind: string; sha256: string }[];
+  evidence: { id: string; kind: string; sha256: string; name: string; mime: string | null; size: number | null }[];
   approvals: { id: string; decision: 'APPROVED' | 'REJECTED'; reason: string | null; createdAt: string; approver: { id: string; displayName: string | null } | null }[];
   policy: { required: number; received: number; quotesRequired: number; approverRoles: readonly string[] };
   entry: { id: string; seq: number; hash: string } | null;
@@ -169,7 +172,7 @@ export interface Contract {
   startsOn: string | null; endsOn: string; daysLeft: number; status: ContractStatus;
   renews: { id: string; number: number } | null; renewedBy: { id: string; number: number } | null;
   // the office only
-  amountRial?: string | null; cycle?: 'MONTH' | 'YEAR' | 'TOTAL' | null; noticeDays?: number; note?: string | null; hasDoc?: boolean;
+  amountRial?: string | null; cycle?: 'MONTH' | 'YEAR' | 'TOTAL' | null; noticeDays?: number; note?: string | null; hasDoc?: boolean; docMime?: string | null;
   endedAt?: string | null; endedReason?: string | null; warnedAt?: string | null; lapsedAt?: string | null; createdAt?: string;
 }
 export interface ContractSummary { active: number; ending: number; lapsed: number; next: { id: string; title: string; daysLeft: number; status: ContractStatus } | null }

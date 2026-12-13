@@ -256,7 +256,7 @@ export class ContractsService {
       renews: c.renews, renewedBy: c.renewedBy,
       vendorPhone: crew ? c.vendorPhone : null,
       ...(office
-        ? { amountRial: c.amountRial?.toString() ?? null, cycle: c.cycle, noticeDays: c.noticeDays, note: c.note, hasDoc: !!c.docMime, endedAt: c.endedAt, endedReason: c.endedReason, warnedAt: c.warnedAt, lapsedAt: c.lapsedAt, createdAt: c.createdAt }
+        ? { amountRial: c.amountRial?.toString() ?? null, cycle: c.cycle, noticeDays: c.noticeDays, note: c.note, hasDoc: !!c.docMime, docMime: c.docMime, endedAt: c.endedAt, endedReason: c.endedReason, warnedAt: c.warnedAt, lapsedAt: c.lapsedAt, createdAt: c.createdAt }
         : {}),
     };
   }
