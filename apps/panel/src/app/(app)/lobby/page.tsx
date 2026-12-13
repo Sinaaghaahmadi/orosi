@@ -59,9 +59,10 @@ function Desk() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
+        <Link className="btn sec" href="/parking">پارکینگ: پلاک و جای مهمان</Link>
         <div className="grid2">
-          <Link className="btn sec" href="/parking">پارکینگ: پلاک و جای مهمان</Link>
-          <Link className="btn sec" href="/renovation">بازسازی: اکیپ‌های امروز</Link>
+          <Link className="btn sec" href="/keys">کلید امانتی</Link>
+          <Link className="btn sec" href="/renovation">بازسازی: اکیپ‌ها</Link>
         </div>
 
         {d ? (

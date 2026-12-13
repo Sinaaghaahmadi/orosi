@@ -49,6 +49,8 @@ model User {
   parkingAlerts    ParkingAlert[]
   permitsRequested RenovationPermit[] @relation("PermitRequester")
   permitsDecided   RenovationPermit[] @relation("PermitDecider")
+  keysLeft         KeyDeposit[]       @relation("KeyOwner")
+  keysHandled      KeyDeposit[]       @relation("KeyDesk")
   shiftNotes       ShiftNote[]
   packagesLogged   Package[]   @relation("PackageReceiver")
   visitsCreated    Visit[]     @relation("VisitCreator")
@@ -102,6 +104,7 @@ model Building {
   holds       ParkingHold[]
   alerts      ParkingAlert[]
   renovations RenovationPermit[]
+  keys        KeyDeposit[]
   shiftNotes  ShiftNote[]
   packages    Package[]
   visits      Visit[]
@@ -137,6 +140,7 @@ model Unit {
   holds      ParkingHold[]
   alertsAbout ParkingAlert[]
   renovations RenovationPermit[]
+  keys       KeyDeposit[]
 
   @@unique([buildingId, number])
 }
@@ -1153,4 +1157,58 @@ model RenovationPermit {
   @@unique([buildingId, number])
   @@index([buildingId, status])
   @@index([unitId])
+}
+
+// ---------- keys left at the desk («کلید امانتی») ----------
+
+enum KeyKind {
+  /// left for one named person (cleaner, guest, a technician) to collect
+  HANDOFF
+  /// a spare kept at the desk for the unit itself (locked out, emergencies)
+  SPARE
+}
+
+enum KeyStatus {
+  /// the unit said it is bringing the key; not at the desk yet
+  EXPECTED
+  HELD
+  GIVEN
+  CANCELED
+}
+
+/// A key in the desk's cabinet. The desk never sees the code: whoever collects it says it, as with packages.
+model KeyDeposit {
+  id           String    @id @default(cuid())
+  buildingId   String
+  building     Building  @relation(fields: [buildingId], references: [id])
+  unitId       String
+  unit         Unit      @relation(fields: [unitId], references: [id])
+  number       Int
+  kind         KeyKind
+  /// «کلید در اصلی و پارکینگ»
+  label        String
+  forName      String?
+  forPhone     String?
+  /// after this a handoff key is handed out only once the unit is asked again
+  validUntil   DateTime?
+  code         String
+  /// hook or box in the cabinet
+  slot         String?
+  status       KeyStatus @default(EXPECTED)
+  /// wrong codes said at the desk; after five the code no longer works
+  tries        Int       @default(0)
+  createdById  String
+  createdBy    User      @relation("KeyOwner", fields: [createdById], references: [id])
+  receivedAt   DateTime?
+  givenAt      DateTime?
+  givenTo      String?
+  /// set when the desk hands it over without the code, with why
+  override     String?
+  handledById  String?
+  handledBy    User?     @relation("KeyDesk", fields: [handledById], references: [id])
+  createdAt    DateTime  @default(now())
+
+  @@unique([buildingId, number])
+  @@index([buildingId, status])
+  @@index([unitId, status])
 }

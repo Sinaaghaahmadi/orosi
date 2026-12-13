@@ -341,3 +341,7 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 .plate-in{align-items:end}
 .wk.days{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
 .plate-in>*{min-width:0} .plate-in input,.plate-in select{width:100%; min-width:0}
+/* «کلید امانتی» */
+.keycard{display:grid; gap:8px; padding:12px 0; border-bottom:1px solid var(--line)} .keycard:last-child{border-bottom:0}
+.keycode{display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border:1px dashed var(--gold); border-radius:12px}
+.keycode b{font-size:1.5rem; letter-spacing:.12em; font-variant-numeric:tabular-nums}
