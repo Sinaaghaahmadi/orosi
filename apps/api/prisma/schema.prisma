@@ -47,6 +47,8 @@ model User {
   vehicles         Vehicle[]
   parkingHolds     ParkingHold[]
   parkingAlerts    ParkingAlert[]
+  permitsRequested RenovationPermit[] @relation("PermitRequester")
+  permitsDecided   RenovationPermit[] @relation("PermitDecider")
   shiftNotes       ShiftNote[]
   packagesLogged   Package[]   @relation("PackageReceiver")
   visitsCreated    Visit[]     @relation("VisitCreator")
@@ -99,6 +101,7 @@ model Building {
   vehicles    Vehicle[]
   holds       ParkingHold[]
   alerts      ParkingAlert[]
+  renovations RenovationPermit[]
   shiftNotes  ShiftNote[]
   packages    Package[]
   visits      Visit[]
@@ -133,6 +136,7 @@ model Unit {
   vehicles   Vehicle[]
   holds      ParkingHold[]
   alertsAbout ParkingAlert[]
+  renovations RenovationPermit[]
 
   @@unique([buildingId, number])
 }
@@ -1101,4 +1105,52 @@ model ParkingAlert {
   createdAt  DateTime  @default(now())
 
   @@index([buildingId, createdAt])
+}
+
+// ---------- renovation permits («مجوز بازسازی») ----------
+
+enum PermitStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  CANCELED
+  /// the work is finished and the permit closed
+  DONE
+}
+
+/// A unit asks to renovate; the office approves with conditions; the desk lets the crew in; neighbours are told.
+model RenovationPermit {
+  id              String       @id @default(cuid())
+  buildingId      String
+  building        Building     @relation(fields: [buildingId], references: [id])
+  unitId          String
+  unit            Unit         @relation(fields: [unitId], references: [id])
+  number          Int
+  /// DEMOLITION, PLUMBING, ELECTRICAL, FLOORING, KITCHEN_BATH, WINDOWS, PAINT, OTHER
+  scope           String[]
+  description     String
+  contractor      String?
+  contractorPhone String?
+  /// people on the crew on a usual day, for the desk
+  crew            Int?
+  startsOn        DateTime
+  endsOn          DateTime
+  /// daily hours, "08:00".."17:00" Tehran time
+  hoursFrom       String
+  hoursTo         String
+  status          PermitStatus @default(REQUESTED)
+  /// what the office asks of the unit (debris, elevator padding, deposit)
+  conditions      String?
+  reason          String?
+  requestedById   String
+  requestedBy     User         @relation("PermitRequester", fields: [requestedById], references: [id])
+  decidedById     String?
+  decidedBy       User?        @relation("PermitDecider", fields: [decidedById], references: [id])
+  decidedAt       DateTime?
+  doneAt          DateTime?
+  createdAt       DateTime     @default(now())
+
+  @@unique([buildingId, number])
+  @@index([buildingId, status])
+  @@index([unitId])
 }

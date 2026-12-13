@@ -19,6 +19,7 @@ import { PollsModule } from './polls/polls.module.js';
 import { DuesModule } from './dues/dues.module.js';
 import { ContractsModule } from './contracts/contracts.module.js';
 import { ParkingModule } from './parking/parking.module.js';
+import { RenovationModule } from './renovation/renovation.module.js';
 import { StatementsModule } from './statements/statements.module.js';
 
 @Module({
@@ -40,6 +41,7 @@ import { StatementsModule } from './statements/statements.module.js';
     DuesModule,
     ContractsModule,
     ParkingModule,
+    RenovationModule,
     HealthModule,
   ],
   providers: [
