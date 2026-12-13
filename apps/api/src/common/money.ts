@@ -48,3 +48,9 @@ export function allocateByWeight(total: Rial, weights: bigint[]): Rial[] {
   }
   return shares;
 }
+
+/** Rial → "۴٬۸۵۰٬۰۰۰" toman with Persian digits and separators, for messages. */
+export function tomanFa(v: Rial | { toString(): string }): string {
+  const t = BigInt(v.toString()) / 10n;
+  return t.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '٬').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+}

@@ -393,3 +393,10 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 .kv dt .lamp{margin-inline-end:4px; vertical-align:middle}
 @media (prefers-reduced-motion: reduce){ .lamp{animation:none !important} }
 .lightstrip{text-decoration:none; color:inherit} .lightstrip:hover{border-color:var(--gold)} .lightstrip .strip{display:flex; flex-wrap:wrap; gap:5px} .lightstrip .strip > span{display:inline-flex; gap:2px; padding:3px 3px; border-radius:8px 8px 2px 2px; background:#12152f; border:1px solid var(--line)} .lightstrip .lamp{width:7px; height:7px}
+/* inbox history */
+.filters.scroll{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin-inline:-4px; padding-inline:4px} .filters.scroll::-webkit-scrollbar{display:none} .filters.scroll button{flex:none}
+.filters .cnt{display:inline-grid; place-items:center; min-width:20px; height:20px; margin-inline-start:6px; padding-inline:5px; border-radius:999px; background:var(--crit); color:#fff; font-size:.6875rem; font-weight:700}
+button.row.note{font:inherit} .row.note.urgent .t{color:var(--gold2)} .row.note .go{color:var(--text3, var(--text2)); font-size:1.25rem; line-height:1; margin-top:6px}
+.notebody{margin:0; line-height:1.9; white-space:pre-line}
+:target{scroll-margin-top:96px}
+.flash{animation:flash 1.8s ease-out 1} @keyframes flash{0%{box-shadow:0 0 0 3px var(--gold)} 100%{box-shadow:0 0 0 0 transparent}}

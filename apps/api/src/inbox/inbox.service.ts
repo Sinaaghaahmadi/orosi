@@ -6,6 +6,22 @@ import { PrismaService } from '../prisma/prisma.service.js';
 type Db = Prisma.TransactionClient | PrismaService;
 const OFF = 210 * 60_000;
 
+/** Sections of the inbox, by message kind. A kind not listed falls under «ساختمان». */
+export const SECTIONS = {
+  money: ['payment', 'debt', 'clearance', 'statement', 'expense', 'report'],
+  service: ['request', 'job', 'incident'],
+  lobby: ['package', 'visit', 'visit-ask', 'visit-answer', 'key'],
+  building: ['notice', 'poll', 'booking', 'renovation', 'parking', 'contract', 'member'],
+} as const satisfies Record<string, readonly string[]>;
+export type Section = keyof typeof SECTIONS;
+export const sectionOf = (kind: string): Section => ((Object.keys(SECTIONS) as Section[]).find((k) => (SECTIONS[k] as readonly string[]).includes(kind)) ?? 'building');
+
+/** «ساختمان» also holds every kind no other section claims, so nothing falls out of the filters. */
+function kindFilter(section: Section): Prisma.StringFilter<'Notification'> {
+  if (section !== 'building') return { in: [...SECTIONS[section]] };
+  return { notIn: (['money', 'service', 'lobby'] as const).flatMap((k) => [...SECTIONS[k]]) };
+}
+
 export interface Message {
   kind: string;
   title: string;
@@ -90,12 +106,43 @@ export class InboxService {
     return out;
   }
 
-  async list(buildingId: string, userId: string) {
-    const [items, unread] = await Promise.all([
-      this.prisma.notification.findMany({ where: { buildingId, userId }, orderBy: { createdAt: 'desc' }, take: 60 }),
+  /**
+   * The history: newest first, a page at a time (cursor = the last item's id), filtered by section, unread or urgent.
+   * Counts per section come with every page so the filter chips can show them.
+   */
+  async list(buildingId: string, userId: string, q: { section?: Section; unread?: boolean; urgent?: boolean; before?: string; take?: number } = {}) {
+    const take = Math.min(Math.max(q.take ?? 30, 1), 100);
+    const where: Prisma.NotificationWhereInput = {
+      buildingId, userId,
+      ...(q.section ? { kind: kindFilter(q.section) } : {}),
+      ...(q.unread ? { readAt: null } : {}),
+      ...(q.urgent ? { urgent: true } : {}),
+    };
+    let cursor: Prisma.NotificationWhereInput = {};
+    if (q.before) {
+      const c = await this.prisma.notification.findFirst({ where: { id: q.before, userId }, select: { createdAt: true, id: true } });
+      if (c) cursor = { OR: [{ createdAt: { lt: c.createdAt } }, { createdAt: c.createdAt, id: { lt: c.id } }] };
+    }
+    const [rows, unread, byKind, unreadByKind] = await Promise.all([
+      this.prisma.notification.findMany({ where: { AND: [where, cursor] }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: take + 1 }),
       this.prisma.notification.count({ where: { buildingId, userId, readAt: null } }),
+      this.prisma.notification.groupBy({ by: ['kind'], where: { buildingId, userId }, _count: true }),
+      this.prisma.notification.groupBy({ by: ['kind'], where: { buildingId, userId, readAt: null }, _count: true }),
     ]);
-    return { unread, items };
+    const sections = Object.fromEntries((Object.keys(SECTIONS) as Section[]).map((k) => [k, {
+      total: byKind.filter((x) => sectionOf(x.kind) === k).reduce((a, x) => a + x._count, 0),
+      unread: unreadByKind.filter((x) => sectionOf(x.kind) === k).reduce((a, x) => a + x._count, 0),
+    }]));
+    const items = rows.slice(0, take).map((n) => ({ ...n, section: sectionOf(n.kind) }));
+    return { unread, items, sections, next: rows.length > take ? items[items.length - 1].id : null };
+  }
+
+  /** One message, in full; opening it reads it. */
+  async get(buildingId: string, userId: string, id: string) {
+    const n = await this.prisma.notification.findFirst({ where: { id, buildingId, userId } });
+    if (!n) return null;
+    if (!n.readAt) await this.prisma.notification.update({ where: { id }, data: { readAt: new Date() } });
+    return { ...n, section: sectionOf(n.kind), wasUnread: !n.readAt };
   }
 
   count(buildingId: string, userId: string) {

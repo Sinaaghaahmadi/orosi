@@ -306,7 +306,7 @@ export class LobbyService {
     if (!units.length) throw new BadRequestException('واحدی با این انتخاب پیدا نشد');
     const n = await this.prisma.notice.create({ data: { buildingId, authorId: userId, title: input.title.trim(), body: input.body?.trim() || null, audience: input.audience as unknown as Prisma.InputJsonValue, urgent: !!input.urgent } });
     const sent = await this.inbox.toUnits(buildingId, units.map((u) => u.id), {
-      kind: 'notice', urgent: !!input.urgent, refType: 'notice', refId: n.id, link: '/inbox', title: n.title, body: n.body,
+      kind: 'notice', urgent: !!input.urgent, refType: 'notice', refId: n.id, title: n.title, body: n.body,
       ...(input.urgent ? { sms: `اُرُسی: ${n.title}` } : {}),
     });
     await this.prisma.notice.update({ where: { id: n.id }, data: { recipients: sent } });
