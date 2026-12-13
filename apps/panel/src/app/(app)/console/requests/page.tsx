@@ -19,7 +19,7 @@ export default function CareDeskPage() {
 }
 
 function Desk() {
-  const { buildingId, me, roles, worker, crewOnly } = useSession();
+  const { buildingId, me, roles, worker, crewOnly, loading, isStaff, atDesk } = useSession();
   // the person on the job opens on their own jobs
   const [view, setView] = useState<View>(worker && !roles.some((r) => r === 'MANAGER' || r === 'BOARD') ? 'me' : 'open');
   const [open, setOpen] = useState<ServiceRequest[] | null>(null);
@@ -52,7 +52,7 @@ function Desk() {
 
   return (
     <>
-      <TopBar title={crewOnly ? "کارها" : "میز رسیدگی"} sub="خرابی، تعمیر، نظافت" back={crewOnly ? undefined : "/console"} />
+      <TopBar title={crewOnly ? "کارها" : "میز رسیدگی"} sub="خرابی، تعمیر، نظافت" back={loading ? undefined : isStaff ? "/console" : atDesk ? "/lobby" : undefined} />
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {stats ? (

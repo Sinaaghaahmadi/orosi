@@ -41,3 +41,13 @@ describe('booking policy', () => {
     expect(fits('EXCLUSIVE', 40, { people: 1, bookings: 1 }, 1)).toBe(false);
   });
 });
+
+describe('who runs the booking desk', () => {
+  it('lets the lobby run the day, as the panel\'s تالار tab promises', async () => {
+    const { atDesk, canManage } = await import('./policy.js');
+    expect(atDesk(['LOBBY'])).toBe(true);
+    expect(atDesk(['STAFF'])).toBe(true);
+    expect(atDesk(['OWNER'])).toBe(false);
+    expect(canManage(['LOBBY'])).toBe(false);
+  });
+});

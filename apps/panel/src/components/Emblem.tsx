@@ -19,10 +19,17 @@ export function Mark({ className }: { className?: string }) {
   );
 }
 
+/** Six glass colours per entrance: the same window, its glass a little different for each door. */
+export const GLASS = {
+  home: ['#a3172f', '#1ba7a8', '#2546b0', '#e3a628', '#0f7c63', '#6e1f5a'],
+  office: ['#e3a628', '#2546b0', '#0f7c63', '#a3172f', '#1d3a8a', '#b8862a'],
+  desk: ['#1ba7a8', '#0f7c63', '#2546b0', '#e3a628', '#17606b', '#3f8f6e'],
+  crew: ['#c8611f', '#a3172f', '#e3a628', '#6e1f5a', '#8a3d17', '#2546b0'],
+} as const;
+
 /** A small jewel-glass window, for the sign-in and offline screens. */
-export function GlassWindow({ className }: { className?: string }) {
+export function GlassWindow({ className, glass = GLASS.home }: { className?: string; glass?: readonly string[] }) {
   const clip = useId();
-  const glass = ['#a3172f', '#1ba7a8', '#2546b0', '#e3a628', '#0f7c63', '#6e1f5a'];
   return (
     <svg className={className} viewBox="0 0 120 164" aria-hidden="true">
       <clipPath id={clip}>

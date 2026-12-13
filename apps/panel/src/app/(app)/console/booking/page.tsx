@@ -12,11 +12,11 @@ import { useSession } from '@/lib/session';
 
 /** MB-01 «تالار» desk: today's sessions to check in, requests to approve, deposits to inspect, and 30-day use. */
 export default function BookingDeskPage() {
-  return <StaffGate roles={['MANAGER', 'BOARD', 'STAFF']} title="میز تالار"><Desk /></StaffGate>;
+  return <StaffGate roles={['MANAGER', 'BOARD', 'STAFF', 'LOBBY']} title="میز تالار"><Desk /></StaffGate>;
 }
 
 function Desk() {
-  const { buildingId, roles, crewOnly } = useSession();
+  const { buildingId, roles, loading, isStaff, atDesk } = useSession();
   const [plus, setPlus] = useState(0);
   const [data, setData] = useState<BookingDesk | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +30,7 @@ function Desk() {
 
   return (
     <>
-      <TopBar title="میز تالار" sub="رزرو فضاهای مشترک" back={crewOnly ? undefined : "/console"} />
+      <TopBar title="میز تالار" sub="رزرو فضاهای مشترک" back={loading ? undefined : isStaff ? "/console" : atDesk ? "/lobby" : undefined} />
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {d ? (

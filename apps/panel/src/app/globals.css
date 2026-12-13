@@ -400,3 +400,16 @@ button.row.note{font:inherit} .row.note.urgent .t{color:var(--gold2)} .row.note 
 .notebody{margin:0; line-height:1.9; white-space:pre-line}
 :target{scroll-margin-top:96px}
 .flash{animation:flash 1.8s ease-out 1} @keyframes flash{0%{box-shadow:0 0 0 3px var(--gold)} 100%{box-shadow:0 0 0 0 transparent}}
+/* four doors, one sign-in: kin, not twins */
+.doors{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; max-width:360px}
+.door{display:grid; gap:2px; justify-items:center; padding:16px 6px 10px; border:1px solid var(--line); background:linear-gradient(170deg,color-mix(in srgb,var(--dc) 22%,#0d1030),#0d1030); color:var(--text); cursor:pointer; text-align:center; transition:border-color .2s,transform .2s,box-shadow .2s; border-radius:40px 40px 8px 8px}
+.door b{font-family:var(--font-head); font-size:1rem; color:var(--gold2); line-height:1.9} .door small{font-size:.6875rem; color:var(--text2); line-height:1.5}
+.door.d-home{--dc:#a3172f} .door.d-office{--dc:#e3a628; border-radius:50% 50% 8px 8px/36px 36px 8px 8px} .door.d-desk{--dc:#1ba7a8; border-radius:14px 14px 8px 8px} .door.d-crew{--dc:#c8611f; border-radius:26px 26px 8px 8px/40px 40px 8px 8px}
+.door[aria-selected="true"]{border-color:var(--dc); box-shadow:0 0 0 1px var(--dc),0 14px 30px -16px var(--dc); transform:translateY(-2px)}
+.doortag{margin:0; font-size:.875rem; color:var(--text2); text-align:center}
+.signin.door-office::after{background:radial-gradient(40% 16% at 28% 33%,rgba(227,166,40,.34),transparent),radial-gradient(40% 16% at 72% 33%,rgba(37,70,176,.36),transparent),radial-gradient(40% 14% at 50% 38%,rgba(15,124,99,.26),transparent)}
+.signin.door-desk::after{background:radial-gradient(40% 16% at 28% 33%,rgba(27,167,168,.38),transparent),radial-gradient(40% 16% at 72% 33%,rgba(15,124,99,.34),transparent),radial-gradient(40% 14% at 50% 38%,rgba(37,70,176,.26),transparent)}
+.signin.door-crew::after{background:radial-gradient(40% 16% at 28% 33%,rgba(200,97,31,.38),transparent),radial-gradient(40% 16% at 72% 33%,rgba(163,23,47,.32),transparent),radial-gradient(40% 14% at 50% 38%,rgba(227,166,40,.28),transparent)}
+.signin.door-office .med{filter:drop-shadow(0 20px 30px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(227,166,40,.35))}
+.signin.door-desk .med{filter:drop-shadow(0 20px 30px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(27,167,168,.35))}
+.signin.door-crew .med{filter:drop-shadow(0 20px 30px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(200,97,31,.35))}

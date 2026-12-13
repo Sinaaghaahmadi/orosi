@@ -131,7 +131,7 @@ export class BookingController {
   }
 
   @Get('bookings/desk')
-  @Roles('MANAGER', 'BOARD', 'STAFF')
+  @Roles('MANAGER', 'BOARD', 'STAFF', 'LOBBY')
   desk(@Param('buildingId') b: string, @Query('date') date: string | undefined, @CurrentRoles() roles: Role[]) {
     return this.booking.desk(b, roles, date);
   }
@@ -153,13 +153,13 @@ export class BookingController {
   }
 
   @Post('bookings/:id/attend')
-  @Roles('MANAGER', 'BOARD', 'STAFF')
+  @Roles('MANAGER', 'BOARD', 'STAFF', 'LOBBY')
   attend(@Param('buildingId') b: string, @Param('id') id: string, @Body() dto: AttendDto, @CurrentUser() u: SessionUser, @CurrentRoles() roles: Role[]) {
     return this.booking.attend(b, id, dto.present, u.id, roles);
   }
 
   @Post('bookings/:id/inspect')
-  @Roles('MANAGER', 'BOARD', 'STAFF')
+  @Roles('MANAGER', 'BOARD', 'STAFF', 'LOBBY')
   inspect(@Param('buildingId') b: string, @Param('id') id: string, @Body() dto: InspectDto, @CurrentUser() u: SessionUser, @CurrentRoles() roles: Role[]) {
     return this.booking.inspect(b, id, dto.ok, dto.note, u.id, roles);
   }
