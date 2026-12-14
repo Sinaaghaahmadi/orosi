@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { otpCode, sha256 } from '../common/hash.js';
 import { normalizePhone } from '../common/phone.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { fixedCodeAllowed } from './demo-code.js';
 import { SmsService } from './sms.service.js';
 
 export interface SessionUser {
@@ -56,9 +57,17 @@ export class AuthService {
       throw new HttpException('کد قبلی هنوز معتبر است', 429);
     }
 
-    // DEMO_MODE=true (Vercel demo only) lets the fixed OTP_DEV_CODE work in a production build. Never set it on a real deployment.
-    const fixedCodeAllowed = process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true';
-    const code = process.env.OTP_DEV_CODE && fixedCodeAllowed ? process.env.OTP_DEV_CODE : otpCode(6);
+    // DEMO_MODE=true lets the fixed OTP_DEV_CODE work in a production build, but only for accounts of sandbox
+    // buildings (sample `demo-…` buildings and Example Tower); everyone else gets a random code (see demo-code.ts)
+    let fixed = false;
+    if (process.env.OTP_DEV_CODE) {
+      const slugs = [
+        ...(user ? await this.prisma.membership.findMany({ where: { userId: user.id }, select: { building: { select: { slug: true } } } }) : []),
+        ...(await this.prisma.invite.findMany({ where: { phone, usedAt: null, expiresAt: { gt: new Date() } }, select: { building: { select: { slug: true } } } })),
+      ].map((m) => m.building.slug);
+      fixed = fixedCodeAllowed(process.env, slugs);
+    }
+    const code = fixed ? process.env.OTP_DEV_CODE! : otpCode(6);
     await this.prisma.otpCode.create({
       data: { phone, codeHash: sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + OTP_TTL_MS), ip: ip ?? null },
     });
