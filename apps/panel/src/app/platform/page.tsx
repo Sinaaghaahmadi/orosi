@@ -6,7 +6,7 @@ import './desk.css';
 
 type Person={id:string;phone:string;contact:string;displayName:string|null;createdAt:string;lastSeenAt:string|null;memberships:{buildingId:string;role:string;unit:{number:string}|null}[]};
 type Building={id:string;slug:string;name:string;createdAt:string;units:{id:string;number:string;floor:number;block:string|null;areaM2:string}[]};
-type Data={plans:Plan[];flows:{debitRial:string;creditRial:string;entry:{createdAt:string;buildingId:string}}[];people:Person[];buildings:Building[];balances:{id:string;fund:string;amount:string}[];activity:{buildingId:string;action:string;_count:number}[];events:{userId:string;region:string|null;createdAt:string}[];devices:number;ms:number;analytics:boolean;push:boolean};
+type Data={username:string;plans:Plan[];flows:{debitRial:string;creditRial:string;entry:{createdAt:string;buildingId:string}}[];people:Person[];buildings:Building[];balances:{id:string;fund:string;amount:string}[];activity:{buildingId:string;action:string;_count:number}[];events:{userId:string;region:string|null;createdAt:string}[];devices:number;ms:number;analytics:boolean;push:boolean};
 const roles:Record<string,string>={OWNER:'مالک',TENANT:'مستأجر',PROXY:'وکیل',BOARD:'هیئت‌مدیره',MANAGER:'مدیر',ACCOUNTANT:'حسابدار',STAFF:'خدمات',ADMIN:'ادمین',LOBBY:'لابی',TECHNICIAN:'تکنسین'};
 const names='مرکزی|گیلان|مازندران|آذربایجان شرقی|آذربایجان غربی|کرمانشاه|خوزستان|فارس|کرمان|خراسان رضوی|اصفهان|سیستان و بلوچستان|کردستان|همدان|چهارمحال و بختیاری|لرستان|ایلام|کهگیلویه و بویراحمد|بوشهر|زنجان|سمنان|یزد|هرمزگان|تهران|اردبیل|قم|قزوین|گلستان|خراسان شمالی|خراسان جنوبی|البرز'.split('|');
 const points=[[127,133],[113,65],[196,85],[52,46],[27,53],[64,135],[103,197],[186,249],[258,239],[340,104],[166,171],[344,270],[65,108],[99,127],[133,190],[97,155],[63,158],[139,216],[156,258],[87,85],[238,113],[223,191],[256,296],[170,108],[84,42],[151,130],[126,97],[245,72],[302,67],[320,174],[151,100]];
@@ -175,10 +175,27 @@ export default function Desk(){
   const descriptions=['حساب‌های ساخته‌شده در هر روز، مستقل از تاریخ افزودن به ساختمان','زمان آخرین حضور اعضا در کل سامانه. توزیع آخرین حضور، شمارش کاربران فعال تاریخی نیست.','مانده بانک تا انتهای هر روز بر مبنای تاریخ ثبت سند، به ریال','زمان خواندن اطلاعات در سرور در هر بار تازه‌سازی همین نشست','ورودهای ثبت‌شده اعضا در کل سامانه به وقت تهران. ثبت از زمان فعال‌سازی شروع شده است.','تعداد تجمعی ساختمان‌های فعلی بر مبنای تاریخ ایجاد'];
   return <main className="desk">
     <aside><Mark className="seal"/><h2>اُرُسی • مدیریت کل</h2>{tabs.map((_,i)=>menu(i))}
+    <button aria-pressed={tab===6} onClick={()=>nav(6)}>تغییر اطلاعات ورود</button>
     <button onClick={()=>run(refresh)}>تازه‌سازی</button><button onClick={()=>run(async()=>{await call('logout',{});set(null);nav(0)})}>خروج امن</button></aside>
-    <section><small>مرکز مدیریت  /  {tabs[tab]}  {building&&' / '+building.name}</small>
-    <h1>{building?.name||tabs[tab]} <Info text={['برای مشاهده روند، مقدار شاخص را انتخاب کنید.','روی ساختمان بزنید و اطلاعات واحدها، اسناد و سابقه را ببینید.','نام، تلفن، نقش یا ساختمان را محدود کنید. تغییر تماس شماره ورود را عوض نمی‌کند.','مکان برآورد استان شبکه است و ممکن است با محل سکونت فرق کند.','اعلان در صندوق ثبت می‌شود. پوش به اجازه دستگاه نیاز دارد.','زمان پاسخ مربوط به خواندن داده است و تأخیر شبکه را شامل نمی‌شود.'][tab]}/></h1><output role="status">{busy?'در حال پردازش…':note}</output>
+    <section><small>مرکز مدیریت  /  {(tabs[tab]||'امنیت حساب')}  {building&&' / '+building.name}</small>
+    <h1>{building?.name||(tabs[tab]||'امنیت حساب')} <Info text={['برای مشاهده روند، مقدار شاخص را انتخاب کنید.','روی ساختمان بزنید و اطلاعات واحدها، اسناد و سابقه را ببینید.','نام، تلفن، نقش یا ساختمان را محدود کنید. تغییر تماس شماره ورود را عوض نمی‌کند.','مکان برآورد استان شبکه است و ممکن است با محل سکونت فرق کند.','اعلان در صندوق ثبت می‌شود. پوش به اجازه دستگاه نیاز دارد.','زمان پاسخ مربوط به خواندن داده است و تأخیر شبکه را شامل نمی‌شود.','پس از ذخیره دوباره وارد شوید.'][tab]}/></h1><output role="status">{busy?'در حال پردازش…':note}</output>
     {building&&<div className="tools"><button onClick={()=>nav(1)}>همه ساختمان‌ها</button>{[1,2,3,4].map(i=><button key={i} onClick={()=>nav(i,id)}>{i===1?'جزئیات':tabs[i]}</button>)}<button onClick={()=>edit(building)}>ویرایش نام</button></div>}
+    {tab===6&&<form className="card" onSubmit={e=>{
+      e.preventDefault();const f=new FormData(e.currentTarget);
+      if(f.get('next')!==f.get('confirm'))return say('تکرار گذرواژه یکسان نیست');
+      void run(async()=>{
+        await call('credentials',{username:f.get('username'),current:f.get('current'),next:f.get('next')});
+        set(null);nav(0);say('اطلاعات تغییر کرد. با اطلاعات جدید وارد شوید.');
+      });
+    }}>
+    <Heading title="تغییر اطلاعات ورود" help="این تغییر فقط روی مدیر کل اثر دارد. همه نشست‌های مدیر کل بسته می‌شوند."/>
+    <label>نام کاربری<input dir="ltr" name="username" required autoComplete="username" defaultValue={d.username} minLength={3} maxLength={48}/></label>
+    <small>۳ تا ۴۸ نویسه شامل حروف انگلیسی، عدد، نقطه، خط تیره و زیرخط</small>
+    <label>گذرواژه فعلی<input dir="ltr" name="current" required type="password" autoComplete="current-password"/></label>
+    <label>گذرواژه جدید<input dir="ltr" name="next" required type="password" autoComplete="new-password" minLength={12} maxLength={256}/></label>
+    <small>حداقل ۱۲ نویسه و متفاوت از گذرواژه فعلی</small>
+    <label>تکرار گذرواژه جدید<input dir="ltr" name="confirm" required type="password" autoComplete="new-password" minLength={12}/></label>
+    <button className="btn" disabled={busy}>ذخیره و خروج از همه دستگاه‌ها</button></form>}
     {(tab===0||building&&tab===1)&&<div className="tiles">{[
       ['جذب • حساب جدید در ۳۰ روز',fmt(scoped.filter(u=>current(u.createdAt)).length),2],
       ['اعضای فعال در سامانه • ۳۰ روز',fmt(scoped.filter(active).length)+' از '+fmt(scoped.length),2],
