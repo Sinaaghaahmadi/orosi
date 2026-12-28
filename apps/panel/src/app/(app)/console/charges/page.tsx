@@ -118,7 +118,7 @@ function IssueCharges() {
             <div className="field num">
               <label htmlFor="op">جمع هزینه‌های جاری این ماه (تومان)</label>
               <input id="op" inputMode="numeric" value={operating} onChange={(e) => { setOperating(e.target.value); setPreview(null); setConfirm(false); }} placeholder="مثلاً ۲۵۰۰۰۰۰۰۰" />
-              <span className="hint">به نسبت متراژ بین واحدها تقسیم می‌شود.{operatingRial ? ` ${toman(operatingRial)} تومان` : ''}</span>
+              <span className="hint">طبق معیار یا ترکیب معیارهای انتخاب‌شده بین واحدها تقسیم می‌شود.{operatingRial ? ` ${toman(operatingRial)} تومان` : ''}</span>
             </div>
             <div className="field num">
               <label htmlFor="rs">سهم صندوق ذخیره برای هر واحد (تومان)</label>
