@@ -17,5 +17,6 @@ if [ "$VERCEL_ENV" = "preview" ] && [ "$PLATFORM_QA" = "isolated" ]; then
   pnpm exec prisma db push
   pnpm exec tsx prisma/seed.ts
   pnpm exec tsx prisma/seed-samples.ts
+  pnpm exec tsx scripts/qa-smoke.ts
 fi
 pnpm exec nest build
