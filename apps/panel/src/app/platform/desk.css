@@ -1,0 +1,19 @@
+.shell:has(.desk){max-width:1440px;overflow:visible}
+.desk{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;padding:26px;line-height:1.9}
+.desk aside,.desk .gate,.desk form{display:flex;flex-direction:column;gap:10px}
+.desk aside{align-self:start;position:sticky;top:18px}
+.desk h1,.desk h2,.desk strong{color:var(--gold2);font-family:var(--font-head);margin:12px 0}
+.desk h2{font-size:1.15rem}.desk strong{display:block;font-size:1.45rem}
+.desk .seal{width:46px;height:62px;color:var(--gold)}
+.desk .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin:18px 0}
+.desk button,.desk summary,.desk circle{cursor:pointer}
+.desk button:not(.btn),.desk input,.desk select{padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#101633;text-align:start}
+.desk button:hover,.desk button[aria-pressed=true]{border-color:var(--gold);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--gold)}
+.desk .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:12px}
+.desk progress,.desk label input,.desk .person{display:block;width:100%;margin:8px 0;accent-color:#29b3ac}
+.desk small{color:var(--text2)}.desk output{color:var(--gold2);display:block}
+.desk .heat{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin:24px 0}
+.desk .heat button{padding:0;height:26px;border-radius:3px}
+.desk.gate{display:grid;place-items:center;grid-template-columns:1fr;min-height:85vh}.desk form{width:min(400px,100%);padding:28px}
+.desk input,.desk select{max-width:100%}.desk section{min-width:0}
+@media(max-width:800px){.desk{grid-template-columns:100%;padding:14px;gap:10px}.desk aside{position:static;flex-direction:row;overflow:auto;white-space:nowrap}.desk aside h2,.desk aside svg{display:none}}
