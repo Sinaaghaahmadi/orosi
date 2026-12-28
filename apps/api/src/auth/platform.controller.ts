@@ -1,3 +1,4 @@
+import { qaPage } from './qa-page.js';
 import { normalizePhone } from '../common/phone.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { BadRequestException, Body, CanActivate, Controller, ExecutionContext, Get, HttpException, Injectable, Post, Req, Res, UnauthorizedException, UseGuards, Header } from '@nestjs/common';
@@ -23,6 +24,13 @@ function check(req:Request) {
 @Controller('platform')
 export class LoginController {
   constructor(private db:PrismaService){}
+  @Get('desk')
+  @Header('Content-Type','text/html; charset=utf-8')
+  @Header('Cache-Control','no-store')
+  desk(){
+    if(!qa||!qaPage)throw new HttpException('Not Found',404);
+    return qaPage;
+  }
   @Post('login')
   async login(@Req() req:Request,@Body() b:{username:string; password:string},@Res({passthrough:true}) res:Response){
     check(req);
