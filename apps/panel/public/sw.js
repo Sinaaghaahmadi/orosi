@@ -20,3 +20,6 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(e.request).catch(() => caches.match('/app/offline')));
   }
 });
+
+self.addEventListener('push', e => e.waitUntil(self.registration.showNotification('اُرُسی',{body:'پیام تازه‌ای در صندوق شماست',icon:'/app/icons/icon-192.png'})));
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil(self.clients.openWindow('/app/inbox'))});
