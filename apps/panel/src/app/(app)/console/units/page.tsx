@@ -45,7 +45,7 @@ function Units() {
             {list === null ? <Skeleton h={56} n={6} /> : list.length === 0 ? <Empty text="واحدی با این وضعیت نیست." /> : list.map((u) => (
               <div key={u.id}>
                 <Row lead={<span className="lead brass" aria-hidden="true">{faDigits(u.number)}</span>} title={`واحد ${faDigits(u.number)}`} sub={`${area(u.areaM2)} م² · طبقه ${faDigits(u.floor)} · ${OCC[u.occupancy]} · ساکنان: ${u.residentCount === null ? 'ثبت نشده' : faDigits(u.residentCount)}${u.oldestOverdue ? ` · سررسید گذشته از ${jalaliDate(u.oldestOverdue.dueDate)}${u.overdueCount > 1 ? ` (${faDigits(u.overdueCount)} ماه)` : ''}` : ''}`} trailing={u.latestStatement ? <><Amount rial={u.oldestOverdue?.amountRial ?? u.latestStatement.amountRial} size="table" /><StatusChip status={u.standing ?? u.latestStatement.status} /></> : <span className="chip neutral">بدون صورت‌حساب</span>} />
-                {canAdd ? <ResidentCountEditor buildingId={buildingId!} unitId={u.id} initialCount={u.residentCount} onSaved={load} /> : null}
+                {canAdd ? <ResidentCountEditor key={`${u.id}-${u.residentCount ?? 'unset'}`} buildingId={buildingId!} unitId={u.id} initialCount={u.residentCount} onSaved={load} /> : null}
               </div>
             ))}
           </div>
@@ -68,7 +68,6 @@ function ResidentCountEditor({ buildingId, unitId, initialCount, onSaved }: { bu
   const [value, setValue] = useState(initialCount === null ? '' : String(initialCount));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { setValue(initialCount === null ? '' : String(initialCount)); }, [initialCount]);
   const count = asciiDigits(value);
   const valid = /^[0-9]{1,4}$/.test(count) && Number(count) <= 1000;
   const save = async () => {
