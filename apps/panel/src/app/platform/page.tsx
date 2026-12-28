@@ -61,6 +61,11 @@ function BuildingDesk({b,d,refresh,now}:{b:Building;d:Data;refresh:()=>Promise<v
  return <div className="buildingDesk">
  <div className="tools">{['واحدها','وضعیت مالی','رویدادها','عضویت'].map((s,i)=><button key={i} aria-pressed={i===view} onClick={()=>open(i)}>{s}</button>)}</div>
  <output role="status">{busy?'در حال ثبت…':err}</output>
+ {view!==2&&<><Heading title="نیازمند پیگیری" help="مواردی که در انتظار تصمیم، رسیدگی یا تحویل هستند. با انتخاب هر عدد، همان فهرست را می‌بینید."/>
+ <div className="tools">{[['پرداخت','PENDING'],['هزینه','PENDING'],['درخواست','RECEIVED'],['درخواست','ASSIGNED'],['رزرو','PENDING'],['مرسوله','WAITING'],['بازسازی','REQUESTED'],['پارکینگ','باز']].map(([k,s])=>{
+ const count=events.filter(e=>e.kind===k&&e.status===s).length;
+ return <button key={k+s} disabled={!count} onClick={()=>{open(2);category(k);filter(s)}}>{k} • {label(s)} • {fmt(count)}</button>
+ })}</div></>}
  {view===0&&<><Heading title="دفتر واحدها" help="مانده از گردش حساب دریافتنی محاسبه می‌شود. تغییر متراژ روی محاسبات آینده اثر دارد و اسناد قبلی را تغییر نمی‌دهد."/>
  <div className="tools"><input placeholder="شماره، طبقه یا بلوک" value={key} onChange={e=>find(e.target.value)}/>
  <select aria-label="بلوک" value={block} onChange={e=>wing(e.target.value)}><option value="">همه بلوک‌ها</option>{Array.from(new Set(b.units.map(u=>u.block))).map(x=>x&&<option key={x}>{x}</option>)}</select>
@@ -70,9 +75,9 @@ function BuildingDesk({b,d,refresh,now}:{b:Building;d:Data;refresh:()=>Promise<v
  {d.people.flatMap(x=>x.memberships.filter(m=>m.buildingId===b.id&&m.unit?.number===u.number).map(m=><p key={x.id+m.role}>{label(m.role)} • {x.displayName} <a href={'tel:'+x.contact}><bdi>{x.contact}</bdi></a></p>))}
  <form className="tools" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const val=(k:string)=>digits(String(f.get(k))).trim();
  if(window.confirm('تغییر مشخصات واحد '+u.number+' ذخیره شود؟ اسناد قبلی ثابت می‌مانند.'))void save('unit',{id:u.id,buildingId:b.id,number:val('number'),floor:Number(val('floor')),areaM2:val('areaM2'),block:val('block')||null,version:JSON.stringify([u.number,u.floor,u.block,String(u.areaM2)])})}}>
- {([['number','شماره',u.number],['block','بلوک',u.block||''],['floor','طبقه',String(u.floor)],['areaM2','متراژ',u.areaM2]] as const).map(([field,name,value])=><label key={field}>{name}<input name={field} required={field!=='block'} defaultValue={value}/></label>)}
+ {([['number','شماره',u.number],['block','بلوک',u.block||''],['floor','طبقه',String(u.floor)],['areaM2','متراژ',u.areaM2]] as const).map(([field,name,value])=><label key={field}>{name}<input name={field} maxLength={field==='number'?10:40} required={field!=='block'} defaultValue={value}/></label>)}
  <button disabled={busy}>ذخیره مشخصات</button></form>
- <button onClick={()=>open(2,u.id)}>رویدادهای این واحد</button>
+ <div className="tools"><button onClick={()=>open(2,u.id)}>رویدادهای این واحد</button><button onClick={()=>{open(2,u.id);category('گردش واحد')}}>ریز گردش مالی</button></div>
  <Heading title="صورت‌حساب‌ها" help="مبلغ اصلی صورتحساب با مانده فعلی واحد متفاوت است."/>
  {statements.filter(x=>x.unitId===u.id).map(x=><p key={x.dueDate+x.period.month}>{fmt(x.period.year)}/{fmt(x.period.month)} • {money(x.amountRial)} • {label(x.status)} • سررسید {date(x.dueDate)}</p>)}</details>)}
  {list.length>limit&&<button onClick={()=>more(limit+40)}>نمایش بیشتر</button>}</>}
