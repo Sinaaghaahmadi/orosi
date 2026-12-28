@@ -15,7 +15,7 @@ const date=(s:string|null)=>s?new Date(s).toLocaleString('fa-IR',{timeZone:'Asia
 const tabs=['نمای کلی','ساختمان‌ها','حساب‌ها','نقشه و زمان ورود','ارتباطات','سلامت فنی'];
 const call=<T,>(path:string,json?:unknown)=>api<T>('/platform/'+path,{json,headers:{'x-orosi-platform':'1'}});
 type Plan={buildingId:string;tier:string;state:string;until:string|null;revision:number};
-type Unit=Building['units'][number];
+
 type Detail={plan:Plan|null;events:{kind:string;at:string;title:string;status:string;unit:string|null;actor:string|null;amount:string|null}[];periods:{year:number;month:number;status:string}[];statements:{unitId:string;dueDate:string;status:string;period:{month:number;year:number};amountRial:string}[];debts:{unit:string;amount:string}[]};
 const fa:Record<string,string>={...roles,FREE:'رایگان',PANJEREH:'پنجره',TALAR:'تالار',EMARAT:'عمارت',trial:'آزمایشی',active:'فعال',paused:'تعلیق',expired:'منقضی',OPEN:'باز',CLOSING:'در حال بستن',CLOSED:'بسته',PAID:'پرداخت شده',OVERDUE:'معوق',PARTIAL:'ناقص',DUE:'پرداخت نشده',POSTED:'ثبت قطعی',PENDING:'منتظر بررسی',REJECTED:'رد شده',APPROVED:'تأیید شده',CANCELED:'لغو شده',DONE:'انجام شده',ASSIGNED:'ارجاع شده',RECEIVED:'دریافت شده',REVIEWING:'در بررسی',WAITING:'منتظر',PICKED_UP:'تحویل شده',CONFIRMED:'قطعی',WAITLIST:'صف انتظار',REQUESTED:'درخواست شده',HELD:'در امانت',OPERATING:'جاری',RESERVE:'اندوخته','platform.unit':'ویرایش واحد','platform.plan':'ویرایش عضویت','platform.rename':'ویرایش نام'};
 const label=(s:string)=>fa[s]||s;
@@ -42,7 +42,7 @@ function Plot({values,title,days}:{values:bigint[];title:string;days:string[]}){
 function BuildingDesk({b,d,refresh,now}:{b:Building;d:Data;refresh:()=>Promise<void>;now:number}){
  const [data,set]=useState<Detail|null>(null),[err,say]=useState(''),[busy,wait]=useState(false);
  const [view,change]=useState(0),[key,find]=useState(''),[block,wing]=useState(''),[balance,selectBalance]=useState(''),[selected,select]=useState(''),[kind,category]=useState(''),[status,filter]=useState(''),[from,start]=useState(''),[to,end]=useState(''),[limit,more]=useState(40);
- useEffect(()=>{let live=true;call<Detail>('building',{id:b.id}).then(x=>{if(live){set(x);sample([x.ms])}}).catch(()=>{if(live)say('خواندن اطلاعات ناموفق بود. نشست و ارتباط را بررسی کنید')});return()=>{live=false}},[b]);
+ useEffect(()=>{let live=true;call<Detail>('building',{id:b.id}).then(x=>{if(live)set(x)}).catch(()=>{if(live)say('خواندن اطلاعات ناموفق بود. نشست و ارتباط را بررسی کنید')});return()=>{live=false}},[b]);
  if(!data)return <p role="status">{err||'در حال دریافت دفتر ساختمان…'}</p>;
  const {plan,debts,events,statements,periods}=data;
  const ledger=new Map(debts.map(x=>[x.unit,BigInt(x.amount)]));
@@ -115,20 +115,20 @@ function Skyline({b}:{b:Building}){
 export default function Desk(){
   const [metric,plot]=useState(-1),[range,period]=useState(30),[membership,restrict]=useState(''),[samples,sample]=useState<number[]>([]);
   const [segment,group]=useState(''),[page,turn]=useState(0);
-  const [now]=useState(()=>Date.now());
+  const [now,setNow]=useState(()=>Date.now());
   const [d,set]=useState<Data|null>(null),[note,say]=useState(''),[tab,go]=useState(0),[id,pick]=useState(''),[q,search]=useState(''),[role,filter]=useState(''),[region,locate]=useState(''),[hour,when]=useState(-1),[busy,wait]=useState(false);
   async function run(job:()=>Promise<void>){
     wait(true);say('');
     try{await job()}catch(e){if(e instanceof ApiError && e.status===401)set(null);say(e instanceof Error?e.message:'خطا در ارتباط')}finally{wait(false)}
   }
-  async function refresh(){const next=await call<Data>('overview');sample(xs=>[...xs,next.ms].slice(-30));set(next)}
-  useEffect(()=>{let live=true;call<Data>('overview').then(x=>{if(live)set(x)}).catch(e=>{if(live && e.status!==401)say('ارتباط با سرور برقرار نشد')});return()=>{live=false}},[]);
+  async function refresh(){const next=await call<Data>('overview');setNow(Date.now());sample(xs=>[...xs,next.ms].slice(-30));set(next)}
+  useEffect(()=>{let live=true;call<Data>('overview').then(x=>{if(live){set(x);sample([x.ms])}}).catch(e=>{if(live && e.status!==401)say('ارتباط با سرور برقرار نشد')});return()=>{live=false}},[]);
   useEffect(()=>{
     if(!d)return;
     const timeout=window.setTimeout(()=>{set(null);say('برای حفظ امنیت دوباره وارد شوید')}, 60*60*1000);
     return ()=>window.clearTimeout(timeout);
   },[d]);
-  if(!d)return <main className="desk gate"><form className="card royal" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(async()=>{await call('login',{username:f.get('username'),password:f.get('password')});await refresh()})}}>
+  if(!d)return <main className="desk gate"><form className="card royal" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(async()=>{sample([]);await call('login',{username:f.get('username'),password:f.get('password')});await refresh()})}}>
     <Mark className="seal"/><h1>مدیریت کل اُرُسی</h1><p>ورود اختصاصی مدیر سامانه</p>
     <label>نام کاربری<input required autoComplete="username" dir="ltr" name="username"/></label>
     <label>گذرواژه<input required type="password" name="password" dir="ltr" autoComplete="current-password"/></label>
