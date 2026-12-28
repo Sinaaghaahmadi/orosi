@@ -1262,3 +1262,24 @@ model ImportJob {
 
   @@index([buildingId, createdAt])
 }
+
+model PlatformAccess {
+  id String @id
+  scope String
+  expires DateTime
+  @@index([expires])
+}
+
+model LoginPoint {
+  id String @id @default(cuid())
+  userId String
+  region String?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+
+model PushDevice {
+  endpoint String @id
+  userId String
+  @@index([userId])
+}
