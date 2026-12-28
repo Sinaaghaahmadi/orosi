@@ -1,4 +1,5 @@
 'use client';
+import {UnitHistory} from '@/components/UnitHistory';
 import {FinanceReview} from '@/components/FinanceReview';
 import {useState,useEffect} from 'react';
 import {api,ApiError} from '@/lib/api';
@@ -17,7 +18,7 @@ const tabs=['نمای کلی','ساختمان‌ها','حساب‌ها','نقش�
 const call=<T,>(path:string,json?:unknown)=>api<T>('/platform/'+path,{json,headers:{'x-orosi-platform':'1'}});
 type Plan={buildingId:string;tier:string;state:string;until:string|null;revision:number};
 
-type Detail={plan:Plan|null;events:{caseId?:string;assigned?:string|null;due?:string;kind:string;at:string;title:string;status:string;unit:string|null;actor:string|null;amount:string|null}[];periods:{year:number;month:number;status:string}[];statements:{unitId:string;dueDate:string;status:string;period:{month:number;year:number};amountRial:string}[];debts:{unit:string;amount:string}[]};
+type Detail={plan:Plan|null;events:{caseId?:string;assigned?:string|null;due?:string;kind:string;at:string;title:string;status:string;unit:string|null;actor:string|null;amount:string|null}[];periods:{year:number;month:number;status:string}[];statements:{id:string;unitId:string;dueDate:string;status:string;period:{month:number;year:number;publishedAt:string|null};amountRial:string}[];debts:{unit:string;amount:string}[]};
 const fa:Record<string,string>={...roles,FREE:'رایگان',PANJEREH:'پنجره',TALAR:'تالار',EMARAT:'عمارت',trial:'آزمایشی',active:'فعال',paused:'تعلیق',expired:'منقضی',OPEN:'باز',CLOSING:'در حال بستن',CLOSED:'بسته',PAID:'پرداخت شده',OVERDUE:'معوق',PARTIAL:'ناقص',DUE:'پرداخت نشده',POSTED:'ثبت قطعی',PENDING:'منتظر بررسی',REJECTED:'رد شده',APPROVED:'تأیید شده',CANCELED:'لغو شده',DONE:'انجام شده',ASSIGNED:'ارجاع شده',RECEIVED:'دریافت شده',REVIEWING:'در بررسی',WAITING:'منتظر',PICKED_UP:'تحویل شده',CONFIRMED:'قطعی',WAITLIST:'صف انتظار',REQUESTED:'درخواست شده',HELD:'در امانت',OPERATING:'جاری',RESERVE:'اندوخته','platform.unit':'ویرایش واحد','platform.plan':'ویرایش عضویت','platform.rename':'ویرایش نام'};
 const label=(s:string)=>fa[s]||s;
 const planOf=(b:Building,p?:Plan|null)=>p?p.tier:({'demo-free-golha':'FREE','demo-panjereh-sarv':'PANJEREH','demo-talar-aseman':'TALAR','demo-emarat-almas':'EMARAT'} as Record<string,string>)[b.slug]||'';
@@ -42,6 +43,7 @@ function Plot({values,title,days}:{values:bigint[];title:string;days:string[]}){
 }
 function BuildingDesk({b,d,refresh,now}:{b:Building;d:Data;refresh:()=>Promise<void>;now:number}){
  const [data,set]=useState<Detail|null>(null),[err,say]=useState(''),[busy,wait]=useState(false);
+ const [preview,showUnit]=useState('');
  const [view,change]=useState(0),[key,find]=useState(''),[block,wing]=useState(''),[balance,selectBalance]=useState(''),[selected,select]=useState(''),[kind,category]=useState(''),[status,filter]=useState(''),[from,start]=useState(''),[to,end]=useState(''),[limit,more]=useState(40);
  useEffect(()=>{let live=true;call<Detail>('building',{id:b.id}).then(x=>{if(live)set(x)}).catch(()=>{if(live)say('خواندن اطلاعات ناموفق بود. نشست و ارتباط را بررسی کنید')});return()=>{live=false}},[b]);
  if(!data)return <p role="status">{err||'در حال دریافت دفتر ساختمان…'}</p>;
@@ -79,6 +81,9 @@ function BuildingDesk({b,d,refresh,now}:{b:Building;d:Data;refresh:()=>Promise<v
  {([['number','شماره',u.number],['block','بلوک',u.block||''],['floor','طبقه',String(u.floor)],['areaM2','متراژ',u.areaM2]] as const).map(([field,name,value])=><label key={field}>{name}<input name={field} maxLength={field==='number'?10:40} required={field!=='block'} defaultValue={value}/></label>)}
  <button disabled={busy}>ذخیره مشخصات</button></form>
  <div className="tools"><button onClick={()=>open(2,u.id)}>رویدادهای این واحد</button><button onClick={()=>{open(2,u.id);category('گردش واحد')}}>ریز گردش مالی</button></div>
+ <button type="button" aria-expanded={preview===u.id} onClick={()=>showUnit(preview===u.id?'':u.id)}>{preview===u.id?'بستن نمای ساکن':'پیش‌نمایش حساب ساکن'}</button>
+ {preview===u.id&&<div className="residentPreview"><b>نمای ساکن • واحد {u.number}</b><small>فقط خواندنی • صورت‌حساب‌های منتشرشده</small>
+ <UnitHistory preview building={b.id} id={u.id} data={{bills:statements.filter(s=>s.unitId===u.id&&s.period.publishedAt),ledger:events.filter(e=>e.kind==='گردش واحد'&&e.unit===u.id).map(e=>({unitId:u.id,debitRial:e.status==='بدهکار'?e.amount||'0':'0',creditRial:e.status==='بستانکار'?e.amount||'0':'0',entry:{seq:Number(e.title.split(' ').pop()),createdAt:e.at,kind:e.kind}}))}}/></div>}
  <Heading title="صورت‌حساب‌ها" help="مبلغ اصلی صورتحساب با مانده فعلی واحد متفاوت است."/>
  {statements.filter(x=>x.unitId===u.id).map(x=><p key={x.dueDate+x.period.month}>{fmt(x.period.year)}/{fmt(x.period.month)} • {money(x.amountRial)} • {label(x.status)} • سررسید {date(x.dueDate)}</p>)}</details>)}
  {list.length>limit&&<button onClick={()=>more(limit+40)}>نمایش بیشتر</button>}</>}
