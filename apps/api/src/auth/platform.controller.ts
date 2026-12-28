@@ -113,16 +113,19 @@ export class PlatformController {
   async overview(){
     const start=Date.now();
     const since=new Date(start-30*86400000);
-    const [buildings,people,balances,events,activity,devices,contacts,plans,flows]=await Promise.all([
+    const [buildings,people,balances,events,activity,devices,contacts,plans,flows,requests,pending,invites]=await Promise.all([
       this.db.building.findMany({select:{id:true,slug:true,name:true,createdAt:true,units:{select:{id:true,number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
       this.db.user.findMany({select:{id:true,phone:true,displayName:true,lastSeenAt:true,createdAt:true,memberships:{select:{buildingId:true,role:true,unit:{select:{number:true}}}}},orderBy:{createdAt:'desc'}}),
       this.db.$queryRaw<Array<{id:string;fund:string;amount:string}>>`SELECT e."buildingId" AS id,l.fund::text AS fund,SUM(l."debitRial"-l."creditRial")::text AS amount FROM ${prefix}"JournalLine" l JOIN ${prefix}"JournalEntry" e ON e.id=l."entryId" WHERE l.account='bank' GROUP BY e."buildingId",l.fund`,
       this.db.loginPoint.findMany({where:{createdAt:{gte:since}},select:{userId:true,region:true,createdAt:true},orderBy:{createdAt:'desc'}}),
       this.db.auditEvent.groupBy({by:['buildingId','action'],where:{createdAt:{gte:since}},_count:true}),
       this.db.pushDevice.count(),this.db.directoryContact.findMany(),this.db.platformPlan.findMany(),this.db.journalLine.findMany({where:{account:"bank",entry:{createdAt:{gte:since}}},select:{debitRial:true,creditRial:true,entry:{select:{createdAt:true,buildingId:true}}}})
+      ,this.db.serviceRequest.findMany({where:{OR:[{createdAt:{gte:since}},{status:{in:['RECEIVED','REVIEWING','ASSIGNED']}}]},select:{buildingId:true,createdAt:true,status:true,dueAt:true}}),
+      this.db.payment.findMany({where:{status:'PENDING'},select:{buildingId:true,createdAt:true,amountRial:true}}),
+      this.db.invite.findMany({where:{createdAt:{gte:since}},select:{buildingId:true,createdAt:true,usedAt:true}})
     ]);
     const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
-    return {username:(await identity(this.db)).username,plans,flows,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
+    return {username:(await identity(this.db)).username,plans,flows,requests,pending,invites,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
   }
   @Post('building')
   @Header('Cache-Control','private, no-store')
@@ -139,7 +142,7 @@ export class PlatformController {
     const groups=await Promise.all([
       this.db.payment.findMany({where,select:{createdAt:true,status:true,amountRial:true,unitId:true,makerId:true}}).then(items=>items.map(x=>line('پرداخت',x.createdAt,'واریز',x.unitId,x.makerId,x.status,String(x.amountRial)))),
       this.db.expense.findMany({where,select:{createdAt:true,title:true,status:true,amountRial:true,makerId:true}}).then(items=>items.map(x=>line('هزینه',x.createdAt,String(x.title),null,x.makerId,x.status,String(x.amountRial)))),
-      this.db.serviceRequest.findMany({where,select:{createdAt:true,unitId:true,title:true,status:true,requesterId:true}}).then(items=>items.map(x=>line('درخواست',x.createdAt,String(x.title),x.unitId,x.requesterId,x.status,null))),
+      this.db.serviceRequest.findMany({where,select:{id:true,createdAt:true,unitId:true,title:true,status:true,requesterId:true,assigneeId:true,dueAt:true}}).then(items=>items.map(x=>({...line('درخواست',x.createdAt,String(x.title),x.unitId,x.requesterId,x.status,null),caseId:x.id,assigned:x.assigneeId,due:x.dueAt}))),
       this.db.booking.findMany({where,select:{createdAt:true,unitId:true,status:true,startAt:true,userId:true}}).then(items=>items.map(x=>line('رزرو',x.createdAt,'رزرو',x.unitId,x.userId,x.status,null))),
       this.db.notice.findMany({where,select:{createdAt:true,title:true,authorId:true}}).then(items=>items.map(x=>line('اطلاعیه',x.createdAt,String(x.title),null,x.authorId,'',null))),
       this.db.contract.findMany({where,select:{createdAt:true,title:true,amountRial:true,endsOn:true,endedAt:true,createdById:true}}).then(items=>items.map(x=>line('قرارداد',x.createdAt,String(x.title),null,x.createdById,x.endedAt?'خاتمه‌یافته':x.endsOn<new Date()?'منقضی':'جاری',String(x.amountRial)))),
@@ -220,6 +223,23 @@ export class PlatformController {
       if((old?.phone??u.phone)!==b.previous)throw new HttpException('اطلاعات تغییر کرده است',409);
       await tx.directoryContact.upsert({where,update:{phone},create:{...where,phone}});
       await this.audit.record(tx,{targetType:'user',targetId:u.id,action:'platform.contact',payload:{operator:process.env.PLATFORM_USER!}});
+      return {ok:true};
+    },{isolationLevel:'Serializable'});
+  }
+  @Post('support')
+  async support(@Body() b:{buildingId:string;id:string;note:string;assignee:string;status:string;previous:string|null}){
+    if(!b||![b.buildingId,b.id,b.note,b.status].every(x=>typeof x==='string'&&x.trim())||b.note.trim().length<5||b.note.length>500||typeof b.assignee!=='string')throw new BadRequestException('شرح رسیدگی بین ۵ و ۵۰۰ نویسه لازم است');
+    return this.db.$transaction(async tx=>{
+      const r=await tx.serviceRequest.findFirst({where:{buildingId:b.buildingId,id:b.id}});
+      if(!r||!['RECEIVED','REVIEWING','ASSIGNED'].includes(r.status)||r.status!==b.status||r.assigneeId!==b.previous)throw new HttpException('وضعیت درخواست تغییر کرده است',409);
+      if(b.assignee){
+        const member=await tx.membership.findFirst({where:{buildingId:r.buildingId,userId:b.assignee,role:{in:['STAFF','MANAGER','TECHNICIAN']}}});
+        if(!member)throw new BadRequestException('مسئول معتبر نیست');
+        await tx.serviceRequest.update({where:{id:r.id},data:{assigneeId:b.assignee,status:'ASSIGNED',contractor:null,contractorPhone:null}});
+      }
+      await tx.requestEvent.create({data:{requestId:r.id,kind:b.assignee?'assign':'note',note:'مدیر کل • '+b.note.trim(),status:b.assignee?'ASSIGNED':r.status,internal:!!b.assignee}});
+      await tx.notification.create({data:{userId:b.assignee||r.requesterId,buildingId:r.buildingId,title:'پیگیری درخواست '+r.number,kind:'request',link:'/requests/'+r.id,body:b.note.trim()}});
+      await this.audit.record(tx,{buildingId:r.buildingId,targetType:'ServiceRequest',targetId:r.id,action:b.assignee?'platform.assign':'platform.respond',payload:{previous:r.assigneeId,next:b.assignee||r.assigneeId}});
       return {ok:true};
     },{isolationLevel:'Serializable'});
   }
