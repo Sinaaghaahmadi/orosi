@@ -18,6 +18,10 @@ class IssueChargesDto {
   @Type(() => Number) @IsInt() @Min(1) @Max(31) dueDay!: number;
 }
 
+class ConfirmIssueChargesDto extends IssueChargesDto {
+  @IsString() @Matches(/^[a-f0-9]{64}$/) previewHash!: string;
+}
+
 class RecordPaymentDto {
   @IsString() unitId!: string;
   @IsString() @Matches(/^\d{1,24}$/) amountRial!: string;
@@ -71,7 +75,7 @@ export class JournalController {
 
   @Post('charges')
   @Roles('MANAGER')
-  issueCharges(@Param('buildingId') buildingId: string, @Body() dto: IssueChargesDto, @CurrentUser() user: SessionUser) {
+  issueCharges(@Param('buildingId') buildingId: string, @Body() dto: ConfirmIssueChargesDto, @CurrentUser() user: SessionUser) {
     return this.charges.issueMonthlyCharges(buildingId, dto, user.id);
   }
 
