@@ -81,16 +81,89 @@ export class PlatformController {
   async overview(){
     const start=Date.now();
     const since=new Date(start-30*86400000);
-    const [buildings,people,balances,events,activity,devices,contacts]=await Promise.all([
-      this.db.building.findMany({select:{id:true,name:true,createdAt:true,units:{select:{number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
+    const [buildings,people,balances,events,activity,devices,contacts,plans,flows]=await Promise.all([
+      this.db.building.findMany({select:{id:true,slug:true,name:true,createdAt:true,units:{select:{id:true,number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
       this.db.user.findMany({select:{id:true,phone:true,displayName:true,lastSeenAt:true,createdAt:true,memberships:{select:{buildingId:true,role:true,unit:{select:{number:true}}}}},orderBy:{createdAt:'desc'}}),
       this.db.$queryRaw<Array<{id:string;fund:string;amount:string}>>`SELECT e."buildingId" AS id,l.fund::text AS fund,SUM(l."debitRial"-l."creditRial")::text AS amount FROM ${prefix}"JournalLine" l JOIN ${prefix}"JournalEntry" e ON e.id=l."entryId" WHERE l.account='bank' GROUP BY e."buildingId",l.fund`,
       this.db.loginPoint.findMany({where:{createdAt:{gte:since}},select:{userId:true,region:true,createdAt:true},orderBy:{createdAt:'desc'}}),
       this.db.auditEvent.groupBy({by:['buildingId','action'],where:{createdAt:{gte:since}},_count:true}),
-      this.db.pushDevice.count(),this.db.directoryContact.findMany()
+      this.db.pushDevice.count(),this.db.directoryContact.findMany(),this.db.platformPlan.findMany(),this.db.journalLine.findMany({where:{account:"bank",entry:{createdAt:{gte:since}}},select:{debitRial:true,creditRial:true,entry:{select:{createdAt:true,buildingId:true}}}})
     ]);
     const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
-    return {buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
+    return {plans,flows,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
+  }
+  @Post('building')
+  @Header('Cache-Control','private, no-store')
+  async building(@Body() b:{id:string}){
+    if(!b?.id||typeof b.id!=='string')throw new BadRequestException();
+    const where={buildingId:b.id};
+    const line=(kind:string,at:Date,title:string,unit:string|null,actor:string|null,status:string,amount:string|null)=>({kind,at,title,unit,actor,status,amount});
+    const [debts,statements,periods,plan]=await Promise.all([
+      this.db.journalLine.groupBy({by:['unitId'],where:{account:'receivable',unit:where,entry:where},_sum:{debitRial:true,creditRial:true}}),
+      this.db.statement.findMany({where,select:{unitId:true,status:true,dueDate:true,amountRial:true,period:{select:{year:true,month:true}}}}),
+      this.db.fiscalPeriod.findMany({where,select:{year:true,month:true,status:true,closedAt:true},orderBy:[{year:'desc'},{month:'desc'}]}),
+      this.db.platformPlan.findUnique({where})
+    ]);
+    const groups=await Promise.all([
+      this.db.payment.findMany({where,select:{createdAt:true,status:true,amountRial:true,unitId:true,makerId:true}}).then(items=>items.map(x=>line('پرداخت',x.createdAt,'واریز',x.unitId,x.makerId,x.status,String(x.amountRial)))),
+      this.db.expense.findMany({where,select:{createdAt:true,title:true,status:true,amountRial:true,makerId:true}}).then(items=>items.map(x=>line('هزینه',x.createdAt,String(x.title),null,x.makerId,x.status,String(x.amountRial)))),
+      this.db.serviceRequest.findMany({where,select:{createdAt:true,unitId:true,title:true,status:true,requesterId:true}}).then(items=>items.map(x=>line('درخواست',x.createdAt,String(x.title),x.unitId,x.requesterId,x.status,null))),
+      this.db.booking.findMany({where,select:{createdAt:true,unitId:true,status:true,startAt:true,userId:true}}).then(items=>items.map(x=>line('رزرو',x.createdAt,'رزرو',x.unitId,x.userId,x.status,null))),
+      this.db.notice.findMany({where,select:{createdAt:true,title:true,authorId:true}}).then(items=>items.map(x=>line('اطلاعیه',x.createdAt,String(x.title),null,x.authorId,'',null))),
+      this.db.contract.findMany({where,select:{createdAt:true,title:true,amountRial:true,endsOn:true,endedAt:true,createdById:true}}).then(items=>items.map(x=>line('قرارداد',x.createdAt,String(x.title),null,x.createdById,x.endedAt?'خاتمه‌یافته':x.endsOn<new Date()?'منقضی':'جاری',String(x.amountRial)))),
+      this.db.maintenancePlan.findMany({where,select:{nextDueAt:true,title:true,active:true}}).then(items=>items.map(x=>line('نگهداری',x.nextDueAt,String(x.title),null,null,x.active?'فعال':'غیرفعال',null))),
+      this.db.poll.findMany({where,select:{createdAt:true,title:true,closesAt:true,createdById:true}}).then(items=>items.map(x=>line('نظرسنجی',x.createdAt,String(x.title),null,x.createdById,'',null))),
+      this.db.package.findMany({where,select:{createdAt:true,unitId:true,status:true,receivedById:true}}).then(items=>items.map(x=>line('مرسوله',x.createdAt,'مرسوله',x.unitId,x.receivedById,x.status,null))),
+      this.db.visit.findMany({where,select:{createdAt:true,unitId:true,status:true,createdById:true}}).then(items=>items.map(x=>line('تردد',x.createdAt,'مراجعه',x.unitId,x.createdById,x.status,null))),
+      this.db.shiftNote.findMany({where,select:{createdAt:true,kind:true,authorId:true}}).then(items=>items.map(x=>line('شیفت',x.createdAt,String(x.kind),null,x.authorId,'',null))),
+      this.db.renovationPermit.findMany({where,select:{createdAt:true,unitId:true,status:true,requestedById:true}}).then(items=>items.map(x=>line('بازسازی',x.createdAt,'مجوز',x.unitId,x.requestedById,x.status,null))),
+      this.db.parkingAlert.findMany({where,select:{createdAt:true,unitId:true,answeredAt:true,reporterId:true}}).then(items=>items.map(x=>line('پارکینگ',x.createdAt,'گزارش',x.unitId,x.reporterId,x.answeredAt?'پاسخ داده':'باز',null))),
+      this.db.keyDeposit.findMany({where,select:{createdAt:true,unitId:true,status:true,createdById:true}}).then(items=>items.map(x=>line('کلید',x.createdAt,'امانت',x.unitId,x.createdById,x.status,null))),
+      this.db.importJob.findMany({where,select:{createdAt:true,status:true,actorId:true}}).then(items=>items.map(x=>line('ورود فایل',x.createdAt,'فایل',null,x.actorId,x.status,null))),
+      this.db.clearance.findMany({where,select:{issuedAt:true,unitId:true}}).then(items=>items.map(x=>line('تسویه',x.issuedAt,'مفاصاحساب',x.unitId,null,'',null))),
+      this.db.journalEntry.findMany({where,select:{createdAt:true,kind:true,seq:true,createdById:true}}).then(items=>items.map(x=>line('دفتر مالی',x.createdAt,String(x.kind),null,x.createdById,'',null))),
+      this.db.auditEvent.findMany({where,select:{createdAt:true,action:true,targetType:true,targetId:true,actorId:true}}).then(items=>items.map(x=>line('تاریخچه',x.createdAt,String(x.action),null,x.actorId,'',null))),
+      this.db.membership.findMany({where,select:{createdAt:true,unitId:true,role:true,userId:true}}).then(items=>items.map(x=>line('اعضا',x.createdAt,String(x.role),x.unitId,x.userId,'',null))),
+      this.db.notification.findMany({where,select:{createdAt:true,kind:true}}).then(items=>items.map(x=>line('اعلان',x.createdAt,String(x.kind),null,null,'',null))),
+      this.db.parkingSpot.findMany({where,select:{createdAt:true,unitId:true,active:true}}).then(items=>items.map(x=>line('جای پارک',x.createdAt,'پارکینگ',x.unitId,null,x.active?'فعال':'غیرفعال',null))),
+      this.db.vehicle.findMany({where,select:{createdAt:true,unitId:true,createdById:true}}).then(items=>items.map(x=>line('خودرو',x.createdAt,'خودرو',x.unitId,x.createdById,'',null))),
+      this.db.visitorPass.findMany({where,select:{createdAt:true,unitId:true,active:true,createdById:true}}).then(items=>items.map(x=>line('مجوز ورود',x.createdAt,'مجوز',x.unitId,x.createdById,x.active?'فعال':'غیرفعال',null))),
+      this.db.requestEvent.findMany({where:{request:where},select:{createdAt:true,kind:true,status:true,actorId:true,request:{select:{title:true,unitId:true}}}}).then(rs=>rs.map(x=>line('تغییر درخواست',x.createdAt,x.request.title,x.request.unitId,x.actorId,x.status??x.kind,null))),
+      this.db.bookingEvent.findMany({where:{booking:where},select:{createdAt:true,kind:true,status:true,actorId:true,booking:{select:{unitId:true}}}}).then(rs=>rs.map(x=>line('تغییر رزرو',x.createdAt,x.kind,x.booking.unitId,x.actorId,x.status??'',null))),
+      this.db.approval.findMany({where:{expense:where},select:{createdAt:true,approverId:true,decision:true,expense:{select:{title:true}}}}).then(rs=>rs.map(x=>line('تأیید هزینه',x.createdAt,x.expense.title,null,x.approverId,x.decision,null)))
+    ]);
+    const events=groups.flat().sort((x,y)=>+y.at-+x.at);
+    return {events,periods,statements,plan,debts:debts.map(x=>({unit:x.unitId,amount:String(BigInt(String(x._sum.debitRial??0))-BigInt(String(x._sum.creditRial??0)))}))};
+  }
+  @Post('unit')
+  async updateUnit(@Body() b:{id:string;buildingId:string;number:string;floor:number;block:string|null;areaM2:string;version:string}){
+    if(!b || ![b.id,b.buildingId,b.number,b.areaM2,b.version].every(x=>typeof x==='string'&&x.trim())||b.number.length>32||
+      (b.block!==null&&(typeof b.block!=='string'||b.block.length>40))||!Number.isInteger(b.floor)||b.floor< -100||b.floor>1000||
+      !/^\d{1,6}(\.\d{1,2})?$/.test(b.areaM2)||Number(b.areaM2)<=0)throw new BadRequestException('شماره، طبقه یا متراژ نامعتبر است');
+    return this.db.$transaction(async tx=>{
+      const where={id:b.id,buildingId:b.buildingId};
+      const prev=await tx.unit.findFirst({where});
+      if(!prev||JSON.stringify([prev.number,prev.floor,prev.block,String(prev.areaM2)])!==b.version)throw new HttpException('واحد تغییر کرده است. تازه‌سازی کنید',409);
+      const data={number:b.number.trim(),floor:b.floor,block:b.block?.trim()||null,areaM2:b.areaM2};
+      await tx.unit.update({where,data});
+      await this.audit.record(tx,{buildingId:b.buildingId,targetType:'unit',targetId:b.id,action:'platform.unit',payload:{before:b.version,after:data,operator:process.env.PLATFORM_USER!}});
+      return {ok:true};
+    },{isolationLevel:'Serializable'}).catch(e=>{if(['P2002','P2034'].includes(e.code))throw new HttpException('شماره تکراری یا تغییر هم‌زمان',409);throw e});
+  }
+  @Post('plan')
+  async updatePlan(@Body() b:{id:string;tier:string;state:string;until:string|null;revision:number}){
+    if(typeof b?.id!=='string'||!Number.isInteger(b.revision)||!['FREE','PANJEREH','TALAR','EMARAT'].includes(b.tier)||!['trial','active','paused','expired'].includes(b.state)||
+      (b.until!==null&&(typeof b.until!=='string'||!/^\d{4}-\d\d-\d\d$/.test(b.until)||!Number.isFinite(Date.parse(b.until))||new Date(b.until).toISOString().slice(0,10)!==b.until)))throw new BadRequestException();
+    return this.db.$transaction(async tx=>{
+      await tx.building.findUniqueOrThrow({where:{id:b.id}});
+      const where={buildingId:b.id},data={tier:b.tier,state:b.state,until:b.until};
+      const before=await tx.platformPlan.findUnique({where});
+      if((before?.revision??0)!==b.revision)throw new HttpException('نسخه عضویت تغییر کرده است',409);
+      if(before)await tx.platformPlan.update({where:{...where,revision:b.revision},data:{...data,revision:{increment:1}}});
+      else await tx.platformPlan.create({data:{...data,...where}});
+      await this.audit.record(tx,{buildingId:b.id,targetId:b.id,targetType:'building',action:'platform.plan',payload:{after:data,operator:process.env.PLATFORM_USER!}});
+      return {ok:true};
+    });
   }
   @Post('edit')
   async edit(@Body() b:{id:string;type:string;name:string;previous:string|null}){
@@ -99,7 +172,7 @@ export class PlatformController {
       const name=b.name.trim();
       const result=b.type==='building'?await tx.building.updateMany({where:{id:b.id,name:b.previous??''},data:{name}}):await tx.user.updateMany({where:{id:b.id,displayName:b.previous},data:{displayName:name}});
       if(!result.count) throw new HttpException('داده تغییر کرده است. تازه‌سازی کنید',409);
-      await this.audit.record(tx,{action:'platform.rename',targetType:b.type,targetId:b.id,payload:{operator:process.env.PLATFORM_USER!,before:b.previous,after:name}});
+      await this.audit.record(tx,{buildingId:b.type==='building'?b.id:null,action:'platform.rename',targetType:b.type,targetId:b.id,payload:{operator:process.env.PLATFORM_USER!,before:b.previous,after:name}});
       return result;
     });
   }
