@@ -18,6 +18,7 @@ const res={cookie:(k:string,v:string)=>{req.cookies[k]=v},clearCookie:()=>{}} as
 const ctx={switchToHttp:()=>({getRequest:()=>req})} as unknown as ExecutionContext;
 const auth=new LoginController(db),guard=new PlatformGuard(db),desk=new PlatformController(db,new AuditService(db));
 try{
+  assert(auth.desk().includes('areaM2'));
   assert(auth.desk().includes('platform')||auth.desk().includes('اُرُسی'));
   await assert.rejects(guard.canActivate(ctx));
   await auth.login(req,{username:process.env.PLATFORM_USER,password},res);
