@@ -71,6 +71,17 @@ try{
        for(const u of mine.units)assert.equal(mine.ledger.filter(l=>l.unitId===u.id).reduce((n,l)=>n+BigInt(l.debitRial)-BigInt(l.creditRial),0n),BigInt(u.owedRial));
        assert(!JSON.stringify(mine.ledger).includes('bankReference'));
        if(row.roles.includes('OWNER')&&mine.bills.length){
+         if(row.slug==='demo-emarat-almas'){
+           const resident=await session.newPage();
+           await resident.setViewportSize({width:390,height:844});
+           await resident.goto('http://localhost:3002/app/dues');
+           await resident.getByText('اعتراض به صورت‌حساب',{exact:true}).click({timeout:12000});
+           await resident.locator('textarea[name=body]').fill('درخواست بررسی ریز مبالغ در آزمون');
+           await resident.getByRole('button',{name:'ثبت اعتراض',exact:true}).click();
+           await resident.locator('output').filter({hasText:'شماره پیگیری'}).waitFor({timeout:10000});
+           console.log('Resident mobile objection receipt passed');
+           await resident.close();
+         }
          const bill=mine.bills[0];
          const response=await req.post(root+'/requests',{data:{kind:'OTHER',category:'other',scope:'UNIT',unitId:bill.unitId,title:'اعتراض مالی آزمایشی',body:'شناسه صورت‌حساب '+bill.id}});
          assert(response.ok(),'objection '+response.status());
@@ -132,6 +143,16 @@ try{
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
  await button('همه ساختمان‌ها').click();
  await page.locator('.tiles > button').filter({hasText:'الماس'}).first().click();
+ await button('رویدادها').click();
+ await page.locator('input[placeholder="موضوع، شخص یا شماره واحد"]').fill('اعتراض مالی آزمایشی');
+ const ticket=page.locator('article.person').filter({hasText:'اعتراض مالی آزمایشی'}).first();
+ await ticket.locator('summary').click();
+ await ticket.locator('input[name=note]').fill('رسیدگی آزمایشی مدیر سامانه');
+ page.once('dialog',d=>d.accept());
+ await ticket.getByText('ثبت و اطلاع‌رسانی').click();
+ await page.getByText('تغییر ثبت شد',{exact:false}).first().waitFor();
+ console.log('Platform support response passed');
+ await button('واحدها').click();
  await page.locator('select[aria-label="مانده"]').selectOption('due');
  await page.locator('details summary').first().waitFor();
  await page.locator('details summary').first().click();
