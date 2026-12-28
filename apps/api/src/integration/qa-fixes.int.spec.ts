@@ -98,6 +98,52 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
     expect(issued.units.map((u) => [u.unitId, u.amountRial])).toEqual(refreshed.units.map((u) => [u.unitId, u.amountRial]));
   });
 
+  it('allocates a mixed monthly charge by area and actual resident counts with exact totals', async () => {
+    const { b, u1, u2 } = await setup();
+    const preview = await charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [
+        { method: 'AREA', percent: 50 },
+        { method: 'PERSON', percent: 50, unitValues: { [u1.id]: '1', [u2.id]: '3' } },
+      ],
+    });
+    expect(preview.units.map((u) => [u.unitId, u.operatingRial])).toEqual([[u1.id, '450000'], [u2.id, '750000']]);
+    expect(preview.units.reduce((sum, u) => sum + BigInt(u.operatingRial), 0n).toString()).toBe('1200000');
+    expect(preview.units[0].breakdown.map((x) => [x.method, x.percent, x.amountRial])).toEqual([['AREA', 50, '300000'], ['PERSON', 50, '150000']]);
+    expect(await prisma.fiscalPeriod.count({ where: { buildingId: b.id } })).toBe(0);
+
+    await expect(charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'PERSON', percent: 100, unitValues: { [u1.id]: '1' } }],
+    })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'AREA', percent: 70 }, { method: 'EQUAL', percent: 20 }],
+    })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('allocates by active unit parking spots and measured consumption weights', async () => {
+    const { b, u1, u2 } = await setup();
+    await prisma.parkingSpot.createMany({ data: [
+      { buildingId: b.id, unitId: u1.id, code: 'P-QA-1' },
+      { buildingId: b.id, unitId: u2.id, code: 'P-QA-2' },
+      { buildingId: b.id, unitId: u2.id, code: 'P-QA-3' },
+      { buildingId: b.id, unitId: u2.id, code: 'P-QA-4', active: false },
+    ] });
+    const context = await charges.chargeAllocationUnits(b.id);
+    expect(context.map((u) => u.activeParkingSpots)).toEqual([1, 2]);
+    const parking = await charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'PARKING', percent: 100 }],
+    });
+    expect(parking.units.map((u) => u.operatingRial)).toEqual(['400000', '800000']);
+    const usage = await charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'USAGE', percent: 100, unitValues: { [u1.id]: '1.5', [u2.id]: '2.5' } }],
+    });
+    expect(usage.units.map((u) => u.operatingRial)).toEqual(['450000', '750000']);
+  });
+
   it('a unit that paid its charge before the month closed gets a PAID statement (issue 1)', async () => {
     const { b, u1, u2, manager, accountant } = await setup();
     await charges.issueMonthlyCharges(b.id, charge(1406, 1), manager.id); // statement due 15 Ordibehesht 1406: in the future
