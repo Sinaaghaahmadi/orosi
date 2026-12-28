@@ -70,7 +70,7 @@ function ResidentCountEditor({ buildingId, unitId, initialCount, onSaved }: { bu
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { setValue(initialCount === null ? '' : String(initialCount)); }, [initialCount]);
   const count = asciiDigits(value);
-  const valid = /^[0-9]{1,3}$/.test(count) && Number(count) <= 100;
+  const valid = /^[0-9]{1,4}$/.test(count) && Number(count) <= 1000;
   const save = async () => {
     setBusy(true); setMsg(null);
     try {
