@@ -27,6 +27,19 @@ try{
   assert.deepEqual(units,[24,64,80,112,500]);
   assert(d.push && d.analytics && d.balances.length>0);
   console.log('QA overview verified',units.join('/'),d.people.length,'accounts',d.balances.length,'funds');
+  for(const building of d.buildings){
+    const detail=await desk.building({id:building.id});
+    const ids=new Set(building.units.map(u=>u.id));
+    assert(detail.events.every(e=>!e.unit||ids.has(e.unit)));
+    assert(detail.statements.every(e=>ids.has(e.unitId)));
+    assert(detail.debts.every(e=>e.unit&&ids.has(e.unit)));
+    const u=building.units[0];
+    const payload={buildingId:building.id,id:u.id,number:u.number,block:u.block,floor:u.floor,areaM2:String(u.areaM2),version:JSON.stringify([u.number,u.floor,u.block,String(u.areaM2)])};
+    await assert.rejects(desk.updateUnit({...payload,areaM2:'0'}),{status:400});
+    await assert.rejects(desk.updateUnit({...payload,version:'stale'}),{status:409});
+    await assert.rejects(desk.updateUnit({...payload,buildingId:'not-this-building'}),{status:409});
+    console.log('QA building',ids.size,'units',detail.events.length,'events',detail.statements.length,'statements',detail.debts.length,'balances');
+  }
   await desk.logout(req,res);
   await assert.rejects(guard.canActivate(ctx));
 }finally{await db.$disconnect()}
