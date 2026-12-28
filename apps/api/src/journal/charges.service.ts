@@ -60,7 +60,7 @@ export class ChargesService {
 
   /** Calculate the exact unit shares without writing a period or journal entry. */
   private calculateMonthlyChargeShares(
-    units: { id: string; number: string; areaM2: { toString(): string }; activeParkingSpots: number }[],
+    units: { id: string; number: string; areaM2: { toString(): string }; residentCount: number | null; activeParkingSpots: number }[],
     buildingId: string,
     dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number; allocationComponents?: { method: string; percent: number; unitValues?: Record<string, string> }[] },
   ) {
@@ -89,13 +89,13 @@ export class ChargesService {
         weights = units.map((u) => BigInt(u.activeParkingSpots));
       } else {
         const values = component.unitValues ?? {};
-        if (Object.keys(values).length !== units.length || Object.keys(values).some((id) => !validUnitIds.has(id))) {
-          throw new BadRequestException(component.method === 'PERSON' ? 'تعداد نفرات باید برای تمام واحدها مشخص شود' : 'میزان مصرف باید برای تمام واحدها مشخص شود');
-        }
+        if (Object.keys(values).some((id) => !validUnitIds.has(id))) throw new BadRequestException('شناسه واحد در روش تقسیم معتبر نیست');
         weights = units.map((u) => {
-          const raw = values[u.id];
-          if (typeof raw !== 'string' || !/^\d{1,12}(?:\.\d{1,3})?$/.test(raw)) throw new BadRequestException('مقادیر نفرات یا مصرف باید عددی، نامنفی و حداکثر با سه رقم اعشار باشند');
-          if (component.method === 'PERSON' && !/^\d{1,6}$/.test(raw)) throw new BadRequestException('تعداد نفرات هر واحد باید عدد صحیح باشد');
+          const raw = values[u.id] ?? (component.method === 'PERSON' && u.residentCount !== null ? String(u.residentCount) : undefined);
+          if (typeof raw !== 'string' || !/^[0-9]{1,12}([.][0-9]{1,3})?$/.test(raw)) {
+            throw new BadRequestException(component.method === 'PERSON' ? 'تعداد نفرات را در اطلاعات واحدها ثبت کنید یا برای همه واحدها وارد کنید' : 'میزان مصرف باید برای تمام واحدها مشخص شود');
+          }
+          if (component.method === 'PERSON' && !/^[0-9]{1,6}$/.test(raw)) throw new BadRequestException('تعداد نفرات هر واحد باید عدد صحیح باشد');
           const [whole, fraction = ''] = raw.split('.');
           return BigInt(whole + fraction.padEnd(3, '0'));
         });
@@ -119,7 +119,7 @@ export class ChargesService {
       breakdown: perUnitBreakdown[i] }));
     const previewHash = createHash('sha256').update(JSON.stringify({ buildingId, year: dto.year, month: dto.month, operatingTotalRial: operatingTotal.toString(), reservePerUnitRial: reserve.toString(), dueDay: dto.dueDay,
       components: components.map((c) => ({ method: c.method, percent: c.percent, unitValues: c.unitValues ?? null })),
-      units: units.map((u) => ({ id: u.id, number: u.number, areaM2: u.areaM2.toString(), activeParkingSpots: u.activeParkingSpots })) })).digest('hex');
+      units: units.map((u) => ({ id: u.id, number: u.number, areaM2: u.areaM2.toString(), residentCount: u.residentCount, activeParkingSpots: u.activeParkingSpots })) })).digest('hex');
     return { dueDate, requestedDueDay: dto.dueDay, appliedDueDay, dueDayAdjusted: appliedDueDay !== dto.dueDay,
       operatingTotalRial: operatingTotal, reserveTotalRial: reserve * BigInt(units.length), totalRial: operatingTotal + reserve * BigInt(units.length), previewHash, rows };
   }
