@@ -1,4 +1,5 @@
 'use client';
+import {FinanceReview} from '@/components/FinanceReview';
 import {useState,useEffect} from 'react';
 import {api,ApiError} from '@/lib/api';
 import {Mark} from '@/components/Emblem';
@@ -81,7 +82,7 @@ function BuildingDesk({b,d,refresh,now}:{b:Building;d:Data;refresh:()=>Promise<v
  <Heading title="صورت‌حساب‌ها" help="مبلغ اصلی صورتحساب با مانده فعلی واحد متفاوت است."/>
  {statements.filter(x=>x.unitId===u.id).map(x=><p key={x.dueDate+x.period.month}>{fmt(x.period.year)}/{fmt(x.period.month)} • {money(x.amountRial)} • {label(x.status)} • سررسید {date(x.dueDate)}</p>)}</details>)}
  {list.length>limit&&<button onClick={()=>more(limit+40)}>نمایش بیشتر</button>}</>}
- {view===1&&<><Heading title="وضعیت مالی" help="مانده بانک از دفتر کل محاسبه می‌شود. بدهی و اعتبار واحدها جداگانه جمع شده‌اند و با هم تهاتر نشده‌اند."/>
+ {view===1&&<><FinanceReview key={b.id} building={b.id} platform/><Heading title="وضعیت مالی" help="مانده بانک از دفتر کل محاسبه می‌شود. بدهی و اعتبار واحدها جداگانه جمع شده‌اند و با هم تهاتر نشده‌اند."/>
  <div className="tiles">{d.balances.filter(x=>x.id===b.id).map(x=><article className="card" key={x.fund}>{label(x.fund)}<strong>{money(x.amount)}</strong></article>)}
  {[true,false].map(flag=><button className="card" key={String(flag)} onClick={()=>{open(0);selectBalance(flag?'due':'credit')}}>{flag?'طلب از واحدها':'اعتبار واحدها'}<strong>{money(flag?sum(true):-sum(false))}</strong></button>)}</div>
  <div className="tools">{['پرداخت','هزینه','دفتر مالی','تأیید هزینه'].map(k=><button key={k} onClick={()=>{open(2);category(k)}}>{k}</button>)}</div>
