@@ -9,6 +9,26 @@ import { faDigits, jalaliDate, jalaliDateTime, toman } from '@/lib/format';
 import { tomanToRial } from '@/lib/input';
 import { useSession } from '@/lib/session';
 
+const states:Record<string,string>={review:'نیازمند تأیید',posted:'مطابق دفتر',excluded:'رد یا برگشت',difference:'اختلاف مبلغ',unknown:'نامشخص',duplicate:'تکراری',ambiguous:'چند دریافت مشابه'};
+function Compare({building}:{building:string}){
+ const [rows,set]=useState<{reference:string;rial:string;state:string}[]>([]),[error,say]=useState(''),[mode,pick]=useState(''),[busy,wait]=useState(false);
+ return <Card><details><summary>تطبیق آزمایشی واریزهای بانک</summary>
+ <p className="lbl">فایل CSV بدون سرستون، هر سطر شماره پیگیری و مبلغ ریال با جداکننده ویرگول. فقط واریزهای مثبت، حداکثر هزار سطر. این بررسی سند یا تأیید پرداخت ایجاد نمی‌کند.</p>
+ <input type="file" accept=".csv,text/csv" disabled={busy} onChange={async e=>{
+ const file=e.target.files?.[0];if(!file)return;e.target.value='';set([]);say('');pick('');wait(true);
+ try{
+ if(file.size>300000)throw Error('فایل بیش از ۳۰۰ کیلوبایت است');
+ const input=(await file.text()).split(/\r?\n/).filter(x=>x.trim()).map(x=>{
+ const cells=x.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).split(',');if(cells.length!==2)throw Error('هر ردیف باید دو ستون داشته باشد');
+ return {reference:cells[0].trim(),rial:cells[1].trim()}});
+ set(await api<typeof rows>('/buildings/'+building+'/dues/compare',{json:{rows:input}}))
+ }catch(err){say(err instanceof Error?err.message:'خطای بررسی')}finally{wait(false)}
+ }}/>
+ <output>{busy?'در حال تطبیق…':error}</output>
+ {!!rows.length&&<><label className="field">نتیجه<select value={mode} onChange={e=>pick(e.target.value)}><option value="">همه ردیف‌ها</option>{Object.entries(states).map(([k,v])=><option key={k} value={k}>{v} • {faDigits(rows.filter(x=>x.state===k).length)}</option>)}</select></label>
+ {rows.filter(r=>!mode||r.state===mode).map((x,i)=><div className="row" key={i}><span>{x.reference||'بدون شناسه'} • {states[x.state]}</span><b>{faDigits(x.rial)} ریال</b></div>)}</>}
+ </details></Card>
+}
 const PAY_STATUS: Record<Payment['status'], { label: string; tone: string }> = {
   PENDING: { label: 'در انتظار تأیید حسابدار', tone: 'warn' },
   POSTED: { label: 'ثبت‌شده در دفتر', tone: 'ok' },
@@ -97,6 +117,7 @@ function Payments() {
     <>
       <TopBar title="پرداخت‌ها" back="/console" />
       <main className="screen">
+        {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<Compare key={buildingId} building={buildingId}/>} 
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
 
