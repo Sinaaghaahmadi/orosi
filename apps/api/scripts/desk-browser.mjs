@@ -1,12 +1,14 @@
 // Runs against disposable CI PostgreSQL and locally built Next and Nest processes only.
-import {spawn} from 'node:child_process';
+import pg from 'pg';
+import {spawn,execFileSync} from 'node:child_process';
 import {randomBytes,scryptSync} from 'node:crypto';
 import {strict as assert} from 'node:assert';
 import {createRequire} from 'node:module';
 if(!process.env.CI||new URL(process.env.DATABASE_URL).hostname!=='localhost')throw Error('Requires disposable local CI');
 const {chromium}=createRequire(process.env.RUNNER_TEMP+'/ui/package.json')('playwright-core');
 const user=randomBytes(16).toString('hex'),password=randomBytes(24).toString('hex');
-const env={...process.env,PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
+const env={...process.env,DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
+for(const script of ['prisma/seed.ts','prisma/seed-samples.ts'])execFileSync('pnpm',['exec','tsx',script],{stdio:'inherit',env});
 const api=spawn('node',['dist/main.js'],{env,stdio:'inherit'});
 const panel=spawn('pnpm',['--filter','panel','exec','next','start','-p','3002'],{env,stdio:'inherit'});
 let browser;
@@ -19,6 +21,46 @@ try{
    }
  }
  browser=await chromium.launch({channel:'chrome',headless:true});
+ const db=new pg.Client({connectionString:process.env.DATABASE_URL});
+ await db.connect();
+ const {rows}=await db.query(`SELECT b.id,b.slug,u.phone,array_agg(DISTINCT m.role::text) as roles FROM "Membership" m JOIN "Building" b ON b.id=m."buildingId" JOIN "User" u ON u.id=m."userId" WHERE b.slug LIKE 'demo-%' OR b.slug='example-tower' GROUP BY b.id,u.phone ORDER BY b.slug,count(*)`);
+ await db.end();
+ const tested=new Set(),problems=[];
+ let count=0;
+ for(const row of rows){
+   const uncovered=row.roles.filter(role=>!tested.has(row.id+role));
+   if(!uncovered.length)continue;
+   const session=await browser.newContext({baseURL:'http://localhost:3001/api/'});
+   const req=session.request;
+   try{
+     const check=async(path,allowed=true)=>{
+       const res=await req.get(path);
+       if(allowed?!res.ok():![401,403].includes(res.status()))problems.push([row.slug,row.roles,path.split('/').slice(2).join('/'),res.status(),allowed]);
+       count++;
+     };
+     const phone=row.phone;
+     const begin=await req.post('auth/otp/request',{data:{phone}});
+     if(!begin.ok())throw Error('OTP request '+begin.status());
+     const verify=await req.post('auth/otp/verify',{data:{phone,code:env.OTP_DEV_CODE}});
+     if(!verify.ok())throw Error('OTP confirmation '+verify.status());
+     const permit=(...rs)=>row.roles.some(x=>x==='ADMIN'||rs.includes(x));
+     const root='buildings/'+row.id;
+     await check('auth/me');
+     for(const suffix of ['','/periods','/inbox','/inbox/count','/requests'])await check(root+suffix);
+     for(const suffix of ['/units','/lights','/dues/debtors'])await check(root+suffix,permit('MANAGER','ACCOUNTANT','BOARD'));
+     await check(root+'/lobby/desk',permit('LOBBY','STAFF','MANAGER','BOARD'));
+     await check(root+'/requests/stats',permit('MANAGER','BOARD','STAFF','TECHNICIAN','ACCOUNTANT'));
+     await check('platform/overview',false);
+     await req.post('auth/logout');
+     await check('auth/me',false);
+     uncovered.forEach(role=>tested.add(row.id+role));
+   }catch(e){problems.push([row.slug,row.roles,e.message.slice(0,70)])}
+   finally{await session.close()}
+ }
+ console.log('Desk UI: seeded building-role pairs',tested.size,'endpoint assertions',count,'differences',JSON.stringify(problems.slice(0,20)));
+ assert.equal(tested.size,new Set(rows.flatMap(r=>r.roles.map(role=>r.id+role))).size);
+ assert.equal(new Set(rows.map(r=>r.id)).size,5);
+ 
  const page=await browser.newPage({viewport:{width:1366,height:900}});
  const errors=[];
  page.on('pageerror',err=>errors.push(err.message));
@@ -53,5 +95,6 @@ try{
  await button('خروج امن').click();
  await button('ورود به داشبورد').waitFor();
  assert.deepEqual(errors,[]);
+ assert.equal(problems.length,0);
  console.log('Desk UI: finance, timeline, membership, Persian edit, mobile width and logout passed');
 }finally{await browser?.close();panel.kill();api.kill()}
