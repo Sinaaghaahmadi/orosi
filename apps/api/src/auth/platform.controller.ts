@@ -1,3 +1,4 @@
+import { Prisma } from '../generated/prisma/client.js';
 import { BadRequestException, Body, CanActivate, Controller, ExecutionContext, Get, HttpException, Injectable, Post, Req, Res, UnauthorizedException, UseGuards, Header } from '@nestjs/common';
 import { randomBytes, scrypt, timingSafeEqual, createPrivateKey, sign } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -8,6 +9,8 @@ import { sha256 } from '../common/hash.js';
 import { CurrentUser, Public } from './decorators.js';
 import type { SessionUser } from './auth.service.js';
 
+const qa=process.env.VERCEL_ENV==='preview' && process.env.PLATFORM_QA==='isolated';
+const prefix=qa?Prisma.sql`"orosi_qa_26".`:Prisma.empty;
 const cookie = 'orosi_platform';
 const options = { httpOnly:true, secure: process.env.NODE_ENV === 'production', sameSite:'strict' as const, path:'/' };
 const signature = () => sha256(JSON.stringify([process.env.PLATFORM_USER,process.env.PLATFORM_HASH]));
@@ -29,9 +32,9 @@ export class LoginController {
     const key='limit:'+sha256(req.ip || 'local')+':'+Math.floor(now/600000);
     await this.db.platformAccess.deleteMany({where:{expires:{lt:new Date()}}});
     const attempts=await this.db.$queryRaw<Array<{scope:string}>>`
-      INSERT INTO "PlatformAccess" ("id","scope","expires") VALUES (${key},'1',${new Date(now+600000)})
+      INSERT INTO ${prefix}"PlatformAccess" ("id","scope","expires") VALUES (${key},'1',${new Date(now+600000)})
       ON CONFLICT ("id") DO UPDATE SET "scope"=(("PlatformAccess"."scope")::int+1)::text RETURNING "scope"`;
-    if(Number(attempts[0]?.scope)>5) throw new HttpException('کمی بعد دوباره تلاش کنید',429);
+    if(!attempts.length || Number(attempts[0]?.scope)>5) throw new HttpException('کمی بعد دوباره تلاش کنید',429);
     const actual=await promisify(scrypt)(b.password,salt,32) as Buffer;
     if(!timingSafeEqual(actual,Buffer.from(hash,'hex')) || b.username!==process.env.PLATFORM_USER) throw new UnauthorizedException('نام کاربری یا گذرواژه صحیح نیست');
     const raw=randomBytes(32).toString('hex');
@@ -72,7 +75,7 @@ export class PlatformController {
     const [buildings,people,balances,events,activity,devices]=await Promise.all([
       this.db.building.findMany({select:{id:true,name:true,createdAt:true,units:{select:{number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
       this.db.user.findMany({select:{id:true,phone:true,displayName:true,lastSeenAt:true,createdAt:true,memberships:{select:{buildingId:true,role:true,unit:{select:{number:true}}}}},orderBy:{createdAt:'desc'}}),
-      this.db.$queryRaw<Array<{id:string;fund:string;amount:string}>>`SELECT e."buildingId" AS id,l.fund::text AS fund,SUM(l."debitRial"-l."creditRial")::text AS amount FROM "JournalLine" l JOIN "JournalEntry" e ON e.id=l."entryId" WHERE l.account='bank' GROUP BY e."buildingId",l.fund`,
+      this.db.$queryRaw<Array<{id:string;fund:string;amount:string}>>`SELECT e."buildingId" AS id,l.fund::text AS fund,SUM(l."debitRial"-l."creditRial")::text AS amount FROM ${prefix}"JournalLine" l JOIN ${prefix}"JournalEntry" e ON e.id=l."entryId" WHERE l.account='bank' GROUP BY e."buildingId",l.fund`,
       this.db.loginPoint.findMany({where:{createdAt:{gte:since}},select:{userId:true,region:true,createdAt:true},orderBy:{createdAt:'desc'}}),
       this.db.auditEvent.groupBy({by:['buildingId','action'],where:{createdAt:{gte:since}},_count:true}),
       this.db.pushDevice.count()
