@@ -17,3 +17,27 @@
 .desk.gate{display:grid;place-items:center;grid-template-columns:1fr;min-height:85vh}.desk form{width:min(400px,100%);padding:28px}
 .desk input,.desk select{max-width:100%}.desk section{min-width:0}
 @media(max-width:800px){.desk{grid-template-columns:100%;padding:14px;gap:10px}.desk aside{position:static;flex-direction:row;overflow:auto;white-space:nowrap}.desk aside h2,.desk aside svg{display:none}}
+
+.desk,.desk *{--font-head:var(--font-vazirmatn),Tahoma,sans-serif;font-family:var(--font-vazirmatn),Tahoma,sans-serif}
+.desk svg *{stroke-linecap:round;stroke-linejoin:round}
+.desk button,.desk circle,.desk svg{transition:transform .23s ease,border-color .2s,background .2s}
+.desk button:hover>svg{transform:translateY(-3px)}
+.desk button:focus-visible,.desk summary:focus-visible{outline:2px solid #68cfca;outline-offset:3px}
+.desk button:disabled{opacity:.52}
+.desk .buildingDesk form.tools{flex-direction:row;width:100%;padding:12px 0;align-items:end}
+.desk .tools label{display:grid;max-width:100%;font-size:.875rem;gap:4px}
+.desk .tools label input{width:158px}
+.desk .about button{display:inline-grid;place-items:center;min-height:28px;width:28px;border-radius:50%;font:italic 600 16px Georgia,serif;padding:0;text-align:center;color:#75d7d0}
+.desk .about [role=note]{display:block;color:var(--text2);font-size:.85rem;font-weight:400;padding:10px 0}
+.desk .stat>button{width:100%;border:0;background:transparent}
+.desk .stat .link{color:var(--gold2);font-size:.83rem;padding-block:4px}
+.desk .person summary b{display:inline-block;margin-inline-start:14px;color:#88dcd4}
+.desk .series{display:flex;height:150px;gap:3px;background:repeating-linear-gradient(#6583ae26 0 1px,transparent 1px 37px)}
+.desk .series button{flex:1;position:relative;padding:0;border:none;background:transparent}
+.desk .series button span{position:absolute;inset-inline:0;background:linear-gradient(#6bd8c8,#216985);border-radius:8px 8px 3px 3px}
+.desk .series button[aria-pressed=true] span,.desk .series button:hover span{background:var(--gold2)}
+.desk .ends{display:flex;justify-content:space-between}
+.desk .card{min-width:0;overflow-wrap:anywhere}
+.desk .tools input{min-width:0}
+.desk .card:has(>summary){padding:15px}
+@media(prefers-reduced-motion:reduce){.desk *{transition:none!important;transform:none!important}}
