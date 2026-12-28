@@ -150,6 +150,25 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
     expect(usage.units.map((u) => u.operatingRial)).toEqual(['450000', '750000']);
   });
 
+  it('previews and issues a single exact batch across a 64-unit building', async () => {
+    const t = tag();
+    const b = await prisma.building.create({ data: { slug: `qa-batch-${t}`, name: 'ساختمان آزمون صدور انبوه' } });
+    const units = await prisma.unit.createManyAndReturn({ data: Array.from({ length: 64 }, (_, i) => ({ buildingId: b.id, number: String(i + 1).padStart(3, '0'), floor: Math.floor(i / 4) + 1, areaM2: String(60 + (i % 5) * 10) })) });
+    const manager = await prisma.user.create({ data: { phone: phone(), displayName: 'مدیر آزمون انبوه' } });
+    await prisma.membership.create({ data: { userId: manager.id, buildingId: b.id, role: 'MANAGER' } });
+    const input = { year: 1406, month: 8, operatingTotalRial: '64000000', reservePerUnitRial: '10000', dueDay: 15, allocationComponents: [{ method: 'EQUAL', percent: 100 }] };
+    const preview = await charges.previewMonthlyCharges(b.id, input);
+    expect(preview.units).toHaveLength(64);
+    expect(preview.units.every((u) => u.operatingRial === '1000000' && u.reserveRial === '10000')).toBe(true);
+    expect(preview.units.reduce((sum, u) => sum + BigInt(u.amountRial), 0n).toString()).toBe('64640000');
+    expect(await prisma.journalEntry.count({ where: { buildingId: b.id } })).toBe(0);
+    const issued = await charges.issueMonthlyCharges(b.id, { ...input, previewHash: preview.previewHash }, manager.id);
+    expect(issued.units).toHaveLength(64);
+    expect(await prisma.journalEntry.count({ where: { buildingId: b.id, kind: 'CHARGE' } })).toBe(64);
+    expect(issued.units.reduce((sum, u) => sum + BigInt(u.amountRial), 0n).toString()).toBe('64640000');
+    expect(units).toHaveLength(64);
+  });
+
   it('a unit that paid its charge before the month closed gets a PAID statement (issue 1)', async () => {
     const { b, u1, u2, manager, accountant } = await setup();
     await charges.issueMonthlyCharges(b.id, charge(1406, 1), manager.id); // statement due 15 Ordibehesht 1406: in the future
