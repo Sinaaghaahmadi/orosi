@@ -1,3 +1,4 @@
+import { assertBalanced } from '../journal/journal.service.js';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InboxService } from '../inbox/inbox.service.js';
 import { AuditService } from '../common/audit.service.js';
@@ -66,6 +67,10 @@ export class PeriodsService {
       if (earlierOpen) throw new ConflictException(`ابتدا ${periodLabel(earlierOpen.year, earlierOpen.month)} باید بسته شود`);
 
       const entries = await tx.journalEntry.findMany({ where: { periodId: p.id }, orderBy: { seq: 'asc' }, include: { lines: true } });
+      // Recheck stored entries after acquiring the period lock, before issuing statements.
+      for (const entry of entries) assertBalanced(entry.lines.map(l=>({
+        fund:l.fund,account:l.account,unitId:l.unitId,debitRial:l.debitRial.toString(),creditRial:l.creditRial.toString()
+      })));
       const hash = sha256(entries.map((e) => e.hash).join('|'));
 
       // statements: per unit, sum of receivable debits in CHARGE entries of this period
