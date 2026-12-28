@@ -60,6 +60,24 @@ try{
      await check(root+'/payments',permit('MANAGER','ACCOUNTANT'));
      await check(root+'/imports',permit('MANAGER'));
      await check('platform/overview',false);
+     const comparison=await req.post(root+'/dues/compare',{data:{rows:[{reference:'',rial:'150'}]}});
+     assert.equal(comparison.status(),permit('MANAGER','ACCOUNTANT')?201:403);
+     count++;
+     if(row.roles.some(role=>['OWNER','TENANT','PROXY'].includes(role))){
+       const mine=await (await req.get(root+'/dues/mine')).json();
+       assert(mine.units.length);
+       for(const entry of [...mine.ledger,...mine.bills])assert(mine.units.some(u=>u.id===entry.unitId));
+       for(const u of mine.units)assert.equal(mine.ledger.filter(l=>l.unitId===u.id).reduce((n,l)=>n+BigInt(l.debitRial)-BigInt(l.creditRial),0n),BigInt(u.owedRial));
+       assert(!JSON.stringify(mine.ledger).includes('bankReference'));
+       if(row.roles.includes('OWNER')&&mine.bills.length){
+         const bill=mine.bills[0];
+         const response=await req.post(root+'/requests',{data:{kind:'OTHER',category:'other',scope:'UNIT',unitId:bill.unitId,title:'اعتراض مالی آزمایشی',body:'شناسه صورت‌حساب '+bill.id}});
+         assert(response.ok(),'objection '+response.status());
+         const {request}=await response.json();
+         assert(request.number&&request.dueAt);
+         console.log('Resident account verified and objection tracked',row.slug);
+       }
+     }
 
      uncovered.forEach(role=>tested.add(row.id+role));
    }catch(e){problems.push([row.slug,row.roles,e.message.slice(0,70)])}
