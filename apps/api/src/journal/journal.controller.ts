@@ -1,12 +1,18 @@
 import { Body, Controller, Get, Param, ParseEnumPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CurrentRoles, CurrentUser, Roles } from '../auth/decorators.js';
 import { PaymentStatus, type Role } from '../generated/prisma/enums.js';
 import type { SessionUser } from '../auth/auth.service.js';
 import { ChargesService } from './charges.service.js';
 import { JournalService } from './journal.service.js';
+
+class AllocationComponentDto {
+  @IsIn(['AREA', 'EQUAL', 'PERSON', 'PARKING', 'USAGE']) method!: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(100) percent!: number;
+  @IsOptional() @IsObject() unitValues?: Record<string, string>;
+}
 
 class IssueChargesDto {
   @Type(() => Number) @IsInt() @Min(1300) @Max(1500) year!: number;
@@ -16,6 +22,8 @@ class IssueChargesDto {
   /** reserve contribution per unit (equal), integer rials as a string */
   @IsString() @Matches(/^\d{1,24}$/) reservePerUnitRial!: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(31) dueDay!: number;
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(5) @ValidateNested({ each: true }) @Type(() => AllocationComponentDto)
+  allocationComponents?: AllocationComponentDto[];
 }
 
 class ConfirmIssueChargesDto extends IssueChargesDto {
@@ -65,6 +73,12 @@ export class JournalController {
   @Get('funds')
   funds(@Param('buildingId') buildingId: string) {
     return this.journal.fundBalances(buildingId);
+  }
+
+  @Get('charges/units')
+  @Roles('MANAGER')
+  chargeAllocationUnits(@Param('buildingId') buildingId: string) {
+    return this.charges.chargeAllocationUnits(buildingId);
   }
 
   @Post('charges/preview')
