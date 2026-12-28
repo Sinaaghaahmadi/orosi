@@ -1296,3 +1296,10 @@ model PlatformPlan {
   until String?
   revision Int @default(1)
 }
+
+model PlatformCredential {
+  id Int @id
+  username String
+  digest String
+  changedAt DateTime @updatedAt
+}
