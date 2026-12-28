@@ -39,8 +39,8 @@ export class AuthController {
   @Public()
   @Post('otp/verify')
   @HttpCode(200)
-  async verify(@Body() dto: VerifyOtpDto, @Res({ passthrough: true }) res: Response) {
-    const { token, user } = await this.auth.verifyOtp(dto.phone, dto.code);
+  async verify(@Req() req: Request, @Body() dto: VerifyOtpDto, @Res({ passthrough: true }) res: Response) {
+    const { token, user } = await this.auth.verifyOtp(dto.phone, dto.code, process.env.VERCEL && req.get("x-vercel-ip-country") === "IR" ? req.get("x-vercel-ip-country-region") : undefined);
     const days = Number(process.env.JWT_TTL_DAYS ?? 30);
     res.cookie(SESSION_COOKIE, token, {
       httpOnly: true,
