@@ -60,6 +60,7 @@ try{
      await check(root+'/payments',permit('MANAGER','ACCOUNTANT'));
      await check(root+'/imports',permit('MANAGER'));
      await check('platform/overview',false);
+     await check(root+'/dues/finance',permit('MANAGER','ACCOUNTANT','BOARD'));
      const comparison=await req.post(root+'/dues/compare',{data:{rows:[{reference:'',rial:'150'}]}});
      assert.equal(comparison.status(),permit('MANAGER','ACCOUNTANT')?201:403);
      count++;
@@ -107,9 +108,14 @@ try{
    console.log('Desk UI: chart',await card.innerText());await card.click();await page.locator('.plot').waitFor();await button('بستن نمودار').click();
  }
  console.log('Desk UI: login and chart toggles passed');
+ assert.equal(await page.locator('.stat > button[aria-pressed]').count(),10);
  await button('ساختمان‌ها').click();
  await page.locator('.tiles > button').filter({hasText:'Platform QA'}).first().click();
  await button('وضعیت مالی').click();
+ await button('تراز آزمایشی، مطالبات و سناریوی نقدینگی').click();
+ await page.getByText('سناریوی نقدینگی • ۳۰ روز آینده').click();
+ await page.locator('input[type=range]').fill('90');
+ await page.getByText('مانده فرضی',{exact:false}).first().waitFor();
  await page.getByText('طلب از واحدها',{exact:false}).first().waitFor();
  await button('رویدادها').click();
  await page.getByText('ویرایش واحد',{exact:false}).first().waitFor();
