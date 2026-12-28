@@ -34,6 +34,13 @@ try{
     assert(detail.events.every(e=>!e.unit||ids.has(e.unit)));
     assert(detail.statements.every(e=>ids.has(e.unitId)));
     assert(detail.debts.every(e=>e.unit&&ids.has(e.unit)));
+    const reconstructed=new Map<string,bigint>();
+    for(const e of detail.events){
+      if(e.kind!=='گردش واحد'||!e.unit||!e.amount)continue;
+      assert(BigInt(e.amount)>BigInt(0));
+      reconstructed.set(e.unit,(reconstructed.get(e.unit)??BigInt(0))+(e.status==='بدهکار'?BigInt(e.amount):-BigInt(e.amount)));
+    }
+    for(const debt of detail.debts)assert.equal(reconstructed.get(debt.unit!),BigInt(debt.amount));
     const u=building.units[0];
     const payload={buildingId:building.id,id:u.id,number:u.number,block:u.block,floor:u.floor,areaM2:String(u.areaM2),version:JSON.stringify([u.number,u.floor,u.block,String(u.areaM2)])};
     await assert.rejects(desk.updateUnit({...payload,areaM2:'0'}),{status:400});
