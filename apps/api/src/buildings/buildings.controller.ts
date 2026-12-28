@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsEnum, IsInt, IsOptional, IsString, Length, Matches, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsEnum, IsInt, IsOptional, IsString, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
 import type { SessionUser } from '../auth/auth.service.js';
 import { CurrentRoles, CurrentUser, Roles } from '../auth/decorators.js';
 import { Role } from '../generated/prisma/enums.js';
@@ -19,6 +19,10 @@ class UnitDto {
   @IsString() @Length(1, 10) number!: string;
   @Type(() => Number) @IsInt() @Min(-5) floor!: number;
   @IsString() @Matches(/^\d{1,6}(\.\d{1,2})?$/) areaM2!: string;
+}
+
+class ResidentCountDto {
+  @Type(() => Number) @IsInt() @Min(0) @Max(1000) residentCount!: number;
 }
 
 class ImportUnitsDto {
@@ -68,6 +72,12 @@ export class BuildingsController {
   @Roles('MANAGER', 'ADMIN')
   importUnits(@Param('buildingId') buildingId: string, @Body() dto: ImportUnitsDto, @CurrentUser() user: SessionUser) {
     return this.buildings.addUnits(buildingId, dto.units, user.id);
+  }
+
+  @Post(':buildingId/units/:unitId/residents')
+  @Roles('MANAGER', 'ADMIN')
+  setResidentCount(@Param('buildingId') buildingId: string, @Param('unitId') unitId: string, @Body() dto: ResidentCountDto, @CurrentUser() user: SessionUser) {
+    return this.buildings.setResidentCount(buildingId, unitId, dto.residentCount, user.id);
   }
 
   @Post(':buildingId/invites')
