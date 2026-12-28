@@ -1283,3 +1283,8 @@ model PushDevice {
   userId String
   @@index([userId])
 }
+
+model DirectoryContact {
+  userId String @id
+  phone String
+}
