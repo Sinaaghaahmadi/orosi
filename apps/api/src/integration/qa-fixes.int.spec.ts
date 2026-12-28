@@ -109,6 +109,12 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
       allocationComponents: [{ method: 'PERSON', percent: 100 }],
     });
     expect(preview.units.map((u) => u.operatingRial)).toEqual(['300000', '900000']);
+    await buildings.setResidentCount(b.id, u2.id, 4, manager.id);
+    await expect(charges.issueMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      previewHash: preview.previewHash, allocationComponents: [{ method: 'PERSON', percent: 100 }],
+    }, manager.id)).rejects.toBeInstanceOf(ConflictException);
+    expect(await prisma.fiscalPeriod.count({ where: { buildingId: b.id } })).toBe(0);
   });
 
   it('allocates a mixed monthly charge by area and actual resident counts with exact totals', async () => {
