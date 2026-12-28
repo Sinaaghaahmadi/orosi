@@ -27,6 +27,7 @@ function Skyline({b}:{b:Building}){
     </g>)}<path d="M6 112H174" stroke="#ddb45d"/></svg>
 }
 export default function Desk(){
+  const [segment,group]=useState(''),[page,turn]=useState(0);
   const [now]=useState(()=>Date.now());
   const [d,set]=useState<Data|null>(null),[note,say]=useState(''),[tab,go]=useState(0),[id,pick]=useState(''),[q,search]=useState(''),[role,filter]=useState(''),[region,locate]=useState(''),[hour,when]=useState(-1),[busy,wait]=useState(false);
   async function run(job:()=>Promise<void>){
@@ -35,6 +36,11 @@ export default function Desk(){
   }
   async function refresh(){set(await call<Data>('overview'))}
   useEffect(()=>{let live=true;call<Data>('overview').then(x=>{if(live)set(x)}).catch(e=>{if(live && e.status!==401)say('ارتباط با سرور برقرار نشد')});return()=>{live=false}},[]);
+  useEffect(()=>{
+    if(!d)return;
+    const timeout=window.setTimeout(()=>{set(null);say('برای حفظ امنیت دوباره وارد شوید')}, 60*60*1000);
+    return ()=>window.clearTimeout(timeout);
+  },[d]);
   if(!d)return <main className="desk gate"><form className="card royal" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(async()=>{await call('login',{username:f.get('username'),password:f.get('password')});await refresh()})}}>
     <Mark className="seal"/><h1>مدیریت کل اُرُسی</h1><p>ورود اختصاصی مدیر سامانه</p>
     <label>نام کاربری<input required autoComplete="username" dir="ltr" name="username"/></label>
@@ -47,7 +53,7 @@ export default function Desk(){
   const scoped=members(id);
   const active=(u:Person)=>current(u.lastSeenAt);
   const total=(key:string)=>d.balances.filter(x=>!key||key===x.id).reduce((sum,x)=>sum+BigInt(x.amount),BigInt(0));
-  const nav=(i:number,key='')=>{pick(key);go(i);search('');filter('');when(-1);locate('');say('')};
+  const nav=(i:number,key='')=>{pick(key);go(i);group('');turn(0);search('');filter('');when(-1);locate('');say('')};
   function edit(x:Building|Person){
     const user='displayName' in x;
     const previous=user?x.displayName:x.name;
@@ -62,7 +68,7 @@ export default function Desk(){
   for(const hit of hits){counts[localHour(hit.createdAt)]++;const key=hit.region||'?';areas.set(key,(areas.get(key)||0)+1)}
   const peak=Math.max(...counts,1);
   const menu=(i:number)=> <button key={i} aria-pressed={tab===i} onClick={()=>nav(i)}>{tabs[i]}</button>;
-  const matches=scoped.filter(u=>(!role||u.memberships.some(m=>m.role===role&&(!id||m.buildingId===id)))&&[u.phone,u.displayName,u.phone.replace('+98','0')].join(' ').includes(q));
+  const matches=scoped.filter(u=>(segment==='new'?current(u.createdAt):segment==='active'?active(u):segment==='idle'?!active(u):true)&&(!role||u.memberships.some(m=>m.role===role&&(!id||m.buildingId===id)))&&[u.phone,u.displayName,u.phone.replace('+98','0')].join(' ').includes(q));
   return <main className="desk">
     <aside><Mark className="seal"/><h2>اُرُسی • مدیریت کل</h2>{tabs.map((_,i)=>menu(i))}
     <button onClick={()=>run(refresh)}>تازه‌سازی</button><button onClick={()=>run(async()=>{await call('logout',{});set(null);nav(0)})}>خروج امن</button></aside>
@@ -76,7 +82,7 @@ export default function Desk(){
       ['فنی • زمان خواندن داده',fmt(d.ms)+' ms',5],
       ['ورود موفق • ۳۰ روز',d.analytics?fmt(hits.length):'ثبت خاموش',3],
       ['ساختمان‌ها',fmt(buildings.length),1]
-    ].map(([label,value,to])=><button className="card" key={label} onClick={()=>nav(Number(to),label==='ساختمان‌ها'?'':id)}>{label}<strong>{value}</strong></button>)}</div>}
+    ].map(([label,value,to])=><button className="card" key={label} onClick={()=>{nav(Number(to),label==='ساختمان‌ها'?'':id);if(to===2)group(String(label).startsWith('جذب')?'new':'active')}}>{label}<strong>{value}</strong></button>)}</div>}
     {(tab===0||tab===1)&&!building&&<><h2>ساختمان‌ها</h2><input placeholder="جست‌وجوی ساختمان" value={q} onChange={e=>search(e.target.value)}/>
     <div className="tiles">{buildings.filter(b=>b.name.includes(q)).map(b=>{
       const list=members(b.id),n=list.filter(active).length;
@@ -91,11 +97,13 @@ export default function Desk(){
       {scoped.filter(x=>x.memberships.some(m=>m.buildingId===id&&m.unit?.number===u.number)).map(x=><p key={x.id}><a href={'tel:'+x.phone}>{x.displayName} <bdi>{x.phone}</bdi></a></p>)}</details>)}</div></>}
     {(tab===2||tab===4)&&<>
       {tab===4&&<p>صندوق داخلی • پوش {d.push?'آماده':'نیازمند کلید'} • پیامک کاوه‌نگار غیرفعال</p>}
-      <div className="tools"><input placeholder="نام یا تلفن" value={q} onChange={e=>search(e.target.value)}/>
-      <select value={role} onChange={e=>filter(e.target.value)}><option value="">همه نقش‌ها</option>{Object.entries(roles).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>
-      <select value={id} onChange={e=>pick(e.target.value)}><option value="">همه ساختمان‌ها</option>{buildings.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+      <div className="tools"><input placeholder="نام یا تلفن" value={q} onChange={e=>{turn(0);search(e.target.value.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))))}}/>
+      <select value={segment} onChange={e=>{turn(0);group(e.target.value)}}><option value="">همه حساب‌ها</option><option value="active">فعال</option><option value="idle">بدون فعالیت اخیر</option><option value="new">جذب ۳۰ روز</option></select>
+      <select value={role} onChange={e=>{turn(0);filter(e.target.value)}}><option value="">همه نقش‌ها</option>{Object.entries(roles).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>
+      <select value={id} onChange={e=>{turn(0);pick(e.target.value)}}><option value="">همه ساختمان‌ها</option>{buildings.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
       <p>{fmt(matches.length)} حساب • تازه‌ترین ثبت‌نام در ابتدا</p>
-      {matches.map(u=><details className="card person" key={u.id}><summary>{u.displayName||'بدون نام'} • <bdi>{u.phone}</bdi> • {active(u)?'فعال':'بدون فعالیت اخیر'}</summary>
+      <div className="tools"><button disabled={!page} onClick={()=>turn(page-1)}>قبلی</button>صفحه {fmt(page+1)}<button disabled={(page+1)*40>=matches.length} onClick={()=>turn(page+1)}>بعدی</button></div>
+      {matches.slice(page*40,(page+1)*40).map(u=><details className="card person" key={u.id}><summary>{u.displayName||'بدون نام'} • <bdi>{u.phone}</bdi> • {active(u)?'فعال':'بدون فعالیت اخیر'}</summary>
       <p>عضویت {date(u.createdAt)} • آخرین مشاهده {date(u.lastSeenAt)}</p>
       <div className="tools"><a href={'tel:'+u.phone}>تماس</a><button onClick={()=>edit(u)}>ویرایش نام حساب</button></div>
       {u.memberships.filter(m=>!id||m.buildingId===id).map((m,i)=><div className="tools" key={i}>
