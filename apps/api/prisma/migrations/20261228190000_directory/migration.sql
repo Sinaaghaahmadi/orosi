@@ -1,0 +1,1 @@
+CREATE TABLE "DirectoryContact" ("userId" TEXT PRIMARY KEY REFERENCES "User"("id") ON DELETE CASCADE, "phone" TEXT NOT NULL);
