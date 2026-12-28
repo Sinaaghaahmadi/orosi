@@ -47,3 +47,8 @@
 .desk .metricGroup{margin:24px 0;border-top:1px solid var(--line)}
 .desk .metricGroup h2:before{content:"";display:inline-block;width:10px;height:10px;border-radius:4px;background:var(--gold2);margin-left:10px;transform:rotate(45deg)}
 .desk .metricGroup:nth-of-type(even) h2:before{background:#75d7d0}
+
+.desk .residentPreview{width:min(100%,410px);margin:18px auto;border:1px solid var(--gold);background:var(--bg);border-radius:26px;padding:14px;display:grid;gap:12px}
+.desk .residentPreview .filters{display:flex;flex-wrap:wrap}
+.desk .residentPreview .filters button{font-size:.77rem;padding:5px}
+.desk .residentPreview form{width:100%;padding:0}
