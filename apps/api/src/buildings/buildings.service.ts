@@ -99,6 +99,7 @@ export class BuildingsService {
       number: u.number,
       floor: u.floor,
       areaM2: u.areaM2.toString(),
+      residentCount: u.residentCount,
       occupancy: u.memberships.some((m) => m.role === 'TENANT') ? 'tenant' : u.memberships.some((m) => m.role === 'PROXY') ? 'proxy' : 'owner',
       latestStatement: u.statements[0] ? { id: u.statements[0].id, status: u.statements[0].status, amountRial: u.statements[0].amountRial.toString(), dueDate: u.statements[0].dueDate } : null,
       overdueCount: u._count.statements,
@@ -164,6 +165,16 @@ export class BuildingsService {
       await tx.membership.create({ data: { userId: actorId, buildingId: b.id, role: 'ADMIN' } });
       await this.audit.record(tx, { buildingId: b.id, actorId, action: 'building.create', targetType: 'Building', targetId: b.id });
       return b;
+    });
+  }
+
+  async setResidentCount(buildingId: string, unitId: string, residentCount: number, actorId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const unit = await tx.unit.findFirst({ where: { id: unitId, buildingId } });
+      if (!unit) throw new NotFoundException('واحد در این ساختمان پیدا نشد');
+      const updated = await tx.unit.update({ where: { id: unitId }, data: { residentCount } });
+      await this.audit.record(tx, { buildingId, actorId, action: 'unit.residents.update', targetType: 'Unit', targetId: unitId, payload: { residentCount } });
+      return { id: updated.id, number: updated.number, residentCount: updated.residentCount };
     });
   }
 
