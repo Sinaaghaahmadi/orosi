@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 if(!process.env.CI||new URL(process.env.DATABASE_URL).hostname!=='localhost')throw Error('Requires disposable local CI');
 const {chromium}=createRequire(process.env.RUNNER_TEMP+'/ui/package.json')('playwright-core');
 const user=randomBytes(16).toString('hex'),password=randomBytes(24).toString('hex');
-const env={...process.env,DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
+const env={...process.env,PLATFORM_ANALYTICS:'true',DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
 for(const script of ['prisma/seed.ts','prisma/seed-samples.ts'])execFileSync('pnpm',['exec','tsx',script],{stdio:'inherit',env});
 const api=spawn('node',['dist/main.js'],{env,stdio:'inherit'});
 const panel=spawn('pnpm',['--filter','panel','exec','next','start','-p','3002'],{env,stdio:'inherit'});
@@ -72,7 +72,7 @@ try{
  
  const page=await browser.newPage({viewport:{width:1366,height:900}});
  const errors=[];
- page.on('pageerror',err=>errors.push(err.message));
+ page.on('pageerror',err=>{errors.push(err.message);console.log('UI failure',err.message.slice(0,125))});
  page.setDefaultTimeout(12000);
  await page.goto('http://localhost:3002/app/platform');
  const button=name=>page.getByRole('button',{name,exact:true});
@@ -81,7 +81,7 @@ try{
  await button('ورود به داشبورد').click();
  await button('نمای کلی').waitFor();
  for(const card of await page.locator('.stat > button[aria-pressed]').all()){
-   await card.click();await page.locator('.plot').waitFor();await button('بستن نمودار').click();
+   console.log('Desk UI: chart',await card.innerText());await card.click();await page.locator('.plot').waitFor();await button('بستن نمودار').click();
  }
  console.log('Desk UI: login and chart toggles passed');
  await button('ساختمان‌ها').click();
