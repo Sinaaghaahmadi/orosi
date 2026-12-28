@@ -121,8 +121,9 @@ export class PlatformController {
       this.db.keyDeposit.findMany({where,select:{createdAt:true,unitId:true,status:true,createdById:true}}).then(items=>items.map(x=>line('کلید',x.createdAt,'امانت',x.unitId,x.createdById,x.status,null))),
       this.db.importJob.findMany({where,select:{createdAt:true,status:true,actorId:true}}).then(items=>items.map(x=>line('ورود فایل',x.createdAt,'فایل',null,x.actorId,x.status,null))),
       this.db.clearance.findMany({where,select:{issuedAt:true,unitId:true}}).then(items=>items.map(x=>line('تسویه',x.issuedAt,'مفاصاحساب',x.unitId,null,'',null))),
-      this.db.journalEntry.findMany({where,select:{createdAt:true,kind:true,seq:true,createdById:true}}).then(items=>items.map(x=>line('دفتر مالی',x.createdAt,String(x.kind),null,x.createdById,'',null))),
-      this.db.auditEvent.findMany({where,select:{createdAt:true,action:true,targetType:true,targetId:true,actorId:true}}).then(items=>items.map(x=>line('تاریخچه',x.createdAt,String(x.action),null,x.actorId,'',null))),
+      this.db.journalLine.findMany({where:{entry:where,unit:where,account:'receivable'},select:{unitId:true,debitRial:true,creditRial:true,entry:{select:{seq:true,createdAt:true,createdById:true}}}}).then(rows=>rows.map(x=>line('گردش واحد',x.entry.createdAt,'سند '+x.entry.seq,x.unitId,x.entry.createdById,x.debitRial.isPositive()?'بدهکار':'بستانکار',String(x.debitRial.isPositive()?x.debitRial:x.creditRial)))),
+      this.db.journalEntry.findMany({where,select:{createdAt:true,kind:true,seq:true,createdById:true}}).then(items=>items.map(x=>line('دفتر مالی',x.createdAt,String(x.kind)+' • سند '+x.seq,null,x.createdById,'',null))),
+      this.db.auditEvent.findMany({where:{OR:[where,{buildingId:null,targetType:'user',action:{in:['platform.contact','platform.rename']},targetId:{in:(await this.db.membership.findMany({where,select:{userId:true}})).map(m=>m.userId)}}]},select:{createdAt:true,action:true,targetType:true,targetId:true,actorId:true}}).then(items=>items.map(x=>line('تاریخچه',x.createdAt,String(x.action),x.targetType.toLowerCase()==='unit'?x.targetId:null,x.actorId,'',null))),
       this.db.membership.findMany({where,select:{createdAt:true,unitId:true,role:true,userId:true}}).then(items=>items.map(x=>line('اعضا',x.createdAt,String(x.role),x.unitId,x.userId,'',null))),
       this.db.notification.findMany({where,select:{createdAt:true,kind:true}}).then(items=>items.map(x=>line('اعلان',x.createdAt,String(x.kind),null,null,'',null))),
       this.db.parkingSpot.findMany({where,select:{createdAt:true,unitId:true,active:true}}).then(items=>items.map(x=>line('جای پارک',x.createdAt,'پارکینگ',x.unitId,null,x.active?'فعال':'غیرفعال',null))),
@@ -137,8 +138,8 @@ export class PlatformController {
   }
   @Post('unit')
   async updateUnit(@Body() b:{id:string;buildingId:string;number:string;floor:number;block:string|null;areaM2:string;version:string}){
-    if(!b || ![b.id,b.buildingId,b.number,b.areaM2,b.version].every(x=>typeof x==='string'&&x.trim())||b.number.length>32||
-      (b.block!==null&&(typeof b.block!=='string'||b.block.length>40))||!Number.isInteger(b.floor)||b.floor< -100||b.floor>1000||
+    if(!b || ![b.id,b.buildingId,b.number,b.areaM2,b.version].every(x=>typeof x==='string'&&x.trim())||b.number.length>10||
+      (b.block!==null&&(typeof b.block!=='string'||b.block.length>40))||!Number.isInteger(b.floor)||b.floor< -5||b.floor>1000||
       !/^\d{1,6}(\.\d{1,2})?$/.test(b.areaM2)||Number(b.areaM2)<=0)throw new BadRequestException('شماره، طبقه یا متراژ نامعتبر است');
     return this.db.$transaction(async tx=>{
       const where={id:b.id,buildingId:b.buildingId};
