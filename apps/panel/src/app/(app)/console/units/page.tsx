@@ -43,7 +43,10 @@ function Units() {
         <Card>
           <div className="list">
             {list === null ? <Skeleton h={56} n={6} /> : list.length === 0 ? <Empty text="واحدی با این وضعیت نیست." /> : list.map((u) => (
-              <Row key={u.id} lead={<span className="lead brass" aria-hidden="true">{faDigits(u.number)}</span>} title={`واحد ${faDigits(u.number)}`} sub={`${area(u.areaM2)} م² · طبقه ${faDigits(u.floor)} · ${OCC[u.occupancy]}${u.oldestOverdue ? ` · سررسید گذشته از ${jalaliDate(u.oldestOverdue.dueDate)}${u.overdueCount > 1 ? ` (${faDigits(u.overdueCount)} ماه)` : ''}` : ''}`} trailing={u.latestStatement ? <><Amount rial={u.oldestOverdue?.amountRial ?? u.latestStatement.amountRial} size="table" /><StatusChip status={u.standing ?? u.latestStatement.status} /></> : <span className="chip neutral">بدون صورت‌حساب</span>} />
+              <div key={u.id}>
+                <Row lead={<span className="lead brass" aria-hidden="true">{faDigits(u.number)}</span>} title={`واحد ${faDigits(u.number)}`} sub={`${area(u.areaM2)} م² · طبقه ${faDigits(u.floor)} · ${OCC[u.occupancy]} · ساکنان: ${u.residentCount === null ? 'ثبت نشده' : faDigits(u.residentCount)}${u.oldestOverdue ? ` · سررسید گذشته از ${jalaliDate(u.oldestOverdue.dueDate)}${u.overdueCount > 1 ? ` (${faDigits(u.overdueCount)} ماه)` : ''}` : ''}`} trailing={u.latestStatement ? <><Amount rial={u.oldestOverdue?.amountRial ?? u.latestStatement.amountRial} size="table" /><StatusChip status={u.standing ?? u.latestStatement.status} /></> : <span className="chip neutral">بدون صورت‌حساب</span>} />
+                {canAdd ? <ResidentCountEditor buildingId={buildingId!} unitId={u.id} initialCount={u.residentCount} onSaved={load} /> : null}
+              </div>
             ))}
           </div>
         </Card>
@@ -57,6 +60,34 @@ function Units() {
         <p className="lbl" style={{ fontSize: '.8125rem', color: 'var(--text2)' }}>نمایشگر لابی فقط درصد وصول را نشان می‌دهد؛ این فهرست فقط برای مدیر، حسابدار و هیئت‌مدیره است.</p>
       </main>
     </>
+  );
+}
+
+/** Persist the verified number of actual residents; never infer it from app accounts or roles. */
+function ResidentCountEditor({ buildingId, unitId, initialCount, onSaved }: { buildingId: string; unitId: string; initialCount: number | null; onSaved: () => void }) {
+  const [value, setValue] = useState(initialCount === null ? '' : String(initialCount));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { setValue(initialCount === null ? '' : String(initialCount)); }, [initialCount]);
+  const count = asciiDigits(value);
+  const valid = /^[0-9]{1,3}$/.test(count) && Number(count) <= 100;
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      await api(`/buildings/${buildingId}/units/${unitId}/residents`, { json: { residentCount: Number(count) } });
+      setMsg('تعداد ساکنان ذخیره شد.'); onSaved();
+    } catch (e) { setMsg(e instanceof ApiError ? e.message : 'ذخیره تعداد ساکنان ناموفق بود.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="field num" style={{ padding: '0 1rem 1rem' }}>
+      <label htmlFor={`residents-${unitId}`}>تعداد ساکنان واقعی · مبنای شارژ نفری</label>
+      <div className="grid2">
+        <input id={`residents-${unitId}`} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} placeholder="مثلاً ۳" />
+        <button className="btn sec" type="button" disabled={busy || !valid || Number(count) === initialCount} onClick={() => void save()}>{busy ? 'در حال ذخیره…' : 'ذخیره تعداد'}</button>
+      </div>
+      {msg ? <span className="hint" role="status">{msg}</span> : <span className="hint">عدد صفر برای واحد بدون ساکن و خالی قابل ثبت است؛ مقدار خالی یعنی هنوز تأیید نشده.</span>}
+    </div>
   );
 }
 
