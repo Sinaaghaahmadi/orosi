@@ -1,3 +1,4 @@
+import { FinanceController } from '../journal/finance.controller.js';
 /**
  * Database-backed tests for the fixes from the full role check (December 2026). They run against a real
  * PostgreSQL with the migrations applied (CI has one; locally: DATABASE_URL=... pnpm --filter api test) and are
@@ -62,6 +63,33 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
     };
     return { b, u1, u2, manager: await user('MANAGER'), accountant: await user('ACCOUNTANT'), board: await user('BOARD') };
   }
+
+  it('imports once, holds unidentified credits and validates confirmation against the ledger', async () => {
+    const old = process.env.FINANCE_V1;
+    process.env.FINANCE_V1 = 'true';
+    try {
+      const { b, u1, manager, accountant } = await setup();
+      const f = new FinanceController(prisma, new AuditService(prisma), journal);
+      const rows = [{externalId:'A',reference:'BANK-112',amount:'100000'}, {externalId:'B',reference:'',amount:'100000'}];
+      expect(await f.upload(b.id,{rows},accountant)).toEqual({added:2,duplicates:0});
+      expect((await f.upload(b.id,{rows},accountant)).added).toBe(0);
+      await expect(f.upload(b.id,{rows:[{...rows[0],amount:'90'}]},accountant)).rejects.toBeInstanceOf(ConflictException);
+      await charges.issueMonthlyCharges(b.id,charge(1405,4),manager.id);
+      await charges.recordPayment(b.id,{unitId:u1.id,amountRial:'100000',bankReference:'BANK-112'},accountant.id,['ACCOUNTANT']);
+      const q = await f.queue(b.id);
+      expect(q.find(r=>r.externalId==='B')?.status).toBe('EXCEPTION');
+      const paymentId = q.find(r=>r.externalId==='A')!.candidates[0];
+      const before = await f.summary(b.id);
+      await f.confirm(b.id,'A',{paymentId},accountant);
+      await f.confirm(b.id,'A',{paymentId},accountant);
+      expect((await f.queue(b.id)).find(r=>r.externalId==='A')?.status).toBe('MATCHED');
+      expect((await f.summary(b.id)).funds).toEqual(before.funds);
+      expect(await f.queue((await setup()).b.id)).toEqual([]);
+    } finally {
+      if(old===undefined) delete process.env.FINANCE_V1;
+      else process.env.FINANCE_V1=old;
+    }
+  });
 
   // 1,000,000 toman operating total over two equal units = 500,000 toman (5,000,000 rial) each, no reserve
   const charge = (year: number, month: number) => ({ year, month, operatingTotalRial: '10000000', reservePerUnitRial: '0', dueDay: 15 });
