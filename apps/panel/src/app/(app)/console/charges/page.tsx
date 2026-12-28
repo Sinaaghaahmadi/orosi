@@ -8,7 +8,10 @@ import { faDigits, monthName, periodLabel, toman } from '@/lib/format';
 import { asciiDigits, tomanToRial } from '@/lib/input';
 import { useSession } from '@/lib/session';
 
-interface ChargeUnit { unitId: string; number: string; operatingRial: string; reserveRial: string; amountRial: string }
+type AllocationMethod = 'AREA' | 'EQUAL' | 'PERSON' | 'PARKING' | 'USAGE';
+interface AllocationUnit { id: string; number: string; areaM2: string; activeParkingSpots: number }
+interface AllocationComponent { method: AllocationMethod; percent: number; unitValues: Record<string, string> }
+interface ChargeUnit { unitId: string; number: string; operatingRial: string; reserveRial: string; amountRial: string; breakdown: { method: AllocationMethod; percent: number; amountRial: string }[] }
 interface ChargePreview { previewHash: string; dueDate: string; requestedDueDay: number; appliedDueDay: number; dueDayAdjusted: boolean; operatingTotalRial: string; reserveTotalRial: string; totalRial: string; units: ChargeUnit[] }
 interface IssueResult { periodId: string; dueDate: string; units: { unitId: string; number: string; amountRial: string }[] }
 
@@ -24,6 +27,8 @@ function IssueCharges() {
   const [operating, setOperating] = useState('');
   const [reserve, setReserve] = useState('0');
   const [dueDay, setDueDay] = useState('15');
+  const [allocationUnits, setAllocationUnits] = useState<AllocationUnit[]>([]);
+  const [components, setComponents] = useState<AllocationComponent[]>([{ method: 'AREA', percent: 100, unitValues: {} }]);
   const [preview, setPreview] = useState<ChargePreview | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,6 +37,7 @@ function IssueCharges() {
 
   useEffect(() => {
     if (!buildingId) return;
+    api<AllocationUnit[]>(`/buildings/${buildingId}/charges/units`).then(setAllocationUnits).catch((e) => setError(e.message));
     api<BuildingSummary>(`/buildings/${buildingId}`)
       .then(async (s) => {
         setSummary(s);
@@ -53,10 +59,18 @@ function IssueCharges() {
   const day = Number(asciiDigits(dueDay));
   const dayOk = Number.isInteger(day) && day >= 1 && day <= 31;
   const reserveTotal = useMemo(() => (reserveRial && summary ? (BigInt(reserveRial) * BigInt(summary.unitCount)).toString() : null), [reserveRial, summary]);
-  const valid = !!operatingRial && !!reserveRial && dayOk && !!target && (summary?.unitCount ?? 0) > 0;
+  const allocationTotal = components.reduce((total, component) => total + component.percent, 0);
+  const allocationValid = components.length >= 1 && components.length <= 5 && allocationTotal === 100 && components.every((component) => {
+    if (component.method === 'PERSON') return allocationUnits.length === (summary?.unitCount ?? -1) && allocationUnits.every((u) => /^\\d{1,6}$/.test(component.unitValues[u.id] ?? '')) && allocationUnits.some((u) => Number(component.unitValues[u.id]) > 0);
+    if (component.method === 'USAGE') return allocationUnits.length === (summary?.unitCount ?? -1) && allocationUnits.every((u) => /^\\d{1,12}(?:\\.\\d{1,3})?$/.test(component.unitValues[u.id] ?? '')) && allocationUnits.some((u) => Number(component.unitValues[u.id]) > 0);
+    if (component.method === 'PARKING') return allocationUnits.some((u) => u.activeParkingSpots > 0);
+    if (component.method === 'AREA') return allocationUnits.some((u) => Number(u.areaM2) > 0);
+    return true;
+  });
+  const valid = !!operatingRial && !!reserveRial && dayOk && !!target && (summary?.unitCount ?? 0) > 0 && allocationValid;
   const nextMonth = target ? (target.month === 12 ? 1 : target.month + 1) : null;
 
-  const chargeInput = () => ({ year: target!.year, month: target!.month, operatingTotalRial: operatingRial!, reservePerUnitRial: reserveRial!, dueDay: day });
+  const chargeInput = () => ({ year: target!.year, month: target!.month, operatingTotalRial: operatingRial!, reservePerUnitRial: reserveRial!, dueDay: day, allocationComponents: components.map(({ method, percent, unitValues }) => ({ method, percent, ...(method === 'PERSON' || method === 'USAGE' ? { unitValues } : {}) })) });
 
   const previewCharge = async () => {
     if (!buildingId || !target || !operatingRial || !reserveRial) return;
@@ -111,6 +125,59 @@ function IssueCharges() {
               <input id="rs" inputMode="numeric" value={reserve} onChange={(e) => { setReserve(e.target.value); setPreview(null); setConfirm(false); }} />
               <span className="hint">برای همه‌ی واحدها برابر است.{reserveTotal && reserveTotal !== '0' ? ` جمع: ${toman(reserveTotal)} تومان` : ''}</span>
             </div>
+            <div className="field">
+              <label>روش تقسیم هزینه‌های جاری</label>
+              <span className="hint">می‌توانید هزینه را بین چند معیار ترکیب کنید؛ درصد سهم معیارها باید دقیقاً ۱۰۰ باشد.</span>
+              {components.map((component, index) => (
+                <Card key={index} className="sunk">
+                  <div className="field">
+                    <label htmlFor={`method-${index}`}>معیار {faDigits(index + 1)}</label>
+                    <select id={`method-${index}`} value={component.method} onChange={(e) => {
+                      const method = e.target.value as AllocationMethod;
+                      setComponents((current) => current.map((item, i) => i === index ? { ...item, method, unitValues: {} } : item));
+                      setPreview(null); setConfirm(false);
+                    }}>
+                      <option value="AREA">بر اساس متراژ</option>
+                      <option value="EQUAL">مساوی بین واحدها</option>
+                      <option value="PERSON">بر اساس تعداد نفرات</option>
+                      <option value="PARKING">بر اساس پارکینگ اختصاصی</option>
+                      <option value="USAGE">بر اساس میزان مصرف (آب، گاز، برق و...)</option>
+                    </select>
+                  </div>
+                  <div className="field num">
+                    <label htmlFor={`percent-${index}`}>سهم این معیار از هزینه جاری (درصد)</label>
+                    <input id={`percent-${index}`} inputMode="numeric" value={String(component.percent)} onChange={(e) => {
+                      const value = Number(asciiDigits(e.target.value));
+                      setComponents((current) => current.map((item, i) => i === index ? { ...item, percent: Number.isInteger(value) ? value : 0 } : item));
+                      setPreview(null); setConfirm(false);
+                    }} />
+                  </div>
+                  {component.method === 'PERSON' || component.method === 'USAGE' ? (
+                    <div className="list">
+                      <span className="hint">{component.method === 'PERSON' ? 'تعداد ساکنان واقعی هر واحد را وارد کنید؛ نقش‌های کاربری معادل تعداد ساکنان نیستند.' : 'عدد مصرف هر واحد را از قرائت کنتور یا صورت‌جلسه وارد کنید.'}</span>
+                      {allocationUnits.map((unit) => (
+                        <div className="field num" key={unit.id}>
+                          <label htmlFor={`unit-${index}-${unit.id}`}>واحد {faDigits(unit.number)} · {component.method === 'PERSON' ? 'نفر' : 'میزان مصرف'}</label>
+                          <input id={`unit-${index}-${unit.id}`} inputMode="decimal" value={component.unitValues[unit.id] ?? ''} onChange={(e) => {
+                            const value = asciiDigits(e.target.value).replace(',', '.');
+                            setComponents((current) => current.map((item, i) => i === index ? { ...item, unitValues: { ...item.unitValues, [unit.id]: value } } : item));
+                            setPreview(null); setConfirm(false);
+                          }} />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {component.method === 'PARKING' ? <span className="hint">تعداد پارکینگ‌های اختصاصی فعال از اطلاعات ثبت‌شده ساختمان محاسبه می‌شود.</span> : null}
+                  {components.length > 1 ? <button className="btn sec" type="button" onClick={() => { setComponents((current) => current.filter((_, i) => i !== index)); setPreview(null); setConfirm(false); }}>حذف این معیار</button> : null}
+                </Card>
+              ))}
+              <span className={allocationTotal === 100 ? 'hint' : 'banner crit'}>مجموع درصد معیارها: {faDigits(allocationTotal)}٪ {allocationTotal === 100 ? '✓' : '؛ باید دقیقاً ۱۰۰ باشد.'}</span>
+              {components.length < 5 ? <button className="btn sec" type="button" onClick={() => {
+                const remaining = Math.max(0, 100 - allocationTotal);
+                setComponents((current) => [...current, { method: 'EQUAL', percent: remaining || 1, unitValues: {} }]);
+                setPreview(null); setConfirm(false);
+              }}>افزودن معیار ترکیبی</button> : null}
+            </div>
             <div className="field num">
               <label htmlFor="due">مهلت پرداخت: روز چندم {nextMonth ? monthName(nextMonth) : 'ماه بعد'}</label>
               <input id="due" inputMode="numeric" value={dueDay} onChange={(e) => { setDueDay(e.target.value); setPreview(null); setConfirm(false); }} />
@@ -131,7 +198,7 @@ function IssueCharges() {
                   {preview.dueDayAdjusted ? <div className="banner info">روز درخواستی {faDigits(preview.requestedDueDay)} در ماه بعد وجود ندارد؛ مهلت به آخرین روز ماه ({faDigits(preview.appliedDueDay)}) منتقل می‌شود.</div> : null}
                   <div className="list">
                     {preview.units.map((u) => (
-                      <Row key={u.unitId} title={`واحد ${faDigits(u.number)}`} sub={`جاری: ${toman(u.operatingRial)} · ذخیره: ${toman(u.reserveRial)}`} trailing={<Amount rial={u.amountRial} size="table" />} />
+                      <Row key={u.unitId} title={`واحد ${faDigits(u.number)}`} sub={`جاری: ${toman(u.operatingRial)} · ذخیره: ${toman(u.reserveRial)} · ${u.breakdown.map((b) => (b.method === 'AREA' ? 'متراژ' : b.method === 'EQUAL' ? 'مساوی' : b.method === 'PERSON' ? 'نفرات' : b.method === 'PARKING' ? 'پارکینگ' : 'مصرف') + ' ' + faDigits(b.percent) + '٪: ' + toman(b.amountRial)}).join('؛ ')}`} trailing={<Amount rial={u.amountRial} size="table" />} />
                     ))}
                   </div>
                   <button className="btn sec" type="button" onClick={() => { setPreview(null); setConfirm(false); }}>بازگشت و ویرایش</button>
