@@ -9,7 +9,7 @@ import { asciiDigits, tomanToRial } from '@/lib/input';
 import { useSession } from '@/lib/session';
 
 type AllocationMethod = 'AREA' | 'EQUAL' | 'PERSON' | 'PARKING' | 'USAGE';
-interface AllocationUnit { id: string; number: string; areaM2: string; activeParkingSpots: number }
+interface AllocationUnit { id: string; number: string; areaM2: string; residentCount: number | null; activeParkingSpots: number }
 interface AllocationComponent { method: AllocationMethod; percent: number; unitValues: Record<string, string> }
 interface ChargeUnit { unitId: string; number: string; operatingRial: string; reserveRial: string; amountRial: string; breakdown: { method: AllocationMethod; percent: number; amountRial: string }[] }
 interface ChargePreview { previewHash: string; dueDate: string; requestedDueDay: number; appliedDueDay: number; dueDayAdjusted: boolean; operatingTotalRial: string; reserveTotalRial: string; totalRial: string; units: ChargeUnit[] }
@@ -134,7 +134,7 @@ function IssueCharges() {
                     <label htmlFor={`method-${index}`}>معیار {faDigits(index + 1)}</label>
                     <select id={`method-${index}`} value={component.method} onChange={(e) => {
                       const method = e.target.value as AllocationMethod;
-                      setComponents((current) => current.map((item, i) => i === index ? { ...item, method, unitValues: {} } : item));
+                      setComponents((current) => current.map((item, i) => i === index ? { ...item, method, unitValues: method === 'PERSON' ? Object.fromEntries(allocationUnits.map((unit) => [unit.id, unit.residentCount === null ? '' : String(unit.residentCount)])) : {} } : item));
                       setPreview(null); setConfirm(false);
                     }}>
                       <option value="AREA">بر اساس متراژ</option>
@@ -154,7 +154,7 @@ function IssueCharges() {
                   </div>
                   {component.method === 'PERSON' || component.method === 'USAGE' ? (
                     <div className="list">
-                      <span className="hint">{component.method === 'PERSON' ? 'تعداد ساکنان واقعی هر واحد را وارد کنید؛ نقش‌های کاربری معادل تعداد ساکنان نیستند.' : 'عدد مصرف هر واحد را از قرائت کنتور یا صورت‌جلسه وارد کنید.'}</span>
+                      <span className="hint">{component.method === 'PERSON' ? 'تعداد ساکنان ثبت‌شده برای هر واحد به‌صورت پیش‌فرض درج شده؛ اگر تغییر کرده، اصلاح کنید. نقش‌های کاربری معادل تعداد ساکنان نیستند.' : 'عدد مصرف هر واحد را از قرائت کنتور یا صورت‌جلسه وارد کنید.'}</span>
                       {allocationUnits.map((unit) => (
                         <div className="field num" key={unit.id}>
                           <label htmlFor={`unit-${index}-${unit.id}`}>واحد {faDigits(unit.number)} · {component.method === 'PERSON' ? 'نفر' : 'میزان مصرف'}</label>
