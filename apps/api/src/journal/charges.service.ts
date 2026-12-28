@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { faDigits as faDigitsLocal, periodLabel, statementDueDate } from '../common/jalali.js';
+import { faDigits as faDigitsLocal, jalaliMonthLength, periodLabel, statementDueDate } from '../common/jalali.js';
 import { lockBuildingLedger } from '../common/locks.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { allocateByWeight, parseRial, rialToString } from '../common/money.js';
@@ -47,6 +47,35 @@ export class ChargesService {
     return tx.fiscalPeriod.create({ data: { buildingId, year, month } });
   }
 
+  /** Calculate the exact unit shares without writing a period or journal entry. */
+  private calculateMonthlyChargeShares(
+    units: { id: string; number: string; areaM2: { toString(): string } }[],
+    dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number },
+  ) {
+    const weights = units.map((u) => BigInt(Math.round(Number(u.areaM2) * 100)));
+    const operatingTotal = parseRial(dto.operatingTotalRial);
+    if (operatingTotal % 10n !== 0n) throw new BadRequestException('مبلغ شارژ باید به تومان کامل باشد (مضرب ۱۰ ریال)');
+    const operating = allocateByWeight(operatingTotal / 10n, weights).map((t) => t * 10n);
+    const reserve = parseRial(dto.reservePerUnitRial);
+    if (reserve % 10n !== 0n) throw new BadRequestException('سهم صندوق ذخیره باید به تومان کامل باشد');
+    const dueDate = statementDueDate(dto.year, dto.month, dto.dueDay);
+    const next = dto.month === 12 ? { year: dto.year + 1, month: 1 } : { year: dto.year, month: dto.month + 1 };
+    const appliedDueDay = Math.min(Math.max(1, dto.dueDay), jalaliMonthLength(next.year, next.month));
+    const rows = units.map((u, i) => ({ unitId: u.id, number: u.number, operatingRial: operating[i], reserveRial: reserve, amountRial: operating[i] + reserve }));
+    return { dueDate, requestedDueDay: dto.dueDay, appliedDueDay, dueDayAdjusted: appliedDueDay !== dto.dueDay,
+      operatingTotalRial: operatingTotal, reserveTotalRial: reserve * BigInt(units.length), totalRial: operatingTotal + reserve * BigInt(units.length), rows };
+  }
+
+  /** A read-only preview: no period, statement, payment or journal row is created. */
+  async previewMonthlyCharges(buildingId: string, dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number }) {
+    const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
+    if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
+    const calc = this.calculateMonthlyChargeShares(units, dto);
+    return { dueDate: calc.dueDate, requestedDueDay: calc.requestedDueDay, appliedDueDay: calc.appliedDueDay, dueDayAdjusted: calc.dueDayAdjusted,
+      operatingTotalRial: calc.operatingTotalRial.toString(), reserveTotalRial: calc.reserveTotalRial.toString(), totalRial: calc.totalRial.toString(),
+      units: calc.rows.map((u) => ({ unitId: u.unitId, number: u.number, operatingRial: u.operatingRial.toString(), reserveRial: u.reserveRial.toString(), amountRial: u.amountRial.toString() })) };
+  }
+
   /**
    * One CHARGE entry per unit: operating share by area (allocated exactly), reserve contribution equal per unit.
    * Dr receivable:unit → Cr charges (OPERATING); Dr receivable:unit → Cr contributions (RESERVE).
@@ -58,16 +87,8 @@ export class ChargesService {
   ) {
     const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
     if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
-    const weights = units.map((u) => BigInt(Math.round(Number(u.areaM2) * 100)));
-    // Charges are issued in whole tomans: allocate the toman total by area, then scale back to rials.
-    // The ledger still stores rials; a total that is not a multiple of 10 rials is rejected up front.
-    const operatingTotal = parseRial(dto.operatingTotalRial);
-    if (operatingTotal % 10n !== 0n) throw new BadRequestException('مبلغ شارژ باید به تومان کامل باشد (مضرب ۱۰ ریال)');
-    const operating = allocateByWeight(operatingTotal / 10n, weights).map((t) => t * 10n);
-    const reserve = parseRial(dto.reservePerUnitRial);
-    if (reserve % 10n !== 0n) throw new BadRequestException('سهم صندوق ذخیره باید به تومان کامل باشد');
-    // the statement is issued when the month closes and falls due on dueDay of the following month
-    const dueDate = statementDueDate(dto.year, dto.month, dto.dueDay);
+    const calc = this.calculateMonthlyChargeShares(units, dto);
+    const { dueDate } = calc;
 
     const results: { unitId: string; number: string; amountRial: string }[] = [];
     const periodId = await this.prisma.$transaction(async (tx) => {
@@ -82,18 +103,18 @@ export class ChargesService {
       for (let i = 0; i < units.length; i++) {
         const u = units[i];
         const lines: LineInput[] = [
-          { fund: 'OPERATING', account: 'receivable', unitId: u.id, debitRial: operating[i] },
-          { fund: 'OPERATING', account: 'charges', creditRial: operating[i] },
+          { fund: 'OPERATING', account: 'receivable', unitId: u.id, debitRial: calc.rows[i].operatingRial },
+          { fund: 'OPERATING', account: 'charges', creditRial: calc.rows[i].operatingRial },
         ];
-        if (reserve > 0n) {
-          lines.push({ fund: 'RESERVE', account: 'receivable', unitId: u.id, debitRial: reserve });
-          lines.push({ fund: 'RESERVE', account: 'contributions', creditRial: reserve });
+        if (calc.rows[i].reserveRial > 0n) {
+          lines.push({ fund: 'RESERVE', account: 'receivable', unitId: u.id, debitRial: calc.rows[i].reserveRial });
+          lines.push({ fund: 'RESERVE', account: 'contributions', creditRial: calc.rows[i].reserveRial });
         }
         await this.journal.post(
           { buildingId, periodId: period.id, kind: 'CHARGE', memo: `شارژ واحد ${u.number}`, lines, createdById: actorId },
           tx,
         );
-        results.push({ unitId: u.id, number: u.number, amountRial: rialToString(operating[i] + reserve) });
+        results.push({ unitId: u.id, number: u.number, amountRial: rialToString(calc.rows[i].amountRial) });
       }
       return period.id;
     });
