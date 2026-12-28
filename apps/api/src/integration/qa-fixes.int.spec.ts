@@ -88,8 +88,14 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
     expect(await prisma.journalEntry.count({ where: { buildingId: b.id } })).toBe(0);
     expect(await prisma.statement.count({ where: { buildingId: b.id } })).toBe(0);
 
-    const issued = await charges.issueMonthlyCharges(b.id, input, manager.id);
-    expect(issued.units.map((u) => [u.unitId, u.amountRial])).toEqual(preview.units.map((u) => [u.unitId, u.amountRial]));
+    // A changed unit after review invalidates the snapshot; nothing is issued from a stale preview.
+    await prisma.unit.update({ where: { id: u2.id }, data: { areaM2: '120' } });
+    await expect(charges.issueMonthlyCharges(b.id, { ...input, previewHash: preview.previewHash }, manager.id)).rejects.toBeInstanceOf(ConflictException);
+    expect(await prisma.journalEntry.count({ where: { buildingId: b.id } })).toBe(0);
+
+    const refreshed = await charges.previewMonthlyCharges(b.id, input);
+    const issued = await charges.issueMonthlyCharges(b.id, { ...input, previewHash: refreshed.previewHash }, manager.id);
+    expect(issued.units.map((u) => [u.unitId, u.amountRial])).toEqual(refreshed.units.map((u) => [u.unitId, u.amountRial]));
   });
 
   it('a unit that paid its charge before the month closed gets a PAID statement (issue 1)', async () => {
