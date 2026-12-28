@@ -98,6 +98,19 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
     expect(issued.units.map((u) => [u.unitId, u.amountRial])).toEqual(refreshed.units.map((u) => [u.unitId, u.amountRial]));
   });
 
+  it('uses verified resident counts stored on units without inferring them from memberships', async () => {
+    const { b, u1, u2, manager } = await setup();
+    await buildings.setResidentCount(b.id, u1.id, 1, manager.id);
+    await buildings.setResidentCount(b.id, u2.id, 3, manager.id);
+    const context = await charges.chargeAllocationUnits(b.id);
+    expect(context.map((u) => u.residentCount)).toEqual([1, 3]);
+    const preview = await charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'PERSON', percent: 100 }],
+    });
+    expect(preview.units.map((u) => u.operatingRial)).toEqual(['300000', '900000']);
+  });
+
   it('allocates a mixed monthly charge by area and actual resident counts with exact totals', async () => {
     const { b, u1, u2 } = await setup();
     const preview = await charges.previewMonthlyCharges(b.id, {
