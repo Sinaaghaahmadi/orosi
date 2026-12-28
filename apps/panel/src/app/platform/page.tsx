@@ -27,6 +27,7 @@ function Skyline({b}:{b:Building}){
     </g>)}<path d="M6 112H174" stroke="#ddb45d"/></svg>
 }
 export default function Desk(){
+  const [now]=useState(()=>Date.now());
   const [d,set]=useState<Data|null>(null),[note,say]=useState(''),[tab,go]=useState(0),[id,pick]=useState(''),[q,search]=useState(''),[role,filter]=useState(''),[region,locate]=useState(''),[hour,when]=useState(-1),[busy,wait]=useState(false);
   async function run(job:()=>Promise<void>){
     wait(true);say('');
@@ -41,7 +42,7 @@ export default function Desk(){
     <button className="btn" disabled={busy}>ورود به داشبورد</button><output>{note}</output><a href="/app">بازگشت به ورودی ساختمان</a></form></main>;
   const {people,buildings,events}=d;
   const building=buildings.find(b=>b.id===id);
-  const current=(s:string|null)=>!!s&&Date.parse(s)>Date.now()-30*86400000;
+  const current=(s:string|null)=>!!s&&Date.parse(s)>now-30*86400000;
   const members=(key:string)=>people.filter(u=>!key||u.memberships.some(m=>m.buildingId===key));
   const scoped=members(id);
   const active=(u:Person)=>current(u.lastSeenAt);
