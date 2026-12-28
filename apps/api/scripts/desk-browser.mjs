@@ -54,6 +54,11 @@ try{
      for(const suffix of ['/units','/lights','/dues/debtors'])await check(root+suffix,permit('MANAGER','ACCOUNTANT','BOARD'));
      await check(root+'/lobby/desk',permit('LOBBY','STAFF','MANAGER','BOARD'));
      await check(root+'/requests/stats',permit('MANAGER','BOARD','STAFF','TECHNICIAN','ACCOUNTANT'));
+     for(const suffix of ['/facilities','/polls','/contracts','/expenses','/funds','/ledger'])await check(root+suffix);
+     for(const suffix of ['/keys/desk','/renovations'])await check(root+suffix,permit('LOBBY','STAFF','MANAGER','BOARD'));
+     await check(root+'/contracts/summary',permit('MANAGER','ACCOUNTANT','BOARD'));
+     await check(root+'/payments',permit('MANAGER','ACCOUNTANT'));
+     await check(root+'/imports',permit('MANAGER'));
      await check('platform/overview',false);
 
      uncovered.forEach(role=>tested.add(row.id+role));
@@ -101,6 +106,15 @@ try{
  await page.getByText('تغییر ثبت شد',{exact:false}).waitFor();
  await page.setViewportSize({width:390,height:844});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ await button('همه ساختمان‌ها').click();
+ await page.locator('.tiles > button').filter({hasText:'الماس'}).first().click();
+ await page.locator('select[aria-label="مانده"]').selectOption('due');
+ await page.locator('details summary').first().waitFor();
+ await page.locator('details summary').first().click();
+ await page.getByText('ریز گردش مالی',{exact:true}).first().click();
+ await page.locator('article.person').first().waitFor();
+ assert.equal(await page.locator('select[aria-label="نوع رویداد"]').inputValue(),'گردش واحد');
+ console.log('Desk UI: 500-unit mobile debt filter and ledger passed');
  await button('خروج امن').click();
  await button('ورود به داشبورد').waitFor();
  assert.deepEqual(errors,[]);
