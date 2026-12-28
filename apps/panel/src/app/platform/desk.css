@@ -41,3 +41,9 @@
 .desk .tools input{min-width:0}
 .desk .card:has(>summary){padding:15px}
 @media(prefers-reduced-motion:reduce){.desk *{transition:none!important;transform:none!important}}
+
+.desk .summaryBand{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;padding:22px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(115deg,#113e4c,#151a3c)}
+.desk .summaryBand strong{margin:4px 0;color:#9be0d9}
+.desk .metricGroup{margin:24px 0;border-top:1px solid var(--line)}
+.desk .metricGroup h2:before{content:"";display:inline-block;width:10px;height:10px;border-radius:4px;background:var(--gold2);margin-left:10px;transform:rotate(45deg)}
+.desk .metricGroup:nth-of-type(even) h2:before{background:#75d7d0}
