@@ -145,7 +145,8 @@ try{
  await page.locator('.tiles > button').filter({hasText:'الماس'}).first().click();
  await button('رویدادها').click();
  await page.locator('input[placeholder="موضوع، شخص یا شماره واحد"]').fill('اعتراض مالی آزمایشی');
- const ticket=page.locator('article.person').filter({hasText:'اعتراض مالی آزمایشی'}).first();
+ await page.locator('select[aria-label="نوع رویداد"]').selectOption({label:'درخواست'});
+ const ticket=page.locator('article.person').filter({hasText:'اعتراض مالی آزمایشی'}).filter({has:page.locator('summary')}).first();
  await ticket.locator('summary').click();
  await ticket.locator('input[name=note]').fill('رسیدگی آزمایشی مدیر سامانه');
  page.once('dialog',d=>d.accept());
