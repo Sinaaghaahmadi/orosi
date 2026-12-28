@@ -127,7 +127,7 @@ function IssueCharges() {
             </div>
             <div className="field">
               <label>روش تقسیم هزینه‌های جاری</label>
-              <span className="hint">می‌توانید هزینه را بین چند معیار ترکیب کنید؛ درصد سهم معیارها باید دقیقاً ۱۰۰ باشد.</span>
+              <span className="hint">می‌توانید هزینه را بین چند معیار ترکیب کنید؛ درصد سهم معیارها باید دقیقاً ۱۰۰ باشد. روش انتخابی باید با مصوبه یا توافق معتبر ساختمان منطبق باشد؛ هزینه‌های مرتبط با متراژ و هزینه‌های غیرمرتبط را جداگانه دسته‌بندی کنید.</span>
               {components.map((component, index) => (
                 <Card key={index} className="sunk">
                   <div className="field">
@@ -167,7 +167,7 @@ function IssueCharges() {
                       ))}
                     </div>
                   ) : null}
-                  {component.method === 'PARKING' ? <span className="hint">تعداد پارکینگ‌های اختصاصی فعال از اطلاعات ثبت‌شده ساختمان محاسبه می‌شود.</span> : null}
+                  {component.method === 'PARKING' ? <div className="list"><span className="hint">تعداد پارکینگ‌های اختصاصی فعال از اطلاعات ثبت‌شده ساختمان محاسبه می‌شود.</span>{allocationUnits.map((unit) => <Row key={unit.id} title={`واحد ${faDigits(unit.number)}`} sub={`${faDigits(unit.activeParkingSpots)} جای پارک فعال`} />)}</div> : null}
                   {components.length > 1 ? <button className="btn sec" type="button" onClick={() => { setComponents((current) => current.filter((_, i) => i !== index)); setPreview(null); setConfirm(false); }}>حذف این معیار</button> : null}
                 </Card>
               ))}
