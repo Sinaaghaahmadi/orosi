@@ -1,4 +1,5 @@
 'use client';
+import { FinanceDesk } from '@/components/FinanceDesk';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -53,6 +54,7 @@ export default function ConsolePage() {
           </div>
         ) : null}
 
+        {process.env.NEXT_PUBLIC_FINANCE_V1 === 'true' && buildingId && has('MANAGER','ACCOUNTANT','BOARD') && <FinanceDesk key={buildingId+roles.join()} id={buildingId} write={has('ACCOUNTANT')} bank={has('ACCOUNTANT','MANAGER')} />}
         {summary ? (
           <div className="panes">
             <div><b className="num">{summary.collectionPct !== null ? `${faDigits(summary.collectionPct)}٪` : '—'}</b><small>وصول {summary.collectionPeriod ? periodLabel(summary.collectionPeriod.year, summary.collectionPeriod.month).split(' ')[0] : ''}</small></div>
