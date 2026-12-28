@@ -88,16 +88,18 @@ export class ChargesService {
     dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number; previewHash?: string },
     actorId: string,
   ) {
-    const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
-    if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
-    const calc = this.calculateMonthlyChargeShares(units, buildingId, dto);
-    if (dto.previewHash && dto.previewHash !== calc.previewHash) throw new ConflictException('اطلاعات واحدها یا مبالغ از زمان پیش‌نمایش تغییر کرده‌اند؛ پیش‌نمایش را دوباره بگیرید');
-    const { dueDate } = calc;
-
     const results: { unitId: string; number: string; amountRial: string }[] = [];
+    let dueDate = new Date(0);
     const periodId = await this.prisma.$transaction(async (tx) => {
-      // the "already issued?" check and the inserts happen under one building lock: a double click cannot charge twice
+      // Serialize ledger issuance and freeze the building/unit snapshot until the journal rows are committed.
       await lockBuildingLedger(tx, buildingId);
+      await tx.$queryRaw`SELECT "id" FROM "Building" WHERE "id" = ${buildingId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Unit" WHERE "buildingId" = ${buildingId} FOR SHARE`;
+      const units = await tx.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
+      if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
+      const calc = this.calculateMonthlyChargeShares(units, buildingId, dto);
+      if (dto.previewHash && dto.previewHash !== calc.previewHash) throw new ConflictException('اطلاعات واحدها یا مبالغ از زمان پیش‌نمایش تغییر کرده‌اند؛ پیش‌نمایش را دوباره بگیرید');
+      dueDate = calc.dueDate;
       const period = await this.getOrCreateOpenPeriod(buildingId, dto.year, dto.month, tx);
       if (period.status !== 'OPEN') throw new ConflictException('دوره بسته است');
       const already = await tx.journalEntry.count({ where: { periodId: period.id, kind: 'CHARGE' } });
