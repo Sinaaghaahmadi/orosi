@@ -136,7 +136,7 @@ function IssueCharges() {
                   </div>
                   <button className="btn sec" type="button" onClick={() => { setPreview(null); setConfirm(false); }}>بازگشت و ویرایش</button>
                   {!confirm ? <button className="btn" type="button" onClick={() => setConfirm(true)}>تأیید نهایی</button> : (
-                    <div className="banner warn" role="alert">
+                    <div className="banner info" role="alert">
                       <b>صدور شارژ برگشت‌ناپذیر است.</b>
                       <span>مجموع و سهم تک‌تک واحدها را بررسی کرده‌اید؟ ثبت فقط پس از تأیید شما انجام می‌شود.</span>
                       <button className="btn" type="button" disabled={busy} onClick={() => void issue()}>{busy ? 'در حال ثبت…' : 'صدور شارژ برای همه واحدها'}</button>
