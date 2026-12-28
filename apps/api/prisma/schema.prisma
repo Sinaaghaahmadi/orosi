@@ -1288,3 +1288,11 @@ model DirectoryContact {
   userId String @id
   phone String
 }
+
+model PlatformPlan {
+  buildingId String @id
+  tier String
+  state String
+  until String?
+  revision Int @default(1)
+}
