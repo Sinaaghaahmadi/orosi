@@ -74,7 +74,7 @@ export class ChargesService {
     const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
     if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
     const calc = this.calculateMonthlyChargeShares(units, buildingId, dto);
-    return { dueDate: calc.dueDate, requestedDueDay: calc.requestedDueDay, appliedDueDay: calc.appliedDueDay, dueDayAdjusted: calc.dueDayAdjusted,
+    return { dueDate: calc.dueDate, requestedDueDay: calc.requestedDueDay, appliedDueDay: calc.appliedDueDay, dueDayAdjusted: calc.dueDayAdjusted, previewHash: calc.previewHash,
       operatingTotalRial: calc.operatingTotalRial.toString(), reserveTotalRial: calc.reserveTotalRial.toString(), totalRial: calc.totalRial.toString(),
       units: calc.rows.map((u) => ({ unitId: u.unitId, number: u.number, operatingRial: u.operatingRial.toString(), reserveRial: u.reserveRial.toString(), amountRial: u.amountRial.toString() })) };
   }
