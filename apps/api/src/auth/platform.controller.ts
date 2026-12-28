@@ -15,7 +15,12 @@ const qa=process.env.VERCEL_ENV==='preview' && process.env.PLATFORM_QA==='isolat
 const prefix=qa?Prisma.sql`"orosi_qa_26".`:Prisma.empty;
 const cookie = 'orosi_platform';
 const options = { httpOnly:true, secure: process.env.NODE_ENV === 'production', sameSite:'strict' as const, path:'/' };
-const signature = () => sha256(JSON.stringify([process.env.PLATFORM_USER,process.env.PLATFORM_HASH]));
+async function identity(db:PrismaService){
+  const row=await db.platformCredential.findUnique({where:{id:1}});
+  const username=row?.username??process.env.PLATFORM_USER;
+  const digest=row?.digest??process.env.PLATFORM_HASH;
+  return {username,digest,configured:!!row,scope:sha256(JSON.stringify([username,digest]))};
+}
 const sessionId = (req:Request) => sha256(String(req.cookies?.[cookie] || ''));
 function check(req:Request) {
   if(req.get('x-orosi-platform') !== '1') throw new UnauthorizedException();
@@ -34,8 +39,9 @@ export class LoginController {
   @Post('login')
   async login(@Req() req:Request,@Body() b:{username:string; password:string},@Res({passthrough:true}) res:Response){
     check(req);
-    const [salt,hash] = (process.env.PLATFORM_HASH || '').split(':');
-    if(!process.env.PLATFORM_USER || !salt || !hash || !/^[a-f0-9]{64}$/.test(hash)) throw new HttpException('حساب مدیر کل روی سرور تنظیم نشده است',503);
+    const account=await identity(this.db);
+    const [salt,hash] = (account.digest || '').split(':');
+    if(!account.username || !salt || !hash || !/^[a-f0-9]{64}$/.test(hash)) throw new HttpException('حساب مدیر کل روی سرور تنظیم نشده است',503);
     if(typeof b?.password !== 'string' || b.password.length>256) throw new UnauthorizedException();
     const now=Date.now();
     const key='limit:'+sha256(req.ip || 'local')+':'+Math.floor(now/600000);
@@ -45,9 +51,9 @@ export class LoginController {
       ON CONFLICT ("id") DO UPDATE SET "scope"=(("PlatformAccess"."scope")::int+1)::text RETURNING "scope"`;
     if(!attempts.length || Number(attempts[0]?.scope)>5) throw new HttpException('کمی بعد دوباره تلاش کنید',429);
     const actual=await promisify(scrypt)(b.password,salt,32) as Buffer;
-    if(!timingSafeEqual(actual,Buffer.from(hash,'hex')) || b.username!==process.env.PLATFORM_USER) throw new UnauthorizedException('نام کاربری یا گذرواژه صحیح نیست');
+    if(!timingSafeEqual(actual,Buffer.from(hash,'hex')) || b.username!==account.username) throw new UnauthorizedException('نام کاربری یا گذرواژه صحیح نیست');
     const raw=randomBytes(32).toString('hex');
-    await this.db.platformAccess.create({data:{id:sha256(raw),scope:signature(),expires:new Date(now+3600000)}});
+    await this.db.platformAccess.create({data:{id:sha256(raw),scope:account.scope,expires:new Date(now+3600000)}});
     res.cookie(cookie,raw,{...options,maxAge:3600000});
     return {ok:true};
   }
@@ -60,7 +66,7 @@ export class PlatformGuard implements CanActivate {
     const req=ctx.switchToHttp().getRequest<Request>();
     check(req);
     const row=await this.db.platformAccess.findUnique({where:{id:sessionId(req)}});
-    if(!row || row.expires<=new Date() || row.scope!==signature()) throw new UnauthorizedException();
+    if(!row || row.expires<=new Date() || row.scope!==(await identity(this.db)).scope) throw new UnauthorizedException();
     return true;
   }
 }
@@ -70,6 +76,32 @@ export class PlatformGuard implements CanActivate {
 @Controller('platform')
 export class PlatformController {
   constructor(private db:PrismaService,private audit:AuditService){}
+  @Post('credentials')
+  async credentials(@Req() req:Request,@Body() b:{username:string;current:string;next:string},@Res({passthrough:true}) res:Response){
+    const account=await identity(this.db);
+    const session=await this.db.platformAccess.findUnique({where:{id:sessionId(req)}});
+    if(!session||session.scope!==account.scope||session.expires<=new Date())throw new UnauthorizedException();
+    if(typeof b?.username!=='string'||!/^[a-zA-Z0-9._-]{3,48}$/.test(b.username)||typeof b.current!=='string'||b.current.length>256||typeof b.next!=='string'||b.next.trim().length<12||b.next.length>256||b.current===b.next)throw new BadRequestException('نام کاربری یا گذرواژه جدید معتبر نیست');
+    const [salt,hash]=(account.digest||'').split(':');
+    const key='rotation:'+sessionId(req);
+    const tries=await this.db.$queryRaw<Array<{scope:string}>>`
+      INSERT INTO ${prefix}"PlatformAccess" ("id","scope","expires") VALUES (${key},'1',${session.expires})
+      ON CONFLICT ("id") DO UPDATE SET "scope"=(("PlatformAccess"."scope")::int+1)::text RETURNING "scope"`;
+    if(Number(tries[0]?.scope)>5)throw new HttpException('دوباره وارد شوید',429);
+    const actual=await promisify(scrypt)(b.current,salt,32) as Buffer;
+    if(!timingSafeEqual(actual,Buffer.from(hash,'hex')))throw new BadRequestException('گذرواژه فعلی درست نیست');
+    const fresh=randomBytes(24).toString('hex');
+    const digest=fresh+':'+(await promisify(scrypt)(b.next,fresh,32) as Buffer).toString('hex');
+    const data={username:b.username,digest};
+    await this.db.$transaction(async tx=>{
+      if(account.configured)await tx.platformCredential.update({where:{id:1,digest:account.digest},data});
+      else await tx.platformCredential.create({data:{id:1,...data}});
+      await tx.platformAccess.deleteMany({where:{scope:account.scope}});
+      await this.audit.record(tx,{action:'platform.credentials.changed',targetType:'platform',targetId:'1'});
+    },{isolationLevel:'Serializable'});
+    res.clearCookie(cookie,options);
+    return {ok:true};
+  }
   @Post('logout')
   async logout(@Req() req:Request,@Res({passthrough:true}) res:Response){
     await this.db.platformAccess.deleteMany({where:{id:sessionId(req)}});
@@ -90,7 +122,7 @@ export class PlatformController {
       this.db.pushDevice.count(),this.db.directoryContact.findMany(),this.db.platformPlan.findMany(),this.db.journalLine.findMany({where:{account:"bank",entry:{createdAt:{gte:since}}},select:{debitRial:true,creditRial:true,entry:{select:{createdAt:true,buildingId:true}}}})
     ]);
     const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
-    return {plans,flows,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
+    return {username:(await identity(this.db)).username,plans,flows,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
   }
   @Post('building')
   @Header('Cache-Control','private, no-store')
