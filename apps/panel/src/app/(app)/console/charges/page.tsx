@@ -131,10 +131,7 @@ function IssueCharges() {
                   {preview.dueDayAdjusted ? <div className="banner info">روز درخواستی {faDigits(preview.requestedDueDay)} در ماه بعد وجود ندارد؛ مهلت به آخرین روز ماه ({faDigits(preview.appliedDueDay)}) منتقل می‌شود.</div> : null}
                   <div className="list">
                     {preview.units.map((u) => (
-                      <div key={u.unitId} className="item">
-                        <div className="grow"><b>واحد {faDigits(u.number)}</b><span className="hint">جاری: {toman(u.operatingRial)} · ذخیره: {toman(u.reserveRial)}</span></div>
-                        <Amount rial={u.amountRial} size="table" />
-                      </div>
+                      <Row key={u.unitId} title={`واحد ${faDigits(u.number)}`} sub={`جاری: ${toman(u.operatingRial)} · ذخیره: ${toman(u.reserveRial)}`} trailing={<Amount rial={u.amountRial} size="table" />} />
                     ))}
                   </div>
                   <button className="btn sec" type="button" onClick={() => { setPreview(null); setConfirm(false); }}>بازگشت و ویرایش</button>
