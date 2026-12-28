@@ -9,7 +9,7 @@ import { asciiDigits, tomanToRial } from '@/lib/input';
 import { useSession } from '@/lib/session';
 
 interface ChargeUnit { unitId: string; number: string; operatingRial: string; reserveRial: string; amountRial: string }
-interface ChargePreview { dueDate: string; requestedDueDay: number; appliedDueDay: number; dueDayAdjusted: boolean; operatingTotalRial: string; reserveTotalRial: string; totalRial: string; units: ChargeUnit[] }
+interface ChargePreview { previewHash: string; dueDate: string; requestedDueDay: number; appliedDueDay: number; dueDayAdjusted: boolean; operatingTotalRial: string; reserveTotalRial: string; totalRial: string; units: ChargeUnit[] }
 interface IssueResult { periodId: string; dueDate: string; units: { unitId: string; number: string; amountRial: string }[] }
 
 /** MP-03 Issue the month's charge: operating total shared by area, reserve contribution equal per unit. Manager only. */
@@ -72,7 +72,7 @@ function IssueCharges() {
     if (!buildingId || !target || !operatingRial || !reserveRial || !preview) return;
     setBusy(true); setError(null);
     try {
-      const r = await api<IssueResult>(`/buildings/${buildingId}/charges`, { json: chargeInput() });
+      const r = await api<IssueResult>(`/buildings/${buildingId}/charges`, { json: { ...chargeInput(), previewHash: preview.previewHash } });
       setDone(r); setConfirm(false);
     } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); setConfirm(false); }
     finally { setBusy(false); }
