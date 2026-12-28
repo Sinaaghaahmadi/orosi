@@ -39,3 +39,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm --filter api test
       - run: pnpm build
+      - name: Test dashboard in Chrome against CI data
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          cd apps/api
+          node scripts/desk-browser.mjs
