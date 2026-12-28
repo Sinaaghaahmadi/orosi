@@ -5,8 +5,8 @@ import {Mark} from '@/components/Emblem';
 import './desk.css';
 
 type Person={id:string;phone:string;contact:string;displayName:string|null;createdAt:string;lastSeenAt:string|null;memberships:{buildingId:string;role:string;unit:{number:string}|null}[]};
-type Building={id:string;name:string;createdAt:string;units:{number:string;floor:number;block:string|null;areaM2:string}[]};
-type Data={people:Person[];buildings:Building[];balances:{id:string;fund:string;amount:string}[];activity:{buildingId:string;action:string;_count:number}[];events:{userId:string;region:string|null;createdAt:string}[];devices:number;ms:number;analytics:boolean;push:boolean};
+type Building={id:string;slug:string;name:string;createdAt:string;units:{id:string;number:string;floor:number;block:string|null;areaM2:string}[]};
+type Data={plans:Plan[];flows:{debitRial:string;creditRial:string;entry:{createdAt:string;buildingId:string}}[];people:Person[];buildings:Building[];balances:{id:string;fund:string;amount:string}[];activity:{buildingId:string;action:string;_count:number}[];events:{userId:string;region:string|null;createdAt:string}[];devices:number;ms:number;analytics:boolean;push:boolean};
 const roles:Record<string,string>={OWNER:'مالک',TENANT:'مستأجر',PROXY:'وکیل',BOARD:'هیئت‌مدیره',MANAGER:'مدیر',ACCOUNTANT:'حسابدار',STAFF:'خدمات',ADMIN:'ادمین',LOBBY:'لابی',TECHNICIAN:'تکنسین'};
 const names='مرکزی|گیلان|مازندران|آذربایجان شرقی|آذربایجان غربی|کرمانشاه|خوزستان|فارس|کرمان|خراسان رضوی|اصفهان|سیستان و بلوچستان|کردستان|همدان|چهارمحال و بختیاری|لرستان|ایلام|کهگیلویه و بویراحمد|بوشهر|زنجان|سمنان|یزد|هرمزگان|تهران|اردبیل|قم|قزوین|گلستان|خراسان شمالی|خراسان جنوبی|البرز'.split('|');
 const points=[[127,133],[113,65],[196,85],[52,46],[27,53],[64,135],[103,197],[186,249],[258,239],[340,104],[166,171],[344,270],[65,108],[99,127],[133,190],[97,155],[63,158],[139,216],[156,258],[87,85],[238,113],[223,191],[256,296],[170,108],[84,42],[151,130],[126,97],[245,72],[302,67],[320,174],[151,100]];
@@ -14,6 +14,92 @@ const fmt=(n:number|bigint)=>n.toLocaleString('fa-IR');
 const date=(s:string|null)=>s?new Date(s).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'}):'ثبت نشده';
 const tabs=['نمای کلی','ساختمان‌ها','حساب‌ها','نقشه و زمان ورود','ارتباطات','سلامت فنی'];
 const call=<T,>(path:string,json?:unknown)=>api<T>('/platform/'+path,{json,headers:{'x-orosi-platform':'1'}});
+type Plan={buildingId:string;tier:string;state:string;until:string|null;revision:number};
+type Unit=Building['units'][number];
+type Detail={plan:Plan|null;events:{kind:string;at:string;title:string;status:string;unit:string|null;actor:string|null;amount:string|null}[];periods:{year:number;month:number;status:string}[];statements:{unitId:string;dueDate:string;status:string;period:{month:number;year:number};amountRial:string}[];debts:{unit:string;amount:string}[]};
+const fa:Record<string,string>={...roles,FREE:'رایگان',PANJEREH:'پنجره',TALAR:'تالار',EMARAT:'عمارت',trial:'آزمایشی',active:'فعال',paused:'تعلیق',expired:'منقضی',OPEN:'باز',CLOSING:'در حال بستن',CLOSED:'بسته',PAID:'پرداخت شده',OVERDUE:'معوق',PARTIAL:'ناقص',DUE:'پرداخت نشده',POSTED:'ثبت قطعی',PENDING:'منتظر بررسی',REJECTED:'رد شده',APPROVED:'تأیید شده',CANCELED:'لغو شده',DONE:'انجام شده',ASSIGNED:'ارجاع شده',RECEIVED:'دریافت شده',REVIEWING:'در بررسی',WAITING:'منتظر',PICKED_UP:'تحویل شده',CONFIRMED:'قطعی',WAITLIST:'صف انتظار',REQUESTED:'درخواست شده',HELD:'در امانت',OPERATING:'جاری',RESERVE:'اندوخته','platform.unit':'ویرایش واحد','platform.plan':'ویرایش عضویت','platform.rename':'ویرایش نام'};
+const label=(s:string)=>fa[s]||s;
+const planOf=(b:Building,p?:Plan|null)=>p?p.tier:({'demo-free-golha':'FREE','demo-panjereh-sarv':'PANJEREH','demo-talar-aseman':'TALAR','demo-emarat-almas':'EMARAT'} as Record<string,string>)[b.slug]||'';
+const stateOf=(p:Plan|null|undefined,now:number)=>!p?'unknown':p.until&&Date.parse(p.until+'T23:59:59.999+03:30')<now?'expired':p.state;
+fa.unknown='نامشخص';
+const money=(n:bigint|string)=>fmt(BigInt(n))+' ریال';
+const digits=(s:string)=>s.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace('٫','.');
+function Info({text}:{text:string}){
+ const [open,show]=useState(false);
+ return <span className="about"><button type="button" aria-expanded={open} aria-label={'راهنما • '+text} onClick={()=>show(!open)}>i</button>{open&&<span role="note">{text}</span>}</span>
+}
+function Heading({title,help}:{title:string;help:string}){return <h2>{title} <Info text={help}/></h2>}
+function Plot({values,title,days}:{values:bigint[];title:string;days:string[]}){
+ const [pos,choose]=useState(-1);
+ const max=values.reduce((a,b)=>a>b?a:b,BigInt(0)),min=values.reduce((a,b)=>a<b?a:b,BigInt(0));
+ const span=max-min||BigInt(1);
+ const last=pos<0?values.length-1:pos;
+ const y=(n:bigint)=>Number((max-n)*BigInt(92)/span)+4;
+ return <div className="plot"><b>{title}</b><p aria-live="polite">{days[last]} • {fmt(values[last])}</p>
+ <div className="series" dir="ltr">{values.map((n,i)=><button type="button" key={i} title={days[i]+' • '+fmt(n)} aria-label={days[i]+' • '+fmt(n)} aria-pressed={i===last} onClick={()=>choose(i)}><span style={{top:Math.min(y(n),y(BigInt(0)))+'%',height:Math.max(1,Math.abs(y(n)-y(BigInt(0))))+'%'}}/></button>)}</div>
+ <div className="ends" dir="ltr"><small>{days[0]}</small><small>{days.at(-1)}</small></div></div>
+}
+function BuildingDesk({b,d,refresh,now}:{b:Building;d:Data;refresh:()=>Promise<void>;now:number}){
+ const [data,set]=useState<Detail|null>(null),[err,say]=useState(''),[busy,wait]=useState(false);
+ const [view,change]=useState(0),[key,find]=useState(''),[block,wing]=useState(''),[balance,selectBalance]=useState(''),[selected,select]=useState(''),[kind,category]=useState(''),[status,filter]=useState(''),[from,start]=useState(''),[to,end]=useState(''),[limit,more]=useState(40);
+ useEffect(()=>{let live=true;call<Detail>('building',{id:b.id}).then(x=>{if(live){set(x);sample([x.ms])}}).catch(()=>{if(live)say('خواندن اطلاعات ناموفق بود. نشست و ارتباط را بررسی کنید')});return()=>{live=false}},[b]);
+ if(!data)return <p role="status">{err||'در حال دریافت دفتر ساختمان…'}</p>;
+ const {plan,debts,events,statements,periods}=data;
+ const ledger=new Map(debts.map(x=>[x.unit,BigInt(x.amount)]));
+ const due=(id:string)=>ledger.get(id)??BigInt(0);
+ const units=new Map(b.units.map(x=>[x.id,x]));
+ const people=new Map(d.people.map(x=>[x.id,x.displayName]));
+ const list=b.units.filter(u=>(!block||u.block===block)&&(!balance||balance===(due(u.id)>0?'due':due(u.id)<0?'credit':'zero'))&&[u.number,u.block,u.floor].join(' ').includes(digits(key))).sort((x,y)=>x.floor-y.floor||x.number.localeCompare(y.number,'fa',{numeric:true}));
+ const filtered=events.filter(e=>(!kind||kind===e.kind)&&(!selected||e.unit===selected)&&(!status||status===e.status)&&(!from||Date.parse(e.at)>=Date.parse(from+'T00:00:00+03:30'))&&(!to||Date.parse(e.at)<=Date.parse(to+'T23:59:59.999+03:30'))&&[label(e.title),e.actor&&people.get(e.actor),e.unit&&units.get(e.unit)?.number].join(' ').includes(digits(key)));
+ const sum=(positive:boolean)=>debts.reduce((v,x)=>v+((BigInt(x.amount)>0)===positive?BigInt(x.amount):BigInt(0)),BigInt(0));
+ function open(index:number,unit=''){change(index);find('');category('');filter('');select(unit);start('');end('');wing('');selectBalance('');more(40);say('')}
+ async function save(path:string,payload:object){
+   wait(true);say('');
+   try{await call(path,payload);await refresh();say('تغییر ثبت شد و در تاریخچه ساختمان قابل مشاهده است.')}
+   catch(e){say(e instanceof Error?e.message:'ذخیره ناموفق بود')}finally{wait(false)}
+ }
+ return <div className="buildingDesk">
+ <div className="tools">{['واحدها','وضعیت مالی','رویدادها','عضویت'].map((s,i)=><button key={i} aria-pressed={i===view} onClick={()=>open(i)}>{s}</button>)}</div>
+ <output role="status">{busy?'در حال ثبت…':err}</output>
+ {view===0&&<><Heading title="دفتر واحدها" help="مانده از گردش حساب دریافتنی محاسبه می‌شود. تغییر متراژ روی محاسبات آینده اثر دارد و اسناد قبلی را تغییر نمی‌دهد."/>
+ <div className="tools"><input placeholder="شماره، طبقه یا بلوک" value={key} onChange={e=>find(e.target.value)}/>
+ <select aria-label="بلوک" value={block} onChange={e=>wing(e.target.value)}><option value="">همه بلوک‌ها</option>{Array.from(new Set(b.units.map(u=>u.block))).map(x=>x&&<option key={x}>{x}</option>)}</select>
+ <select aria-label="مانده" value={balance} onChange={e=>selectBalance(e.target.value)}><option value="">همه مانده‌ها</option><option value="due">بدهکار</option><option value="credit">بستانکار</option><option value="zero">تسویه</option></select><button onClick={()=>open(0)}>پاک کردن فیلترها</button></div>
+ <p>{fmt(list.length)} واحد از {fmt(b.units.length)}</p>
+ {list.slice(0,limit).map(u=><details key={JSON.stringify(u)} className="card person"><summary>{u.block} • واحد {u.number} • طبقه {fmt(u.floor)} • {fmt(Number(u.areaM2))} متر مربع <b>{due(u.id)>0?'بدهکار '+money(due(u.id)):due(u.id)<0?'بستانکار '+money(-due(u.id)):'تسویه'}</b></summary>
+ {d.people.flatMap(x=>x.memberships.filter(m=>m.buildingId===b.id&&m.unit?.number===u.number).map(m=><p key={x.id+m.role}>{label(m.role)} • {x.displayName} <a href={'tel:'+x.contact}><bdi>{x.contact}</bdi></a></p>))}
+ <form className="tools" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);const val=(k:string)=>digits(String(f.get(k))).trim();
+ if(window.confirm('تغییر مشخصات واحد '+u.number+' ذخیره شود؟ اسناد قبلی ثابت می‌مانند.'))void save('unit',{id:u.id,buildingId:b.id,number:val('number'),floor:Number(val('floor')),areaM2:val('areaM2'),block:val('block')||null,version:JSON.stringify([u.number,u.floor,u.block,String(u.areaM2)])})}}>
+ {([['number','شماره',u.number],['block','بلوک',u.block||''],['floor','طبقه',String(u.floor)],['areaM2','متراژ',u.areaM2]] as const).map(([field,name,value])=><label key={field}>{name}<input name={field} required={field!=='block'} defaultValue={value}/></label>)}
+ <button disabled={busy}>ذخیره مشخصات</button></form>
+ <button onClick={()=>open(2,u.id)}>رویدادهای این واحد</button>
+ <Heading title="صورت‌حساب‌ها" help="مبلغ اصلی صورتحساب با مانده فعلی واحد متفاوت است."/>
+ {statements.filter(x=>x.unitId===u.id).map(x=><p key={x.dueDate+x.period.month}>{fmt(x.period.year)}/{fmt(x.period.month)} • {money(x.amountRial)} • {label(x.status)} • سررسید {date(x.dueDate)}</p>)}</details>)}
+ {list.length>limit&&<button onClick={()=>more(limit+40)}>نمایش بیشتر</button>}</>}
+ {view===1&&<><Heading title="وضعیت مالی" help="مانده بانک از دفتر کل محاسبه می‌شود. بدهی و اعتبار واحدها جداگانه جمع شده‌اند و با هم تهاتر نشده‌اند."/>
+ <div className="tiles">{d.balances.filter(x=>x.id===b.id).map(x=><article className="card" key={x.fund}>{label(x.fund)}<strong>{money(x.amount)}</strong></article>)}
+ {[true,false].map(flag=><button className="card" key={String(flag)} onClick={()=>{open(0);selectBalance(flag?'due':'credit')}}>{flag?'طلب از واحدها':'اعتبار واحدها'}<strong>{money(flag?sum(true):-sum(false))}</strong></button>)}</div>
+ <div className="tools">{['پرداخت','هزینه','دفتر مالی','تأیید هزینه'].map(k=><button key={k} onClick={()=>{open(2);category(k)}}>{k}</button>)}</div>
+ <Heading title="دوره‌های مالی" help="وضعیت باز یا بسته بودن دوره و جمع مبلغ اولیه صورت‌حساب‌ها به ریال."/>
+ {periods.map(p=>{const a=statements.filter(x=>x.period.month===p.month&&x.period.year===p.year);return <p key={p.year+'-'+p.month}>{fmt(p.year)}/{fmt(p.month)} • {label(p.status)} • {fmt(a.length)} صورت‌حساب • {money(a.reduce((n,x)=>n+BigInt(x.amountRial),BigInt(0)))}</p>})}</>}
+ {view===2&&<><Heading title="رویدادها و پیگیری‌ها" help="هر سطر یک سابقه ثبت‌شده است. برای رکوردهای عملیاتی وضعیت فعلی کنار زمان ایجاد نمایش داده می‌شود. زمان نگهداری، موعد بعدی است. تاریخ فیلتر میلادی است."/>
+ <div className="tools"><input placeholder="موضوع، شخص یا شماره واحد" value={key} onChange={e=>find(e.target.value)}/>
+ <select aria-label="نوع رویداد" value={kind} onChange={e=>{category(e.target.value);filter('')}}><option value="">همه بخش‌ها</option>{Array.from(new Set(events.map(e=>e.kind))).map(k=><option key={k}>{k}</option>)}</select>
+ <select aria-label="وضعیت" value={status} onChange={e=>filter(e.target.value)}><option value="">همه وضعیت‌ها</option>{Array.from(new Set(events.filter(e=>!kind||e.kind===kind).map(e=>e.status))).map(s=>s&&<option key={s} value={s}>{label(s)}</option>)}</select>
+ <select aria-label="واحد" value={selected} onChange={e=>select(e.target.value)}><option value="">تمام واحدها</option>{b.units.map(u=><option key={u.id} value={u.id}>{u.number}</option>)}</select>
+ <label>از<input type="date" value={from} onChange={e=>start(e.target.value)}/></label><label>تا<input type="date" value={to} onChange={e=>end(e.target.value)}/></label><button onClick={()=>open(2)}>پاک کردن فیلترها</button></div>
+ <p>{fmt(filtered.length)} نتیجه</p>
+ {filtered.slice(0,limit).map((e,i)=><article key={i} className="card person"><small>{date(e.at)} • {e.kind} {e.unit&&' • واحد '+units.get(e.unit)?.number}</small><p>{label(e.title)} {e.status&&' • '+label(e.status)} {e.amount&&' • '+money(e.amount)}</p>{e.actor&&people.get(e.actor)}</article>)}
+ {filtered.length>limit&&<button onClick={()=>more(limit+40)}>ادامه رویدادها</button>}</>}
+ {view===3&&<><Heading title="عضویت ساختمان" help="این اطلاعات برای پیگیری مدیریت است و سطح دسترسی یا صورتحساب را تغییر نمی‌دهد. تاریخ پایان را به میلادی ثبت کنید."/>
+ <p>{label(planOf(b,plan))||'بدون طرح'} • {label(stateOf(plan,now))} • {plan?.until?date(plan.until):'پایان ثبت نشده'}</p>
+ <form key={plan?.revision} className="tools" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save('plan',{id:b.id,tier:f.get('tier'),state:f.get('state'),until:f.get('until')||null,revision:plan?.revision??0})}}>
+ <label>طرح<select required name="tier" defaultValue={planOf(b,plan)}><option value="">انتخاب طرح</option>{['FREE','PANJEREH','TALAR','EMARAT'].map(x=><option key={x} value={x}>{label(x)}</option>)}</select></label>
+ <label>وضعیت<select required name="state" defaultValue={plan?.state||''}><option value="">انتخاب وضعیت</option>{['trial','active','paused','expired'].map(x=><option key={x} value={x}>{label(x)}</option>)}</select></label>
+ <label>پایان اعتبار<input type="date" name="until" defaultValue={plan?.until||''}/></label><button disabled={busy}>ثبت عضویت</button></form></>}
+ </div>
+}
+
 function Skyline({b}:{b:Building}){
   const blocks=new Set(b.units.map(u=>u.block).filter(Boolean)).size;
   const tower=b.units.some(u=>u.floor>=8);
@@ -27,6 +113,7 @@ function Skyline({b}:{b:Building}){
     </g>)}<path d="M6 112H174" stroke="#ddb45d"/></svg>
 }
 export default function Desk(){
+  const [metric,plot]=useState(-1),[range,period]=useState(30),[membership,restrict]=useState(''),[samples,sample]=useState<number[]>([]);
   const [segment,group]=useState(''),[page,turn]=useState(0);
   const [now]=useState(()=>Date.now());
   const [d,set]=useState<Data|null>(null),[note,say]=useState(''),[tab,go]=useState(0),[id,pick]=useState(''),[q,search]=useState(''),[role,filter]=useState(''),[region,locate]=useState(''),[hour,when]=useState(-1),[busy,wait]=useState(false);
@@ -34,7 +121,7 @@ export default function Desk(){
     wait(true);say('');
     try{await job()}catch(e){if(e instanceof ApiError && e.status===401)set(null);say(e instanceof Error?e.message:'خطا در ارتباط')}finally{wait(false)}
   }
-  async function refresh(){set(await call<Data>('overview'))}
+  async function refresh(){const next=await call<Data>('overview');sample(xs=>[...xs,next.ms].slice(-30));set(next)}
   useEffect(()=>{let live=true;call<Data>('overview').then(x=>{if(live)set(x)}).catch(e=>{if(live && e.status!==401)say('ارتباط با سرور برقرار نشد')});return()=>{live=false}},[]);
   useEffect(()=>{
     if(!d)return;
@@ -53,7 +140,7 @@ export default function Desk(){
   const scoped=members(id);
   const active=(u:Person)=>current(u.lastSeenAt);
   const total=(key:string)=>d.balances.filter(x=>!key||key===x.id).reduce((sum,x)=>sum+BigInt(x.amount),BigInt(0));
-  const nav=(i:number,key='')=>{pick(key);go(i);group('');turn(0);search('');filter('');when(-1);locate('');say('')};
+  const nav=(i:number,key='')=>{plot(-1);restrict('');pick(key);go(i);group('');turn(0);search('');filter('');when(-1);locate('');say('')};
   function edit(x:Building|Person){
     const user='displayName' in x;
     const previous=user?x.displayName:x.name;
@@ -68,37 +155,46 @@ export default function Desk(){
   for(const hit of hits){counts[localHour(hit.createdAt)]++;const key=hit.region||'?';areas.set(key,(areas.get(key)||0)+1)}
   const peak=Math.max(...counts,1);
   const menu=(i:number)=> <button key={i} aria-pressed={tab===i} onClick={()=>nav(i)}>{tabs[i]}</button>;
-  const matches=scoped.filter(u=>(segment==='new'?current(u.createdAt):segment==='active'?active(u):segment==='idle'?!active(u):true)&&(!role||u.memberships.some(m=>m.role===role&&(!id||m.buildingId===id)))&&[u.phone,u.contact,u.displayName,u.phone.replace('+98','0')].join(' ').includes(q));
+  const matches=scoped.filter(u=>(segment==='first'||segment==='repeat'?current(u.createdAt)&&hits.filter(x=>x.userId===u.id).length>=(segment==='first'?1:2):segment==='new'?current(u.createdAt):segment==='active'?active(u):segment==='idle'?!active(u):true)&&(!role||u.memberships.some(m=>m.role===role&&(!id||m.buildingId===id)))&&[u.phone,u.contact,u.displayName,u.phone.replace('+98','0')].join(' ').includes(q));
+  const days=Array.from({length:range},(_,i)=>now-(range-1-i)*86400000);
+  const local=(ts:number)=>new Date(ts+12600000).toISOString().slice(0,10);
+  const dateLabels=days.map(t=>new Date(t).toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran',month:'short',day:'numeric'}));
+  const history=metric===3?samples.map(x=>BigInt(x)):metric<0?[]:days.map(t=>{
+    const same=(s:string)=>local(Date.parse(s))===local(t);
+    if(metric===0)return BigInt(scoped.filter(u=>same(u.createdAt)).length);
+    if(metric===1)return BigInt(scoped.filter(u=>u.lastSeenAt&&same(u.lastSeenAt)).length);
+    if(metric===2)return d.flows.reduce((v,f)=>((!id||id===f.entry.buildingId)&&local(Date.parse(f.entry.createdAt))>local(t))?v-BigInt(f.debitRial)+BigInt(f.creditRial):v,total(id));
+    if(metric===4)return BigInt(hits.filter(e=>same(e.createdAt)).length);
+    return BigInt(buildings.filter(x=>local(Date.parse(x.createdAt))<=local(t)).length)
+  });
+  const descriptions=['حساب‌های ساخته‌شده در هر روز، مستقل از تاریخ افزودن به ساختمان','زمان آخرین حضور اعضا در کل سامانه. توزیع آخرین حضور، شمارش کاربران فعال تاریخی نیست.','مانده بانک تا انتهای هر روز بر مبنای تاریخ ثبت سند، به ریال','زمان خواندن اطلاعات در سرور در هر بار تازه‌سازی همین نشست','ورودهای ثبت‌شده اعضا در کل سامانه به وقت تهران. ثبت از زمان فعال‌سازی شروع شده است.','تعداد تجمعی ساختمان‌های فعلی بر مبنای تاریخ ایجاد'];
   return <main className="desk">
     <aside><Mark className="seal"/><h2>اُرُسی • مدیریت کل</h2>{tabs.map((_,i)=>menu(i))}
     <button onClick={()=>run(refresh)}>تازه‌سازی</button><button onClick={()=>run(async()=>{await call('logout',{});set(null);nav(0)})}>خروج امن</button></aside>
     <section><small>مرکز مدیریت  /  {tabs[tab]}  {building&&' / '+building.name}</small>
-    <h1>{building?.name||tabs[tab]}</h1><output role="status">{busy?'در حال پردازش…':note}</output>
+    <h1>{building?.name||tabs[tab]} <Info text={['برای مشاهده روند، مقدار شاخص را انتخاب کنید.','روی ساختمان بزنید و اطلاعات واحدها، اسناد و سابقه را ببینید.','نام، تلفن، نقش یا ساختمان را محدود کنید. تغییر تماس شماره ورود را عوض نمی‌کند.','مکان برآورد استان شبکه است و ممکن است با محل سکونت فرق کند.','اعلان در صندوق ثبت می‌شود. پوش به اجازه دستگاه نیاز دارد.','زمان پاسخ مربوط به خواندن داده است و تأخیر شبکه را شامل نمی‌شود.'][tab]}/></h1><output role="status">{busy?'در حال پردازش…':note}</output>
     {building&&<div className="tools"><button onClick={()=>nav(1)}>همه ساختمان‌ها</button>{[1,2,3,4].map(i=><button key={i} onClick={()=>nav(i,id)}>{i===1?'جزئیات':tabs[i]}</button>)}<button onClick={()=>edit(building)}>ویرایش نام</button></div>}
     {(tab===0||building&&tab===1)&&<div className="tiles">{[
       ['جذب • حساب جدید در ۳۰ روز',fmt(scoped.filter(u=>current(u.createdAt)).length),2],
-      ['محصول • فعال در ۳۰ روز',fmt(scoped.filter(active).length)+' از '+fmt(scoped.length),2],
+      ['اعضای فعال در سامانه • ۳۰ روز',fmt(scoped.filter(active).length)+' از '+fmt(scoped.length),2],
       ['مانده بانک • ریال',fmt(total(id)),1],
       ['فنی • زمان خواندن داده',fmt(d.ms)+' ms',5],
       ['ورود موفق • ۳۰ روز',d.analytics?fmt(hits.length):'ثبت خاموش',3],
       ['ساختمان‌ها',fmt(buildings.length),1]
-    ].map(([label,value,to])=><button className="card" key={label} onClick={()=>{nav(Number(to),label==='ساختمان‌ها'?'':id);if(to===2)group(String(label).startsWith('جذب')?'new':'active')}}>{label}<strong>{value}</strong></button>)}</div>}
-    {(tab===0||tab===1)&&!building&&<><h2>ساختمان‌ها</h2><input placeholder="جست‌وجوی ساختمان" value={q} onChange={e=>search(e.target.value)}/>
-    <div className="tiles">{buildings.filter(b=>b.name.includes(q)).map(b=>{
-      const list=members(b.id),n=list.filter(active).length;
-      return <button className="card royal" key={b.id} onClick={()=>nav(1,b.id)}><Skyline b={b}/><strong>{b.name}</strong>
+    ].map(([title,value,to],i)=><article className="card stat" key={title}><Info text={descriptions[i]}/><button aria-pressed={metric===i} onClick={()=>plot(metric===i?-1:i)}>{title}<strong>{value}</strong></button><button className="link" onClick={()=>{nav(Number(to),i===5?'':id);if(to===2)group(i===0?'new':'active')}}>مشاهده جزئیات ‹</button></article>)}</div>}
+    {metric>=0&&<article className="card"><div className="tools">{metric!==3&&[7,14,30].map(n=><button key={n} aria-pressed={n===range} onClick={()=>period(n)}>{fmt(n)} روز</button>)}<button onClick={()=>plot(-1)}>بستن نمودار</button></div>
+    {metric===4&&!d.analytics?'ثبت رویداد ورود خاموش است':<Plot key={metric+'-'+range} title={descriptions[metric]} values={history} days={metric===3?samples.map((_,i)=>'سنجش '+fmt(i+1)):dateLabels}/>}</article>}
+    {(tab===0||tab===1)&&!building&&<><Heading title="ساختمان‌ها" help="طرح نمونه با وضعیت عضویت ثبت‌شده تفاوت دارد. میزان فعالیت کارت از آخرین حضور اعضا در کل سامانه است."/><select aria-label="عضویت" value={membership} onChange={e=>restrict(e.target.value)}><option value="">همه وضعیت‌های عضویت</option>{['trial','active','paused','expired','unknown'].map(x=><option key={x} value={x}>{label(x)}</option>)}</select> <input placeholder="جست‌وجوی ساختمان" value={q} onChange={e=>search(e.target.value)}/>
+    <div className="tiles">{buildings.filter(b=>b.name.includes(q)&&(!membership||stateOf(d.plans.find(p=>p.buildingId===b.id),now)===membership)).map(b=>{
+      const plan=d.plans.find(p=>p.buildingId===b.id),list=members(b.id),n=list.filter(active).length;
+      return <button className="card royal" key={b.id} onClick={()=>nav(1,b.id)}><Skyline b={b}/><strong>{b.name}</strong><p>{label(planOf(b,plan))||"طرح نامشخص"} • {label(stateOf(plan,now))}</p>
       {fmt(b.units.length)} واحد • {fmt(list.length)} حساب<p>{fmt(total(b.id))} ریال</p>
-      <progress value={n} max={list.length||1}/><small>{fmt(n)} حساب فعال در ۳۰ روز</small></button>})}</div></>}
-    {tab===1&&building&&<>
-      <div className="tiles"><article className="card"><Skyline b={building}/><h2>{fmt(building.units.length)} واحد</h2>ایجاد {date(building.createdAt)}</article>
-      <article className="card"><h2>مانده صندوق‌ها • ریال</h2>{d.balances.filter(x=>x.id===id).map(x=><p key={x.fund}>{x.fund} • {fmt(BigInt(x.amount))}</p>)}</article>
-      <article className="card"><h2>رویدادهای ساختمان • ۳۰ روز</h2>{d.activity.filter(x=>x.buildingId===id).sort((a,b)=>b._count-a._count).map(x=><p key={x.action}>{x.action} • {fmt(x._count)}</p>)}</article></div>
-      <h2>دفتر واحدها</h2><div className="tiles">{building.units.map(u=><details className="card" key={u.number}><summary>{u.block} • واحد {u.number} • طبقه {fmt(u.floor)}</summary>{u.areaM2} متر مربع
-      {scoped.filter(x=>x.memberships.some(m=>m.buildingId===id&&m.unit?.number===u.number)).map(x=><p key={x.id}><a href={'tel:'+x.contact}>{x.displayName} <bdi>{x.contact}</bdi></a></p>)}</details>)}</div></>}
+      <progress value={n} max={list.length||1}/><small>{fmt(n)} عضو فعال در سامانه طی ۳۰ روز</small></button>})}</div></>}
+    {tab===1&&building&&<BuildingDesk key={building.id} b={building} d={d} refresh={refresh} now={now}/>}
     {(tab===2||tab===4)&&<>
       {tab===4&&<p>صندوق داخلی • پوش {d.push?'آماده':'نیازمند کلید'} • پیامک کاوه‌نگار غیرفعال</p>}
       <div className="tools"><input placeholder="نام یا تلفن" value={q} onChange={e=>{turn(0);search(e.target.value.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))))}}/>
-      <select value={segment} onChange={e=>{turn(0);group(e.target.value)}}><option value="">همه حساب‌ها</option><option value="active">فعال</option><option value="idle">بدون فعالیت اخیر</option><option value="new">جذب ۳۰ روز</option></select>
+      <select value={segment} onChange={e=>{turn(0);group(e.target.value)}}><option value="">همه حساب‌ها</option><option value="active">فعال</option><option value="idle">بدون فعالیت اخیر</option><option value="new">جذب ۳۰ روز</option><option value="first">ورود اول</option><option value="repeat">بازگشت</option></select>
       <select value={role} onChange={e=>{turn(0);filter(e.target.value)}}><option value="">همه نقش‌ها</option>{Object.entries(roles).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>
       <select value={id} onChange={e=>{turn(0);pick(e.target.value)}}><option value="">همه ساختمان‌ها</option>{buildings.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
       <p>{fmt(matches.length)} حساب • تازه‌ترین ثبت‌نام در ابتدا</p>
@@ -122,19 +218,19 @@ export default function Desk(){
     {tab===3&&<>
       <p>ورودهای موفق ۳۰ روز اخیر • استان تقریبی شبکه، مستقل از محل ساختمان • ساعت تهران</p>
       {!d.analytics&&<p>ثبت ورود خاموش است.</p>}
-      <div className="tiles"><article className="card"><h2>ایران • پراکندگی ورود</h2>
+      <div className="tiles"><article className="card"><Heading title="ایران • پراکندگی ورود" help="اندازه نقطه تعداد ورودهاست. برای محدود کردن فهرست استان را انتخاب کنید."/>
       <svg viewBox="0 0 420 360" aria-label="نقشه شماتیک ایران">
       <path d="M12 13L42 31 76 12 100 48 103 68 152 88 210 83 231 66 252 60 275 36 311 47 345 69 388 78 383 126 370 155 380 186 365 213 390 249 401 292 372 301 361 339 289 323 274 298 251 294 216 310 177 289 138 240 117 221 86 223 81 189 43 151 56 117 29 91Z" fill="#133650" stroke="#c7a25c" strokeWidth="2"/>
       {points.map(([x,y],i)=>{const key=String(i).padStart(2,'0'),n=areas.get(key)||0;return <circle key={key} cx={x} cy={y} r={Math.min(14,3+Math.sqrt(n))} fill={region===key?'white':n?'#efb748':'#388683'} onClick={()=>locate(key)}><title>{names[i]} • {fmt(n)}</title></circle>})}</svg>
       <select value={region} onChange={e=>locate(e.target.value)}><option value="">همه استان‌ها</option>{names.map((name,i)=>{const key=String(i).padStart(2,'0');return <option value={key} key={key}>{name} • {fmt(areas.get(key)||0)}</option>})}<option value="?">نامشخص • {fmt(areas.get('?')||0)}</option></select></article>
-      <article className="card"><h2>تراکم ورود • شنبه تا جمعه</h2><small>از راست ساعت ۰ تا ۲۳ • طلایی پررنگ‌تر یعنی ورود بیشتر</small>
+      <article className="card"><Heading title="تراکم ورود • شنبه تا جمعه" help="هر خانه یک ساعت از یک روز هفته است. برای دیدن ورودها روی آن بزنید."/><small>از راست ساعت ۰ تا ۲۳ • طلایی پررنگ‌تر یعنی ورود بیشتر</small>
       <div className="heat">{counts.map((n,i)=><button key={i} title={fmt(i%24)+' • '+fmt(n)+' ورود'} aria-label={fmt(i%24)+' • '+fmt(n)} style={{background:'rgba(241,185,73,'+(.08+.92*n/peak)+')'}} aria-pressed={hour===i} onClick={()=>when(i)}/>)}</div>
       <button onClick={()=>when(-1)}>{hour<0?'تمام ساعات':['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'][Math.floor(hour/24)]+' ساعت '+fmt(hour%24)+' ×'}</button></article></div>
       {hits.filter(e=>(hour<0||hour===localHour(e.createdAt))&&(!region||region===(e.region||'?'))).map((e,i)=>{const u=peopleById.get(e.userId);return <button className="person" key={i} onClick={()=>{nav(2,id);search(u?.phone||'')}}>{u?.displayName||'حساب'} • {e.region?names[Number(e.region)]||'نامشخص':'نامشخص'} • {date(e.createdAt)}</button>})}</>}
-    {tab===0&&<article className="card"><h2>جذب و بازگشت • ۳۰ روز</h2>
+    {tab===0&&<article className="card"><Heading title="جذب و بازگشت • ۳۰ روز" help="حساب‌های جدید با حداقل یک و سپس دو ورود ثبت‌شده."/>
       {['حساب‌های جدید','حداقل یک ورود ثبت‌شده','ورود دوباره'].map((title,i)=>{
         const n=people.filter(u=>current(u.createdAt)&&(!i||events.filter(x=>x.userId===u.id).length>=i)).length;
-        return <button className="person" key={title} onClick={()=>{nav(2);group('new')}}>{title} • {i&&!d.analytics?'ثبت خاموش':fmt(n)}<progress value={n} max={people.filter(u=>current(u.createdAt)).length||1}/></button>
+        return <button className="person" key={title} onClick={()=>{nav(2);group(['new','first','repeat'][i])}}>{title} • {i&&!d.analytics?'ثبت خاموش':fmt(n)}<progress value={n} max={people.filter(u=>current(u.createdAt)).length||1}/></button>
       })}</article>}
     {tab===5&&<div className="tiles"><article className="card">خواندن داده از سرور<strong>{fmt(d.ms)} میلی‌ثانیه</strong></article><article className="card">دستگاه‌های ثبت‌شده<strong>{fmt(d.devices)}</strong>پوش {d.push?'پیکربندی شده':'پیکربندی نشده'}</article><article className="card">ثبت استان ورود<strong>{d.analytics?'فعال':'خاموش'}</strong>کاوه‌نگار خاموش</article></div>}
     </section></main>
