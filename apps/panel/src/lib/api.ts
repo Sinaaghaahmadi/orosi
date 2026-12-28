@@ -63,7 +63,7 @@ export interface Expense {
   entry: { id: string; seq: number; hash: string } | null;
 }
 export interface LedgerEntry { id: string; seq: number; kind: string; memo: string; createdAt: string; hash: string; lines: { fund: Fund; account: string; unitId: string | null; debitRial: string; creditRial: string }[] }
-export interface UnitRow { id: string; number: string; floor: number; areaM2: string; occupancy: 'owner' | 'tenant' | 'proxy'; latestStatement: { id: string; status: Statement['status']; amountRial: string; dueDate: string } | null; overdueCount: number; oldestOverdue: { amountRial: string; dueDate: string } | null; standing: Statement['status'] | null }
+export interface UnitRow { id: string; number: string; floor: number; areaM2: string; residentCount: number | null; occupancy: 'owner' | 'tenant' | 'proxy'; latestStatement: { id: string; status: Statement['status']; amountRial: string; dueDate: string } | null; overdueCount: number; oldestOverdue: { amountRial: string; dueDate: string } | null; standing: Statement['status'] | null }
 export interface Report { period: { id: string; year: number; month: number; label: string; status: string; closedAt: string | null; publishedAt: string | null; hash: string | null }; funds: { fund: Fund; openingRial: string; inRial: string; outRial: string; closingRial: string }[] }
 export interface Payment {
   id: string; status: 'PENDING' | 'POSTED' | 'REJECTED'; amountRial: string; bankReference: string; memo: string | null; reason: string | null; createdAt: string; decidedAt: string | null;
