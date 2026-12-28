@@ -1,3 +1,4 @@
+import { normalizePhone } from '../common/phone.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { BadRequestException, Body, CanActivate, Controller, ExecutionContext, Get, HttpException, Injectable, Post, Req, Res, UnauthorizedException, UseGuards, Header } from '@nestjs/common';
 import { randomBytes, scrypt, timingSafeEqual, createPrivateKey, sign } from 'node:crypto';
@@ -72,15 +73,16 @@ export class PlatformController {
   async overview(){
     const start=Date.now();
     const since=new Date(start-30*86400000);
-    const [buildings,people,balances,events,activity,devices]=await Promise.all([
+    const [buildings,people,balances,events,activity,devices,contacts]=await Promise.all([
       this.db.building.findMany({select:{id:true,name:true,createdAt:true,units:{select:{number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
       this.db.user.findMany({select:{id:true,phone:true,displayName:true,lastSeenAt:true,createdAt:true,memberships:{select:{buildingId:true,role:true,unit:{select:{number:true}}}}},orderBy:{createdAt:'desc'}}),
       this.db.$queryRaw<Array<{id:string;fund:string;amount:string}>>`SELECT e."buildingId" AS id,l.fund::text AS fund,SUM(l."debitRial"-l."creditRial")::text AS amount FROM ${prefix}"JournalLine" l JOIN ${prefix}"JournalEntry" e ON e.id=l."entryId" WHERE l.account='bank' GROUP BY e."buildingId",l.fund`,
       this.db.loginPoint.findMany({where:{createdAt:{gte:since}},select:{userId:true,region:true,createdAt:true},orderBy:{createdAt:'desc'}}),
       this.db.auditEvent.groupBy({by:['buildingId','action'],where:{createdAt:{gte:since}},_count:true}),
-      this.db.pushDevice.count()
+      this.db.pushDevice.count(),this.db.directoryContact.findMany()
     ]);
-    return {buildings,people,balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
+    const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
+    return {buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
   }
   @Post('edit')
   async edit(@Body() b:{id:string;type:string;name:string;previous:string|null}){
@@ -92,6 +94,20 @@ export class PlatformController {
       await this.audit.record(tx,{action:'platform.rename',targetType:b.type,targetId:b.id,payload:{operator:process.env.PLATFORM_USER!,before:b.previous,after:name}});
       return result;
     });
+  }
+  @Post('contact')
+  async contact(@Body() b:{id:string;phone:string;previous:string}){
+    if(typeof b?.id!=='string'||typeof b.phone!=='string'||typeof b.previous!=='string')throw new BadRequestException();
+    const phone=normalizePhone(b.phone);
+    return this.db.$transaction(async tx=>{
+      const u=await tx.user.findUniqueOrThrow({where:{id:b.id}});
+      const where={userId:u.id};
+      const old=await tx.directoryContact.findUnique({where});
+      if((old?.phone??u.phone)!==b.previous)throw new HttpException('اطلاعات تغییر کرده است',409);
+      await tx.directoryContact.upsert({where,update:{phone},create:{...where,phone}});
+      await this.audit.record(tx,{targetType:'user',targetId:u.id,action:'platform.contact',payload:{operator:process.env.PLATFORM_USER!}});
+      return {ok:true};
+    },{isolationLevel:'Serializable'});
   }
   @Post('notify')
   async notify(@Body() b:{userId:string;buildingId:string;title:string}){
