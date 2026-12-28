@@ -98,10 +98,19 @@ describe.skipIf(!run)('lobby, inbox and technician against PostgreSQL', () => {
 
   it('lists perishables before regular packages, while preserving arrival order within each group', async () => {
     const { b, units, desk } = await setup();
-    const regular = await lobby.logPackage(b.id, { unitId: units[0].id }, desk.id, desk.roles);
-    const perishable = await lobby.logPackage(b.id, { unitId: units[1].id, perishable: true }, desk.id, desk.roles);
+    const regularOld = await lobby.logPackage(b.id, { unitId: units[0].id }, desk.id, desk.roles);
+    const regularNew = await lobby.logPackage(b.id, { unitId: units[0].id }, desk.id, desk.roles);
+    const perishableOld = await lobby.logPackage(b.id, { unitId: units[1].id, perishable: true }, desk.id, desk.roles);
+    const perishableNew = await lobby.logPackage(b.id, { unitId: units[1].id, perishable: true }, desk.id, desk.roles);
+    const base = Date.now();
+    await Promise.all([
+      prisma.package.update({ where: { id: regularOld.id }, data: { createdAt: new Date(base - 4 * H) } }),
+      prisma.package.update({ where: { id: regularNew.id }, data: { createdAt: new Date(base - 3 * H) } }),
+      prisma.package.update({ where: { id: perishableOld.id }, data: { createdAt: new Date(base - 2 * H) } }),
+      prisma.package.update({ where: { id: perishableNew.id }, data: { createdAt: new Date(base - H) } }),
+    ]);
     const rows = (await lobby.desk(b.id, desk.roles)).packages;
-    expect(rows.map((p) => p.id)).toEqual([perishable.id, regular.id]);
+    expect(rows.map((p) => p.id)).toEqual([perishableOld.id, perishableNew.id, regularOld.id, regularNew.id]);
   });
 
   it('reminds once about a package left too long, sooner for perishables', async () => {
