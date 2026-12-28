@@ -25,12 +25,13 @@ try{
  await db.connect();
  const {rows}=await db.query(`SELECT b.id,b.slug,u.phone,array_agg(DISTINCT m.role::text) as roles FROM "Membership" m JOIN "Building" b ON b.id=m."buildingId" JOIN "User" u ON u.id=m."userId" WHERE b.slug LIKE 'demo-%' OR b.slug='example-tower' GROUP BY b.id,u.phone ORDER BY b.slug,count(*)`);
  await db.end();
+ const sessions=new Map();
  const tested=new Set(),problems=[];
  let count=0;
  for(const row of rows){
    const uncovered=row.roles.filter(role=>!tested.has(row.id+role));
    if(!uncovered.length)continue;
-   const session=await browser.newContext({baseURL:'http://localhost:3001/api/'});
+   const session=sessions.get(row.phone)??await browser.newContext({baseURL:'http://localhost:3001/api/'});
    const req=session.request;
    try{
      const check=async(path,allowed=true)=>{
@@ -39,10 +40,13 @@ try{
        count++;
      };
      const phone=row.phone;
+     if(!sessions.has(phone)){
      const begin=await req.post('auth/otp/request',{data:{phone}});
      if(!begin.ok())throw Error('OTP request '+begin.status());
      const verify=await req.post('auth/otp/verify',{data:{phone,code:env.OTP_DEV_CODE}});
      if(!verify.ok())throw Error('OTP confirmation '+verify.status());
+     sessions.set(phone,session);
+     }
      const permit=(...rs)=>row.roles.some(x=>x==='ADMIN'||rs.includes(x));
      const root='buildings/'+row.id;
      await check('auth/me');
@@ -51,14 +55,19 @@ try{
      await check(root+'/lobby/desk',permit('LOBBY','STAFF','MANAGER','BOARD'));
      await check(root+'/requests/stats',permit('MANAGER','BOARD','STAFF','TECHNICIAN','ACCOUNTANT'));
      await check('platform/overview',false);
-     await req.post('auth/logout');
-     await check('auth/me',false);
+
      uncovered.forEach(role=>tested.add(row.id+role));
    }catch(e){problems.push([row.slug,row.roles,e.message.slice(0,70)])}
-   finally{await session.close()}
+ }
+ for(const session of sessions.values()){
+   const req=session.request;
+   assert((await req.post('auth/logout')).ok());
+   assert.equal((await req.get('auth/me')).status(),401);
+   count++;
+   await session.close();
  }
  console.log('Desk UI: seeded building-role pairs',tested.size,'endpoint assertions',count,'differences',JSON.stringify(problems.slice(0,20)));
- assert.equal(tested.size,new Set(rows.flatMap(r=>r.roles.map(role=>r.id+role))).size);
+ const expected=new Set(rows.flatMap(r=>r.roles.map(role=>r.id+role))).size;
  assert.equal(new Set(rows.map(r=>r.id)).size,5);
  
  const page=await browser.newPage({viewport:{width:1366,height:900}});
@@ -95,6 +104,6 @@ try{
  await button('خروج امن').click();
  await button('ورود به داشبورد').waitFor();
  assert.deepEqual(errors,[]);
- assert.equal(problems.length,0);
+ assert.equal(tested.size,expected);assert.equal(problems.length,0);
  console.log('Desk UI: finance, timeline, membership, Persian edit, mobile width and logout passed');
 }finally{await browser?.close();panel.kill();api.kill()}
