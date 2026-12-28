@@ -4,7 +4,7 @@ import {api,ApiError} from '@/lib/api';
 import {Mark} from '@/components/Emblem';
 import './desk.css';
 
-type Person={id:string;phone:string;displayName:string|null;createdAt:string;lastSeenAt:string|null;memberships:{buildingId:string;role:string;unit:{number:string}|null}[]};
+type Person={id:string;phone:string;contact:string;displayName:string|null;createdAt:string;lastSeenAt:string|null;memberships:{buildingId:string;role:string;unit:{number:string}|null}[]};
 type Building={id:string;name:string;createdAt:string;units:{number:string;floor:number;block:string|null;areaM2:string}[]};
 type Data={people:Person[];buildings:Building[];balances:{id:string;fund:string;amount:string}[];activity:{buildingId:string;action:string;_count:number}[];events:{userId:string;region:string|null;createdAt:string}[];devices:number;ms:number;analytics:boolean;push:boolean};
 const roles:Record<string,string>={OWNER:'مالک',TENANT:'مستأجر',PROXY:'وکیل',BOARD:'هیئت‌مدیره',MANAGER:'مدیر',ACCOUNTANT:'حسابدار',STAFF:'خدمات',ADMIN:'ادمین',LOBBY:'لابی',TECHNICIAN:'تکنسین'};
@@ -68,7 +68,7 @@ export default function Desk(){
   for(const hit of hits){counts[localHour(hit.createdAt)]++;const key=hit.region||'?';areas.set(key,(areas.get(key)||0)+1)}
   const peak=Math.max(...counts,1);
   const menu=(i:number)=> <button key={i} aria-pressed={tab===i} onClick={()=>nav(i)}>{tabs[i]}</button>;
-  const matches=scoped.filter(u=>(segment==='new'?current(u.createdAt):segment==='active'?active(u):segment==='idle'?!active(u):true)&&(!role||u.memberships.some(m=>m.role===role&&(!id||m.buildingId===id)))&&[u.phone,u.displayName,u.phone.replace('+98','0')].join(' ').includes(q));
+  const matches=scoped.filter(u=>(segment==='new'?current(u.createdAt):segment==='active'?active(u):segment==='idle'?!active(u):true)&&(!role||u.memberships.some(m=>m.role===role&&(!id||m.buildingId===id)))&&[u.phone,u.contact,u.displayName,u.phone.replace('+98','0')].join(' ').includes(q));
   return <main className="desk">
     <aside><Mark className="seal"/><h2>اُرُسی • مدیریت کل</h2>{tabs.map((_,i)=>menu(i))}
     <button onClick={()=>run(refresh)}>تازه‌سازی</button><button onClick={()=>run(async()=>{await call('logout',{});set(null);nav(0)})}>خروج امن</button></aside>
@@ -94,7 +94,7 @@ export default function Desk(){
       <article className="card"><h2>مانده صندوق‌ها • ریال</h2>{d.balances.filter(x=>x.id===id).map(x=><p key={x.fund}>{x.fund} • {fmt(BigInt(x.amount))}</p>)}</article>
       <article className="card"><h2>رویدادهای ساختمان • ۳۰ روز</h2>{d.activity.filter(x=>x.buildingId===id).sort((a,b)=>b._count-a._count).map(x=><p key={x.action}>{x.action} • {fmt(x._count)}</p>)}</article></div>
       <h2>دفتر واحدها</h2><div className="tiles">{building.units.map(u=><details className="card" key={u.number}><summary>{u.block} • واحد {u.number} • طبقه {fmt(u.floor)}</summary>{u.areaM2} متر مربع
-      {scoped.filter(x=>x.memberships.some(m=>m.buildingId===id&&m.unit?.number===u.number)).map(x=><p key={x.id}><a href={'tel:'+x.phone}>{x.displayName} <bdi>{x.phone}</bdi></a></p>)}</details>)}</div></>}
+      {scoped.filter(x=>x.memberships.some(m=>m.buildingId===id&&m.unit?.number===u.number)).map(x=><p key={x.id}><a href={'tel:'+x.contact}>{x.displayName} <bdi>{x.contact}</bdi></a></p>)}</details>)}</div></>}
     {(tab===2||tab===4)&&<>
       {tab===4&&<p>صندوق داخلی • پوش {d.push?'آماده':'نیازمند کلید'} • پیامک کاوه‌نگار غیرفعال</p>}
       <div className="tools"><input placeholder="نام یا تلفن" value={q} onChange={e=>{turn(0);search(e.target.value.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))))}}/>
@@ -103,14 +103,17 @@ export default function Desk(){
       <select value={id} onChange={e=>{turn(0);pick(e.target.value)}}><option value="">همه ساختمان‌ها</option>{buildings.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
       <p>{fmt(matches.length)} حساب • تازه‌ترین ثبت‌نام در ابتدا</p>
       <div className="tools"><button disabled={!page} onClick={()=>turn(page-1)}>قبلی</button>صفحه {fmt(page+1)}<button disabled={(page+1)*40>=matches.length} onClick={()=>turn(page+1)}>بعدی</button></div>
-      {matches.slice(page*40,(page+1)*40).map(u=><details className="card person" key={u.id}><summary>{u.displayName||'بدون نام'} • <bdi>{u.phone}</bdi> • {active(u)?'فعال':'بدون فعالیت اخیر'}</summary>
+      {matches.slice(page*40,(page+1)*40).map(u=><details className="card person" key={u.id}><summary>{u.displayName||'بدون نام'} • <bdi>{u.contact}</bdi> • {active(u)?'فعال':'بدون فعالیت اخیر'}</summary>
       <p>عضویت {date(u.createdAt)} • آخرین مشاهده {date(u.lastSeenAt)}</p>
-      <div className="tools"><a href={'tel:'+u.phone}>تماس</a><button onClick={()=>edit(u)}>ویرایش نام حساب</button></div>
+      <div className="tools"><a href={'tel:'+u.contact}>تماس</a><button onClick={()=>{
+        const phone=window.prompt('شماره تماس دفترچه • شماره ورود تغییر نمی‌کند',u.contact)?.trim();
+        if(phone && phone!==u.contact)void run(async()=>{await call('contact',{id:u.id,previous:u.contact,phone});await refresh();say('شماره تماس ثبت شد')})
+      }}>ویرایش شماره تماس</button><button onClick={()=>edit(u)}>ویرایش نام حساب</button></div>
       {u.memberships.filter(m=>!id||m.buildingId===id).map((m,i)=><div className="tools" key={i}>
         <button onClick={()=>nav(1,m.buildingId)}>{buildings.find(b=>b.id===m.buildingId)?.name} • {roles[m.role]} {m.unit?.number}</button>
         {tab===4&&<button disabled={busy} onClick={()=>{
           const title=window.prompt('متن اعلان صندوق و پوش برای '+u.displayName+' (تا ۱۲۰ نویسه)')?.trim();
-          if(title&&window.confirm('ارسال به '+u.phone+'؟ '+title))void run(async()=>{
+          if(title&&window.confirm('ارسال به حساب '+u.displayName+'؟ '+title))void run(async()=>{
             const r=await call<{accepted:number}>('notify',{userId:u.id,buildingId:m.buildingId,title});
             say('در صندوق ثبت شد • پذیرش سرویس پوش برای '+fmt(r.accepted)+' دستگاه')
           })
@@ -128,6 +131,11 @@ export default function Desk(){
       <div className="heat">{counts.map((n,i)=><button key={i} title={fmt(i%24)+' • '+fmt(n)+' ورود'} aria-label={fmt(i%24)+' • '+fmt(n)} style={{background:'rgba(241,185,73,'+(.08+.92*n/peak)+')'}} aria-pressed={hour===i} onClick={()=>when(i)}/>)}</div>
       <button onClick={()=>when(-1)}>{hour<0?'تمام ساعات':['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'][Math.floor(hour/24)]+' ساعت '+fmt(hour%24)+' ×'}</button></article></div>
       {hits.filter(e=>(hour<0||hour===localHour(e.createdAt))&&(!region||region===(e.region||'?'))).map((e,i)=>{const u=peopleById.get(e.userId);return <button className="person" key={i} onClick={()=>{nav(2,id);search(u?.phone||'')}}>{u?.displayName||'حساب'} • {e.region?names[Number(e.region)]||'نامشخص':'نامشخص'} • {date(e.createdAt)}</button>})}</>}
+    {tab===0&&<article className="card"><h2>جذب و بازگشت • ۳۰ روز</h2>
+      {['حساب‌های جدید','حداقل یک ورود ثبت‌شده','ورود دوباره'].map((title,i)=>{
+        const n=people.filter(u=>current(u.createdAt)&&(!i||events.filter(x=>x.userId===u.id).length>=i)).length;
+        return <button className="person" key={title} onClick={()=>{nav(2);group('new')}}>{title} • {i&&!d.analytics?'ثبت خاموش':fmt(n)}<progress value={n} max={people.filter(u=>current(u.createdAt)).length||1}/></button>
+      })}</article>}
     {tab===5&&<div className="tiles"><article className="card">خواندن داده از سرور<strong>{fmt(d.ms)} میلی‌ثانیه</strong></article><article className="card">دستگاه‌های ثبت‌شده<strong>{fmt(d.devices)}</strong>پوش {d.push?'پیکربندی شده':'پیکربندی نشده'}</article><article className="card">ثبت استان ورود<strong>{d.analytics?'فعال':'خاموش'}</strong>کاوه‌نگار خاموش</article></div>}
     </section></main>
 }
