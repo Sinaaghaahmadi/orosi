@@ -51,11 +51,11 @@ export class ChargesService {
   /** Return the live unit inputs needed to prepare a charge allocation. */
   async chargeAllocationUnits(buildingId: string) {
     const [units, parking] = await Promise.all([
-      this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' }, select: { id: true, number: true, areaM2: true } }),
+      this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' }, select: { id: true, number: true, areaM2: true, residentCount: true } }),
       this.prisma.parkingSpot.groupBy({ by: ['unitId'], where: { buildingId, active: true, kind: 'UNIT', unitId: { not: null } }, _count: { _all: true } }),
     ]);
     const parkingCounts = new Map(parking.map((p) => [p.unitId!, p._count._all]));
-    return units.map((u) => ({ id: u.id, number: u.number, areaM2: u.areaM2.toString(), activeParkingSpots: parkingCounts.get(u.id) ?? 0 }));
+    return units.map((u) => ({ id: u.id, number: u.number, areaM2: u.areaM2.toString(), residentCount: u.residentCount, activeParkingSpots: parkingCounts.get(u.id) ?? 0 }));
   }
 
   /** Calculate the exact unit shares without writing a period or journal entry. */
