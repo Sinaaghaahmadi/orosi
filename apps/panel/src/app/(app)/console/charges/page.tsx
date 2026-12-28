@@ -61,8 +61,8 @@ function IssueCharges() {
   const reserveTotal = useMemo(() => (reserveRial && summary ? (BigInt(reserveRial) * BigInt(summary.unitCount)).toString() : null), [reserveRial, summary]);
   const allocationTotal = components.reduce((total, component) => total + component.percent, 0);
   const allocationValid = components.length >= 1 && components.length <= 5 && allocationTotal === 100 && components.every((component) => {
-    if (component.method === 'PERSON') return allocationUnits.length === (summary?.unitCount ?? -1) && allocationUnits.every((u) => /^\\d{1,6}$/.test(component.unitValues[u.id] ?? '')) && allocationUnits.some((u) => Number(component.unitValues[u.id]) > 0);
-    if (component.method === 'USAGE') return allocationUnits.length === (summary?.unitCount ?? -1) && allocationUnits.every((u) => /^\\d{1,12}(?:\\.\\d{1,3})?$/.test(component.unitValues[u.id] ?? '')) && allocationUnits.some((u) => Number(component.unitValues[u.id]) > 0);
+    if (component.method === 'PERSON') return allocationUnits.length === (summary?.unitCount ?? -1) && allocationUnits.every((u) => /^[0-9]{1,6}$/.test(component.unitValues[u.id] ?? '')) && allocationUnits.some((u) => Number(component.unitValues[u.id]) > 0);
+    if (component.method === 'USAGE') return allocationUnits.length === (summary?.unitCount ?? -1) && allocationUnits.every((u) => /^[0-9]{1,12}([.][0-9]{1,3})?$/.test(component.unitValues[u.id] ?? '')) && allocationUnits.some((u) => Number(component.unitValues[u.id]) > 0);
     if (component.method === 'PARKING') return allocationUnits.some((u) => u.activeParkingSpots > 0);
     if (component.method === 'AREA') return allocationUnits.some((u) => Number(u.areaM2) > 0);
     return true;
