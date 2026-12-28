@@ -1,3 +1,4 @@
+import {financeReport} from './report.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { compareRows, type BankRow } from './reconcile.js';
@@ -37,6 +38,12 @@ class ClearanceDto {
 @Controller()
 export class DuesController {
   constructor(private readonly dues: DuesService,private readonly db:PrismaService) {}
+  @Get('buildings/:buildingId/dues/finance')
+  @Roles('MANAGER','ACCOUNTANT','BOARD')
+  finance(@Param('buildingId') buildingId:string){
+    if(process.env.VERCEL_ENV!=='preview'&&process.env.CI!=='true'&&process.env.FINANCE_V2!=='true')throw new NotFoundException();
+    return financeReport(this.db,buildingId)
+  }
   @Post('buildings/:buildingId/dues/compare')
   @Roles('MANAGER','ACCOUNTANT')
   async compare(@Param('buildingId') buildingId:string,@Body() dto:{rows:BankRow[]}){
