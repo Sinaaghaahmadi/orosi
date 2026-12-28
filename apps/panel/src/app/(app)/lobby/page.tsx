@@ -157,9 +157,13 @@ function Desk() {
 function UnitPick({ d, value, onChange }: { d: LobbyDesk; value: string; onChange: (id: string) => void }) {
   const [q, setQ] = useState(() => d.units.find((u) => u.id === value)?.number ?? '');
   const hits = useMemo(() => {
-    const t = asciiDigits(q);
+    const t = asciiDigits(q).toLocaleLowerCase('en-US');
     if (!t) return [];
-    return d.units.filter((u) => u.number.includes(t) || u.number.replace(/^0+/, '').startsWith(t)).slice(0, 6);
+    return d.units.filter((u) => {
+      const number = asciiDigits(u.number).toLocaleLowerCase('en-US');
+      const trimmed = number.replace(/^0+/, '');
+      return number.includes(t) || trimmed.startsWith(t);
+    }).slice(0, 6);
   }, [q, d.units]);
   const picked = d.units.find((u) => u.id === value);
   return (
