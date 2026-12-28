@@ -123,7 +123,7 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
   });
 
   it('allocates by active unit parking spots and measured consumption weights', async () => {
-    const { b, u1, u2 } = await setup();
+    const { b, u1, u2, manager } = await setup();
     await prisma.parkingSpot.createMany({ data: [
       { buildingId: b.id, unitId: u1.id, code: 'P-QA-1' },
       { buildingId: b.id, unitId: u2.id, code: 'P-QA-2' },
@@ -137,6 +137,12 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
       allocationComponents: [{ method: 'PARKING', percent: 100 }],
     });
     expect(parking.units.map((u) => u.operatingRial)).toEqual(['400000', '800000']);
+    await prisma.parkingSpot.create({ data: { buildingId: b.id, unitId: u1.id, code: 'P-QA-5' } });
+    await expect(charges.issueMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      previewHash: parking.previewHash, allocationComponents: [{ method: 'PARKING', percent: 100 }],
+    }, manager.id)).rejects.toBeInstanceOf(ConflictException);
+    expect(await prisma.fiscalPeriod.count({ where: { buildingId: b.id } })).toBe(0);
     const usage = await charges.previewMonthlyCharges(b.id, {
       year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
       allocationComponents: [{ method: 'USAGE', percent: 100, unitValues: { [u1.id]: '1.5', [u2.id]: '2.5' } }],
