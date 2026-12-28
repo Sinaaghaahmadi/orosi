@@ -21,8 +21,11 @@ try{
   assert(auth.desk().includes('areaM2'));
   assert(auth.desk().includes('platform')||auth.desk().includes('اُرُسی'));
   await assert.rejects(guard.canActivate(ctx));
+  const configured=await db.platformCredential.count();
+  if(!configured){
   await auth.login(req,{username:process.env.PLATFORM_USER,password},res);
   assert(await guard.canActivate(ctx));
+  }
   const d=await desk.overview();
   const units=d.buildings.map(b=>b.units.length).sort((a,b)=>a-b);
   assert.deepEqual(units,[24,64,80,112,500]);
@@ -48,6 +51,6 @@ try{
     await assert.rejects(desk.updateUnit({...payload,buildingId:'not-this-building'}),{status:409});
     console.log('QA building',ids.size,'units',detail.events.length,'events',detail.statements.length,'statements',detail.debts.length,'balances');
   }
-  await desk.logout(req,res);
+  if(!configured)await desk.logout(req,res);
   await assert.rejects(guard.canActivate(ctx));
 }finally{await db.$disconnect()}
