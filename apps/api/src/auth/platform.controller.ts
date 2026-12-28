@@ -1,3 +1,4 @@
+import {financeReport} from '../dues/report.js';
 import { qaPage } from './qa-page.js';
 import { normalizePhone } from '../common/phone.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -225,6 +226,12 @@ export class PlatformController {
       await this.audit.record(tx,{targetType:'user',targetId:u.id,action:'platform.contact',payload:{operator:process.env.PLATFORM_USER!}});
       return {ok:true};
     },{isolationLevel:'Serializable'});
+  }
+  @Post('finance')
+  finance(@Body() b:{id:string}){
+    if(typeof b?.id!=='string'||!b.id)throw new BadRequestException();
+    if(!qa&&process.env.FINANCE_V2!=='true')throw new HttpException('Not Found',404);
+    return financeReport(this.db,b.id);
   }
   @Post('support')
   async support(@Body() b:{buildingId:string;id:string;note:string;assignee:string;status:string;previous:string|null}){
