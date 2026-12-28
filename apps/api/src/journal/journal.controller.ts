@@ -63,6 +63,12 @@ export class JournalController {
     return this.journal.fundBalances(buildingId);
   }
 
+  @Post('charges/preview')
+  @Roles('MANAGER')
+  previewCharges(@Param('buildingId') buildingId: string, @Body() dto: IssueChargesDto) {
+    return this.charges.previewMonthlyCharges(buildingId, dto);
+  }
+
   @Post('charges')
   @Roles('MANAGER')
   issueCharges(@Param('buildingId') buildingId: string, @Body() dto: IssueChargesDto, @CurrentUser() user: SessionUser) {
