@@ -96,6 +96,14 @@ describe.skipIf(!run)('lobby, inbox and technician against PostgreSQL', () => {
     expect((await inboxOf(b.id, owner2.id))[0].body).toContain('بدون کد');
   });
 
+  it('lists perishables before regular packages, while preserving arrival order within each group', async () => {
+    const { b, units, desk } = await setup();
+    const regular = await lobby.logPackage(b.id, { unitId: units[0].id }, desk.id, desk.roles);
+    const perishable = await lobby.logPackage(b.id, { unitId: units[1].id, perishable: true }, desk.id, desk.roles);
+    const rows = (await lobby.desk(b.id, desk.roles)).packages;
+    expect(rows.map((p) => p.id)).toEqual([perishable.id, regular.id]);
+  });
+
   it('reminds once about a package left too long, sooner for perishables', async () => {
     const { b, units, desk, owner2 } = await setup();
     const p = await lobby.logPackage(b.id, { unitId: units[1].id, perishable: true }, desk.id, desk.roles);
