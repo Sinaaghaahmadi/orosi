@@ -198,7 +198,7 @@ function IssueCharges() {
                   {preview.dueDayAdjusted ? <div className="banner info">روز درخواستی {faDigits(preview.requestedDueDay)} در ماه بعد وجود ندارد؛ مهلت به آخرین روز ماه ({faDigits(preview.appliedDueDay)}) منتقل می‌شود.</div> : null}
                   <div className="list">
                     {preview.units.map((u) => (
-                      <Row key={u.unitId} title={`واحد ${faDigits(u.number)}`} sub={`جاری: ${toman(u.operatingRial)} · ذخیره: ${toman(u.reserveRial)} · ${u.breakdown.map((b) => (b.method === 'AREA' ? 'متراژ' : b.method === 'EQUAL' ? 'مساوی' : b.method === 'PERSON' ? 'نفرات' : b.method === 'PARKING' ? 'پارکینگ' : 'مصرف') + ' ' + faDigits(b.percent) + '٪: ' + toman(b.amountRial)}).join('؛ ')}`} trailing={<Amount rial={u.amountRial} size="table" />} />
+                      <Row key={u.unitId} title={`واحد ${faDigits(u.number)}`} sub={`جاری: ${toman(u.operatingRial)} · ذخیره: ${toman(u.reserveRial)} · ${u.breakdown.map((b) => (b.method === 'AREA' ? 'متراژ' : b.method === 'EQUAL' ? 'مساوی' : b.method === 'PERSON' ? 'نفرات' : b.method === 'PARKING' ? 'پارکینگ' : 'مصرف') + ' ' + faDigits(b.percent) + '٪: ' + toman(b.amountRial)).join('؛ ')}`} trailing={<Amount rial={u.amountRial} size="table" />} />
                     ))}
                   </div>
                   <button className="btn sec" type="button" onClick={() => { setPreview(null); setConfirm(false); }}>بازگشت و ویرایش</button>
