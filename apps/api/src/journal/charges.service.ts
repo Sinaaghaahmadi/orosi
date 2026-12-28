@@ -48,35 +48,96 @@ export class ChargesService {
     return tx.fiscalPeriod.create({ data: { buildingId, year, month } });
   }
 
+  /** Return the live unit inputs needed to prepare a charge allocation. */
+  async chargeAllocationUnits(buildingId: string) {
+    const [units, parking] = await Promise.all([
+      this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' }, select: { id: true, number: true, areaM2: true } }),
+      this.prisma.parkingSpot.groupBy({ by: ['unitId'], where: { buildingId, active: true, kind: 'UNIT', unitId: { not: null } }, _count: { _all: true } }),
+    ]);
+    const parkingCounts = new Map(parking.map((p) => [p.unitId!, p._count._all]));
+    return units.map((u) => ({ id: u.id, number: u.number, areaM2: u.areaM2.toString(), activeParkingSpots: parkingCounts.get(u.id) ?? 0 }));
+  }
+
   /** Calculate the exact unit shares without writing a period or journal entry. */
   private calculateMonthlyChargeShares(
-    units: { id: string; number: string; areaM2: { toString(): string } }[],
+    units: { id: string; number: string; areaM2: { toString(): string }; activeParkingSpots: number }[],
     buildingId: string,
-    dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number },
+    dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number; allocationComponents?: { method: string; percent: number; unitValues?: Record<string, string> }[] },
   ) {
-    const weights = units.map((u) => BigInt(Math.round(Number(u.areaM2) * 100)));
     const operatingTotal = parseRial(dto.operatingTotalRial);
-    if (operatingTotal % 10n !== 0n) throw new BadRequestException('مبلغ شارژ باید به تومان کامل باشد (مضرب ۱۰ ریال)');
-    const operating = allocateByWeight(operatingTotal / 10n, weights).map((t) => t * 10n);
+    if (operatingTotal <= 0n || operatingTotal % 10n !== 0n) throw new BadRequestException('جمع هزینه جاری باید مبلغی مثبت و به تومان کامل باشد');
     const reserve = parseRial(dto.reservePerUnitRial);
-    if (reserve % 10n !== 0n) throw new BadRequestException('سهم صندوق ذخیره باید به تومان کامل باشد');
+    if (reserve < 0n || reserve % 10n !== 0n) throw new BadRequestException('سهم صندوق ذخیره باید صفر یا مبلغ مثبت به تومان کامل باشد');
+    const components = dto.allocationComponents?.length ? dto.allocationComponents : [{ method: 'AREA', percent: 100 }];
+    if (components.length > 5 || components.some((c) => !['AREA', 'EQUAL', 'PERSON', 'PARKING', 'USAGE'].includes(c.method) || !Number.isInteger(c.percent) || c.percent < 1 || c.percent > 100) || components.reduce((a, c) => a + c.percent, 0) !== 100) {
+      throw new BadRequestException('روش‌های تقسیم باید بین ۱ تا ۵ مورد و مجموع سهم آن‌ها دقیقاً ۱۰۰ درصد باشد');
+    }
+
+    const operatingToman = operatingTotal / 10n;
+    const componentTotals = allocateByWeight(operatingToman, components.map((c) => BigInt(c.percent)));
+    const perUnitOperating = units.map(() => 0n);
+    const perUnitBreakdown = units.map(() => [] as { method: string; percent: number; amountRial: bigint }[]);
+    const validUnitIds = new Set(units.map((u) => u.id));
+
+    components.forEach((component, componentIndex) => {
+      let weights: bigint[];
+      if (component.method === 'AREA') {
+        weights = units.map((u) => BigInt(Math.round(Number(u.areaM2) * 100)));
+      } else if (component.method === 'EQUAL') {
+        weights = units.map(() => 1n);
+      } else if (component.method === 'PARKING') {
+        weights = units.map((u) => BigInt(u.activeParkingSpots));
+      } else {
+        const values = component.unitValues ?? {};
+        if (Object.keys(values).length !== units.length || Object.keys(values).some((id) => !validUnitIds.has(id))) {
+          throw new BadRequestException(component.method === 'PERSON' ? 'تعداد نفرات باید برای تمام واحدها مشخص شود' : 'میزان مصرف باید برای تمام واحدها مشخص شود');
+        }
+        weights = units.map((u) => {
+          const raw = values[u.id];
+          if (typeof raw !== 'string' || !/^\d{1,12}(?:\.\d{1,3})?$/.test(raw)) throw new BadRequestException('مقادیر نفرات یا مصرف باید عددی، نامنفی و حداکثر با سه رقم اعشار باشند');
+          if (component.method === 'PERSON' && !/^\d{1,6}$/.test(raw)) throw new BadRequestException('تعداد نفرات هر واحد باید عدد صحیح باشد');
+          const [whole, fraction = ''] = raw.split('.');
+          return BigInt(whole + fraction.padEnd(3, '0'));
+        });
+      }
+      if (weights.every((w) => w === 0n)) {
+        const label = component.method === 'PARKING' ? 'جای پارک فعال' : component.method === 'PERSON' ? 'تعداد نفرات' : component.method === 'USAGE' ? 'میزان مصرف' : 'متراژ';
+        throw new BadRequestException('برای روش «' + label + '» هیچ وزن مثبتی ثبت نشده است');
+      }
+      const sharesToman = allocateByWeight(componentTotals[componentIndex], weights);
+      sharesToman.forEach((share, i) => {
+        const amountRial = share * 10n;
+        perUnitOperating[i] += amountRial;
+        perUnitBreakdown[i].push({ method: component.method, percent: component.percent, amountRial });
+      });
+    });
+
     const dueDate = statementDueDate(dto.year, dto.month, dto.dueDay);
     const next = dto.month === 12 ? { year: dto.year + 1, month: 1 } : { year: dto.year, month: dto.month + 1 };
     const appliedDueDay = Math.min(Math.max(1, dto.dueDay), jalaliMonthLength(next.year, next.month));
-    const rows = units.map((u, i) => ({ unitId: u.id, number: u.number, operatingRial: operating[i], reserveRial: reserve, amountRial: operating[i] + reserve }));
-    const previewHash = createHash('sha256').update(JSON.stringify({ buildingId, year: dto.year, month: dto.month, operatingTotalRial: operatingTotal.toString(), reservePerUnitRial: reserve.toString(), dueDay: dto.dueDay, units: units.map((u) => ({ id: u.id, number: u.number, areaM2: u.areaM2.toString() })) })).digest('hex');
+    const rows = units.map((u, i) => ({ unitId: u.id, number: u.number, operatingRial: perUnitOperating[i], reserveRial: reserve, amountRial: perUnitOperating[i] + reserve,
+      breakdown: perUnitBreakdown[i] }));
+    const previewHash = createHash('sha256').update(JSON.stringify({ buildingId, year: dto.year, month: dto.month, operatingTotalRial: operatingTotal.toString(), reservePerUnitRial: reserve.toString(), dueDay: dto.dueDay,
+      components: components.map((c) => ({ method: c.method, percent: c.percent, unitValues: c.unitValues ?? null })),
+      units: units.map((u) => ({ id: u.id, number: u.number, areaM2: u.areaM2.toString(), activeParkingSpots: u.activeParkingSpots })) })).digest('hex');
     return { dueDate, requestedDueDay: dto.dueDay, appliedDueDay, dueDayAdjusted: appliedDueDay !== dto.dueDay,
       operatingTotalRial: operatingTotal, reserveTotalRial: reserve * BigInt(units.length), totalRial: operatingTotal + reserve * BigInt(units.length), previewHash, rows };
   }
 
   /** A read-only preview: no period, statement, payment or journal row is created. */
-  async previewMonthlyCharges(buildingId: string, dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number }) {
-    const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
-    if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
+  async previewMonthlyCharges(buildingId: string, dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number; allocationComponents?: { method: string; percent: number; unitValues?: Record<string, string> }[] }) {
+    const [rawUnits, parking] = await Promise.all([
+      this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } }),
+      this.prisma.parkingSpot.groupBy({ by: ['unitId'], where: { buildingId, active: true, kind: 'UNIT', unitId: { not: null } }, _count: { _all: true } }),
+    ]);
+    if (rawUnits.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
+    const parkingCounts = new Map(parking.map((p) => [p.unitId!, p._count._all]));
+    const units = rawUnits.map((u) => ({ ...u, activeParkingSpots: parkingCounts.get(u.id) ?? 0 }));
     const calc = this.calculateMonthlyChargeShares(units, buildingId, dto);
     return { dueDate: calc.dueDate, requestedDueDay: calc.requestedDueDay, appliedDueDay: calc.appliedDueDay, dueDayAdjusted: calc.dueDayAdjusted, previewHash: calc.previewHash,
       operatingTotalRial: calc.operatingTotalRial.toString(), reserveTotalRial: calc.reserveTotalRial.toString(), totalRial: calc.totalRial.toString(),
-      units: calc.rows.map((u) => ({ unitId: u.unitId, number: u.number, operatingRial: u.operatingRial.toString(), reserveRial: u.reserveRial.toString(), amountRial: u.amountRial.toString() })) };
+      units: calc.rows.map((u) => ({ unitId: u.unitId, number: u.number, operatingRial: u.operatingRial.toString(), reserveRial: u.reserveRial.toString(), amountRial: u.amountRial.toString(),
+        breakdown: u.breakdown.map((b) => ({ method: b.method, percent: b.percent, amountRial: b.amountRial.toString() })) })) };
   }
 
   /**
@@ -85,7 +146,7 @@ export class ChargesService {
    */
   async issueMonthlyCharges(
     buildingId: string,
-    dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number; previewHash?: string },
+    dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number; previewHash?: string; allocationComponents?: { method: string; percent: number; unitValues?: Record<string, string> }[] },
     actorId: string,
   ) {
     const results: { unitId: string; number: string; amountRial: string }[] = [];
@@ -95,8 +156,12 @@ export class ChargesService {
       await lockBuildingLedger(tx, buildingId);
       await tx.$queryRaw`SELECT "id" FROM "Building" WHERE "id" = ${buildingId} FOR UPDATE`;
       await tx.$queryRaw`SELECT "id" FROM "Unit" WHERE "buildingId" = ${buildingId} FOR SHARE`;
-      const units = await tx.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
-      if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
+      await tx.$queryRaw`SELECT "id" FROM "ParkingSpot" WHERE "buildingId" = ${buildingId} FOR SHARE`;
+      const rawUnits = await tx.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
+      if (rawUnits.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
+      const parking = await tx.parkingSpot.groupBy({ by: ['unitId'], where: { buildingId, active: true, kind: 'UNIT', unitId: { not: null } }, _count: { _all: true } });
+      const parkingCounts = new Map(parking.map((p) => [p.unitId!, p._count._all]));
+      const units = rawUnits.map((u) => ({ ...u, activeParkingSpots: parkingCounts.get(u.id) ?? 0 }));
       const calc = this.calculateMonthlyChargeShares(units, buildingId, dto);
       if (dto.previewHash && dto.previewHash !== calc.previewHash) throw new ConflictException('اطلاعات واحدها یا مبالغ از زمان پیش‌نمایش تغییر کرده‌اند؛ پیش‌نمایش را دوباره بگیرید');
       dueDate = calc.dueDate;
