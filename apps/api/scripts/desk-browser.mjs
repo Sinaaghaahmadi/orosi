@@ -156,6 +156,10 @@ try{
  await page.locator('select[aria-label="مانده"]').selectOption('due');
  await page.locator('details summary').first().waitFor();
  await page.locator('details summary').first().click();
+ await page.getByText('پیش‌نمایش حساب ساکن',{exact:true}).first().click();
+ await page.locator('.residentPreview').getByText('ریز گردش واحد',{exact:false}).first().waitFor();
+ await page.locator('.residentPreview').getByText('افزایش بدهی',{exact:true}).first().click();
+ console.log('Read-only resident preview and filters passed');
  await page.getByText('ریز گردش مالی',{exact:true}).first().click();
  await page.locator('article.person').first().waitFor();
  assert.equal(await page.locator('select[aria-label="نوع رویداد"]').inputValue(),'گردش واحد');
