@@ -37,7 +37,7 @@ export class AuthService {
   }
 
   /** Accounts exist only through an invite (I-06): an unknown phone cannot request a code. */
-  async requestOtp(rawPhone: string, ip?: string): Promise<{ sent: true; ttlSeconds: number }> {
+  async requestOtp(rawPhone: string, ip?: string): Promise<{ sent: true; ttlSeconds: number; demo: boolean }> {
     const phone = this.normalizePhone(rawPhone);
     // checked before the phone lookup, so the limit also slows down probing which phones are registered
     if (ip) {
@@ -72,10 +72,10 @@ export class AuthService {
       data: { phone, codeHash: sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + OTP_TTL_MS), ip: ip ?? null },
     });
     await this.sms.sendOtp(phone, code);
-    return { sent: true, ttlSeconds: OTP_TTL_MS / 1000 };
+    return { sent: true, demo: fixed, ttlSeconds: OTP_TTL_MS / 1000 };
   }
 
-  async verifyOtp(rawPhone: string, code: string): Promise<{ token: string; user: SessionUser }> {
+  async verifyOtp(rawPhone: string, code: string, region?: string): Promise<{ token: string; user: SessionUser }> {
     const phone = this.normalizePhone(rawPhone);
     const ascii = code.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
     const otp = await this.prisma.otpCode.findFirst({
@@ -112,6 +112,13 @@ export class AuthService {
     const session: SessionUser = { id: user.id, phone: user.phone, displayName: user.displayName, locale: user.locale };
     // every session carries its own id (jti) so signing out can revoke exactly this token
     const token = await this.jwt.signAsync({ sub: user.id, phone: user.phone }, { jwtid: randomUUID() });
+    if (process.env.PLATFORM_ANALYTICS === 'true') {
+      const cutoff = new Date(Date.now() - 30 * 86400000);
+      await this.prisma.$transaction([
+        this.prisma.loginPoint.deleteMany({ where: { createdAt: { lt: cutoff } } }),
+        this.prisma.loginPoint.create({ data: { userId: user.id, region: region && /^\d{2}$/.test(region) ? region : null } }),
+      ]).catch(() => undefined);
+    }
     return { token, user: session };
   }
 
