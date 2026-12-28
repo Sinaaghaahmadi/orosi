@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { faDigits as faDigitsLocal, jalaliMonthLength, periodLabel, statementDueDate } from '../common/jalali.js';
 import { lockBuildingLedger } from '../common/locks.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -50,6 +51,7 @@ export class ChargesService {
   /** Calculate the exact unit shares without writing a period or journal entry. */
   private calculateMonthlyChargeShares(
     units: { id: string; number: string; areaM2: { toString(): string } }[],
+    buildingId: string,
     dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number },
   ) {
     const weights = units.map((u) => BigInt(Math.round(Number(u.areaM2) * 100)));
@@ -62,15 +64,16 @@ export class ChargesService {
     const next = dto.month === 12 ? { year: dto.year + 1, month: 1 } : { year: dto.year, month: dto.month + 1 };
     const appliedDueDay = Math.min(Math.max(1, dto.dueDay), jalaliMonthLength(next.year, next.month));
     const rows = units.map((u, i) => ({ unitId: u.id, number: u.number, operatingRial: operating[i], reserveRial: reserve, amountRial: operating[i] + reserve }));
+    const previewHash = createHash('sha256').update(JSON.stringify({ buildingId, year: dto.year, month: dto.month, operatingTotalRial: operatingTotal.toString(), reservePerUnitRial: reserve.toString(), dueDay: dto.dueDay, units: units.map((u) => ({ id: u.id, number: u.number, areaM2: u.areaM2.toString() })) })).digest('hex');
     return { dueDate, requestedDueDay: dto.dueDay, appliedDueDay, dueDayAdjusted: appliedDueDay !== dto.dueDay,
-      operatingTotalRial: operatingTotal, reserveTotalRial: reserve * BigInt(units.length), totalRial: operatingTotal + reserve * BigInt(units.length), rows };
+      operatingTotalRial: operatingTotal, reserveTotalRial: reserve * BigInt(units.length), totalRial: operatingTotal + reserve * BigInt(units.length), previewHash, rows };
   }
 
   /** A read-only preview: no period, statement, payment or journal row is created. */
   async previewMonthlyCharges(buildingId: string, dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number }) {
     const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
     if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
-    const calc = this.calculateMonthlyChargeShares(units, dto);
+    const calc = this.calculateMonthlyChargeShares(units, buildingId, dto);
     return { dueDate: calc.dueDate, requestedDueDay: calc.requestedDueDay, appliedDueDay: calc.appliedDueDay, dueDayAdjusted: calc.dueDayAdjusted,
       operatingTotalRial: calc.operatingTotalRial.toString(), reserveTotalRial: calc.reserveTotalRial.toString(), totalRial: calc.totalRial.toString(),
       units: calc.rows.map((u) => ({ unitId: u.unitId, number: u.number, operatingRial: u.operatingRial.toString(), reserveRial: u.reserveRial.toString(), amountRial: u.amountRial.toString() })) };
@@ -82,12 +85,13 @@ export class ChargesService {
    */
   async issueMonthlyCharges(
     buildingId: string,
-    dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number },
+    dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number; previewHash?: string },
     actorId: string,
   ) {
     const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
     if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
-    const calc = this.calculateMonthlyChargeShares(units, dto);
+    const calc = this.calculateMonthlyChargeShares(units, buildingId, dto);
+    if (dto.previewHash && dto.previewHash !== calc.previewHash) throw new ConflictException('اطلاعات واحدها یا مبالغ از زمان پیش‌نمایش تغییر کرده‌اند؛ پیش‌نمایش را دوباره بگیرید');
     const { dueDate } = calc;
 
     const results: { unitId: string; number: string; amountRial: string }[] = [];
