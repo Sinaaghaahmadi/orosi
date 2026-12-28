@@ -8,6 +8,8 @@ import { faDigits, monthName, periodLabel, toman } from '@/lib/format';
 import { asciiDigits, tomanToRial } from '@/lib/input';
 import { useSession } from '@/lib/session';
 
+interface ChargeUnit { unitId: string; number: string; operatingRial: string; reserveRial: string; amountRial: string }
+interface ChargePreview { dueDate: string; requestedDueDay: number; appliedDueDay: number; dueDayAdjusted: boolean; operatingTotalRial: string; reserveTotalRial: string; totalRial: string; units: ChargeUnit[] }
 interface IssueResult { periodId: string; dueDate: string; units: { unitId: string; number: string; amountRial: string }[] }
 
 /** MP-03 Issue the month's charge: operating total shared by area, reserve contribution equal per unit. Manager only. */
@@ -22,6 +24,7 @@ function IssueCharges() {
   const [operating, setOperating] = useState('');
   const [reserve, setReserve] = useState('0');
   const [dueDay, setDueDay] = useState('15');
+  const [preview, setPreview] = useState<ChargePreview | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +56,23 @@ function IssueCharges() {
   const valid = !!operatingRial && !!reserveRial && dayOk && !!target && (summary?.unitCount ?? 0) > 0;
   const nextMonth = target ? (target.month === 12 ? 1 : target.month + 1) : null;
 
-  const issue = async () => {
+  const chargeInput = () => ({ year: target!.year, month: target!.month, operatingTotalRial: operatingRial!, reservePerUnitRial: reserveRial!, dueDay: day });
+
+  const previewCharge = async () => {
     if (!buildingId || !target || !operatingRial || !reserveRial) return;
     setBusy(true); setError(null);
     try {
-      const r = await api<IssueResult>(`/buildings/${buildingId}/charges`, { json: { year: target.year, month: target.month, operatingTotalRial: operatingRial, reservePerUnitRial: reserveRial, dueDay: day } });
+      const r = await api<ChargePreview>(`/buildings/${buildingId}/charges/preview`, { json: chargeInput() });
+      setPreview(r); setConfirm(false);
+    } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); }
+    finally { setBusy(false); }
+  };
+
+  const issue = async () => {
+    if (!buildingId || !target || !operatingRial || !reserveRial || !preview) return;
+    setBusy(true); setError(null);
+    try {
+      const r = await api<IssueResult>(`/buildings/${buildingId}/charges`, { json: chargeInput() });
       setDone(r); setConfirm(false);
     } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); setConfirm(false); }
     finally { setBusy(false); }
@@ -88,30 +103,50 @@ function IssueCharges() {
             {summary.unitCount === 0 ? <div className="banner info">ساختمان هنوز واحدی ندارد. ابتدا از «واحدها و افراد» واحد اضافه کنید.</div> : null}
             <div className="field num">
               <label htmlFor="op">جمع هزینه‌های جاری این ماه (تومان)</label>
-              <input id="op" inputMode="numeric" value={operating} onChange={(e) => setOperating(e.target.value)} placeholder="مثلاً ۲۵۰۰۰۰۰۰۰" />
+              <input id="op" inputMode="numeric" value={operating} onChange={(e) => { setOperating(e.target.value); setPreview(null); setConfirm(false); }} placeholder="مثلاً ۲۵۰۰۰۰۰۰۰" />
               <span className="hint">به نسبت متراژ بین واحدها تقسیم می‌شود.{operatingRial ? ` ${toman(operatingRial)} تومان` : ''}</span>
             </div>
             <div className="field num">
               <label htmlFor="rs">سهم صندوق ذخیره برای هر واحد (تومان)</label>
-              <input id="rs" inputMode="numeric" value={reserve} onChange={(e) => setReserve(e.target.value)} />
+              <input id="rs" inputMode="numeric" value={reserve} onChange={(e) => { setReserve(e.target.value); setPreview(null); setConfirm(false); }} />
               <span className="hint">برای همه‌ی واحدها برابر است.{reserveTotal && reserveTotal !== '0' ? ` جمع: ${toman(reserveTotal)} تومان` : ''}</span>
             </div>
             <div className="field num">
               <label htmlFor="due">مهلت پرداخت: روز چندم {nextMonth ? monthName(nextMonth) : 'ماه بعد'}</label>
-              <input id="due" inputMode="numeric" value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
+              <input id="due" inputMode="numeric" value={dueDay} onChange={(e) => { setDueDay(e.target.value); setPreview(null); setConfirm(false); }} />
               <span className="hint">صورت‌حساب هنگام بستن ماه صادر می‌شود و تا پایان این روز در مهلت است.</span>
             </div>
             {operating && !operatingRial ? <div className="banner crit">مبلغ را به تومان و فقط با رقم وارد کنید.</div> : null}
             {!dayOk ? <div className="banner crit">روز مهلت باید عددی از ۱ تا ۳۱ باشد.</div> : null}
-            {!confirm ? (
-              <button className="btn" type="button" disabled={!valid} onClick={() => setConfirm(true)}>بررسی و صدور</button>
+            {!preview ? (
+              <button className="btn" type="button" disabled={!valid || busy} onClick={() => void previewCharge()}>{busy ? 'در حال محاسبه…' : 'پیش‌نمایش سهم واحدها'}</button>
             ) : (
-              <Card className="sunk">
-                <b>صدور شارژ {periodLabel(target.year, target.month)} برگشت‌پذیر نیست.</b>
-                <span className="lbl">برای هر واحد یک سند شارژ در دفتر ثبت می‌شود. اصلاح بعدی فقط با سند معکوس ممکن است و هر ماه فقط یک بار شارژ صادر می‌شود.</span>
-                <button className="btn sec" type="button" autoFocus onClick={() => setConfirm(false)}>انصراف</button>
-                <button className="btn" type="button" disabled={busy} onClick={() => void issue()}>{busy ? '…' : 'صدور شارژ'}</button>
-              </Card>
+              <>
+                <Card className="sunk">
+                  <span className="lbl cardh">پیش‌نمایش پیش از ثبت</span>
+                  <Row title="جمع هزینه جاری" trailing={<Amount rial={preview.operatingTotalRial} size="table" />} />
+                  <Row title="جمع صندوق ذخیره" trailing={<Amount rial={preview.reserveTotalRial} size="table" />} />
+                  <Row title="جمع کل قابل صدور" trailing={<Amount rial={preview.totalRial} size="table" />} />
+                  <span className="hint">مهلت پرداخت: روز {faDigits(preview.appliedDueDay)} ماه بعد</span>
+                  {preview.dueDayAdjusted ? <div className="banner info">روز درخواستی {faDigits(preview.requestedDueDay)} در ماه بعد وجود ندارد؛ مهلت به آخرین روز ماه ({faDigits(preview.appliedDueDay)}) منتقل می‌شود.</div> : null}
+                  <div className="list">
+                    {preview.units.map((u) => (
+                      <div key={u.unitId} className="item">
+                        <div className="grow"><b>واحد {faDigits(u.number)}</b><span className="hint">جاری: {toman(u.operatingRial)} · ذخیره: {toman(u.reserveRial)}</span></div>
+                        <Amount rial={u.amountRial} size="table" />
+                      </div>
+                    ))}
+                  </div>
+                  <button className="btn sec" type="button" onClick={() => { setPreview(null); setConfirm(false); }}>بازگشت و ویرایش</button>
+                  {!confirm ? <button className="btn" type="button" onClick={() => setConfirm(true)}>تأیید نهایی</button> : (
+                    <div className="banner warn" role="alert">
+                      <b>صدور شارژ برگشت‌ناپذیر است.</b>
+                      <span>مجموع و سهم تک‌تک واحدها را بررسی کرده‌اید؟ ثبت فقط پس از تأیید شما انجام می‌شود.</span>
+                      <button className="btn" type="button" disabled={busy} onClick={() => void issue()}>{busy ? 'در حال ثبت…' : 'صدور شارژ برای همه واحدها'}</button>
+                    </div>
+                  )}
+                </Card>
+              </>
             )}
           </Card>
         )}
