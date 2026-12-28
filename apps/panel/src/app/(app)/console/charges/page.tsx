@@ -74,7 +74,7 @@ function IssueCharges() {
     try {
       const r = await api<IssueResult>(`/buildings/${buildingId}/charges`, { json: { ...chargeInput(), previewHash: preview.previewHash } });
       setDone(r); setConfirm(false);
-    } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); setConfirm(false); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); setConfirm(false); setPreview(null); }
     finally { setBusy(false); }
   };
 
