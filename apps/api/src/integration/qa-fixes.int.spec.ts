@@ -68,6 +68,30 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
   const status = async (periodYear: number, periodMonth: number, unitId: string) =>
     (await prisma.statement.findFirstOrThrow({ where: { unitId, period: { year: periodYear, month: periodMonth } } })).status;
 
+  it('previews exact per-unit charge shares without writes and issues the same amounts only after confirmation', async () => {
+    const { b, u1, u2, manager } = await setup();
+    const input = { year: 1406, month: 6, operatingTotalRial: '10000000', reservePerUnitRial: '1000000', dueDay: 31 };
+    const preview = await charges.previewMonthlyCharges(b.id, input);
+    expect(preview).toMatchObject({
+      requestedDueDay: 31,
+      appliedDueDay: 30,
+      dueDayAdjusted: true,
+      operatingTotalRial: '10000000',
+      reserveTotalRial: '2000000',
+      totalRial: '12000000',
+    });
+    expect(preview.units.map((u) => [u.unitId, u.operatingRial, u.reserveRial, u.amountRial])).toEqual([
+      [u1.id, '5000000', '1000000', '6000000'],
+      [u2.id, '5000000', '1000000', '6000000'],
+    ]);
+    expect(await prisma.fiscalPeriod.count({ where: { buildingId: b.id } })).toBe(0);
+    expect(await prisma.journalEntry.count({ where: { buildingId: b.id } })).toBe(0);
+    expect(await prisma.statement.count({ where: { buildingId: b.id } })).toBe(0);
+
+    const issued = await charges.issueMonthlyCharges(b.id, input, manager.id);
+    expect(issued.units.map((u) => [u.unitId, u.amountRial])).toEqual(preview.units.map((u) => [u.unitId, u.amountRial]));
+  });
+
   it('a unit that paid its charge before the month closed gets a PAID statement (issue 1)', async () => {
     const { b, u1, u2, manager, accountant } = await setup();
     await charges.issueMonthlyCharges(b.id, charge(1406, 1), manager.id); // statement due 15 Ordibehesht 1406: in the future
