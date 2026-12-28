@@ -136,7 +136,7 @@ export class PlatformController {
     const line=(kind:string,at:Date,title:string,unit:string|null,actor:string|null,status:string,amount:string|null)=>({kind,at,title,unit,actor,status,amount});
     const [debts,statements,periods,plan]=await Promise.all([
       this.db.journalLine.groupBy({by:['unitId'],where:{account:'receivable',unit:where,entry:where},_sum:{debitRial:true,creditRial:true}}),
-      this.db.statement.findMany({where,select:{unitId:true,status:true,dueDate:true,amountRial:true,period:{select:{year:true,month:true}}}}),
+      this.db.statement.findMany({where,select:{id:true,unitId:true,status:true,dueDate:true,amountRial:true,period:{select:{year:true,month:true,publishedAt:true}}}}),
       this.db.fiscalPeriod.findMany({where,select:{year:true,month:true,status:true,closedAt:true},orderBy:[{year:'desc'},{month:'desc'}]}),
       this.db.platformPlan.findUnique({where})
     ]);
