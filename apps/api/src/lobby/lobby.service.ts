@@ -46,7 +46,7 @@ export class LobbyService {
     const today = tehranDate();
     const dayStart = new Date(new Date(`${today}T00:00:00Z`).getTime() - OFF);
     const [packages, visits, passes, log, units, notes, notices] = await Promise.all([
-      this.prisma.package.findMany({ where: { buildingId, status: 'WAITING' }, include: { unit: { select: { id: true, number: true, block: true } } }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.package.findMany({ where: { buildingId, status: 'WAITING' }, include: { unit: { select: { id: true, number: true, block: true } } }, orderBy: [{ perishable: 'desc' }, { createdAt: 'asc' }] }),
       this.prisma.visit.findMany({
         where: { buildingId, OR: [{ status: 'ASKING' }, { status: 'EXPECTED', expectedOn: today }, { status: 'ADMITTED', arrivedAt: { gte: dayStart } }, { status: { in: ['TURNED_AWAY', 'LEFT'] }, createdAt: { gte: dayStart } }] },
         include: { unit: { select: { id: true, number: true, block: true } } },
