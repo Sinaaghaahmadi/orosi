@@ -120,10 +120,10 @@ export class PlatformController {
       this.db.$queryRaw<Array<{id:string;fund:string;amount:string}>>`SELECT e."buildingId" AS id,l.fund::text AS fund,SUM(l."debitRial"-l."creditRial")::text AS amount FROM ${prefix}"JournalLine" l JOIN ${prefix}"JournalEntry" e ON e.id=l."entryId" WHERE l.account='bank' GROUP BY e."buildingId",l.fund`,
       this.db.loginPoint.findMany({where:{createdAt:{gte:since}},select:{userId:true,region:true,createdAt:true},orderBy:{createdAt:'desc'}}),
       this.db.auditEvent.groupBy({by:['buildingId','action'],where:{createdAt:{gte:since}},_count:true}),
-      this.db.pushDevice.count(),this.db.directoryContact.findMany(),this.db.platformPlan.findMany(),this.db.journalLine.findMany({where:{account:"bank",entry:{createdAt:{gte:since}}},select:{debitRial:true,creditRial:true,entry:{select:{createdAt:true,buildingId:true}}}})
-      ,this.db.serviceRequest.findMany({where:{OR:[{createdAt:{gte:since}},{status:{in:['RECEIVED','REVIEWING','ASSIGNED']}}]},select:{buildingId:true,createdAt:true,status:true,dueAt:true}}),
-      this.db.payment.findMany({where:{status:'PENDING'},select:{buildingId:true,createdAt:true,amountRial:true}}),
-      this.db.invite.findMany({where:{createdAt:{gte:since}},select:{buildingId:true,createdAt:true,usedAt:true}})
+      this.db.pushDevice.count(),this.db.directoryContact.findMany(),this.db.platformPlan.findMany(),this.db.journalLine.findMany({where:{account:"bank",entry:{createdAt:{gte:since}}},select:{debitRial:true,creditRial:true,entry:{select:{seq:true,memo:true,createdAt:true,buildingId:true}}}})
+      ,this.db.serviceRequest.findMany({where:{OR:[{createdAt:{gte:since}},{status:{in:['RECEIVED','REVIEWING','ASSIGNED']}}]},select:{id:true,title:true,number:true,body:true,unitId:true,requesterId:true,assigneeId:true,buildingId:true,createdAt:true,status:true,dueAt:true}}),
+      this.db.payment.findMany({where:{status:'PENDING'},select:{id:true,unitId:true,makerId:true,bankReference:true,paidOn:true,source:true,memo:true,receiptMime:true,buildingId:true,createdAt:true,amountRial:true}}),
+      this.db.invite.findMany({where:{createdAt:{gte:since}},select:{id:true,unitId:true,phone:true,displayName:true,role:true,expiresAt:true,invitedById:true,buildingId:true,createdAt:true,usedAt:true}})
     ]);
     const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
     return {username:(await identity(this.db)).username,plans,flows,requests,pending,invites,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
@@ -232,6 +232,22 @@ export class PlatformController {
     if(typeof b?.id!=='string'||!b.id)throw new BadRequestException();
     if(!qa&&process.env.FINANCE_V2!=='true')throw new HttpException('Not Found',404);
     return financeReport(this.db,b.id);
+  }
+  @Post('annotation')
+  async annotation(@Body() b:{id:string;buildingId:string;kind:string;previous:string|null;value:string}){
+    if(!b||![b.id,b.buildingId,b.value].every(v=>typeof v==='string'&&v.trim())||
+      !['payment','invite'].includes(b.kind)||b.value.length>100||
+      (b.previous!==null&&typeof b.previous!=='string'))throw new BadRequestException();
+    const where={id:b.id,buildingId:b.buildingId};
+    const value=b.value.trim();
+    return this.db.$transaction(async tx=>{
+      const result=b.kind==='payment'
+        ?await tx.payment.updateMany({where:{...where,status:'PENDING',memo:b.previous},data:{memo:value}})
+        :await tx.invite.updateMany({where:{...where,usedAt:null,expiresAt:{gt:new Date()},displayName:b.previous},data:{displayName:value}});
+      if(result.count!==1)throw new HttpException('وضعیت یا اطلاعات تغییر کرده است. صفحه را تازه کنید.',409);
+      await this.audit.record(tx,{buildingId:b.buildingId,targetType:b.kind,targetId:b.id,action:'platform.annotation',payload:{before:b.previous,after:value}});
+      return {ok:true};
+    });
   }
   @Post('support')
   async support(@Body() b:{buildingId:string;id:string;note:string;assignee:string;status:string;previous:string|null}){
