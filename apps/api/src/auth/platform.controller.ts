@@ -116,7 +116,7 @@ export class PlatformController {
     const since=new Date(start-30*86400000);
     const [buildings,people,balances,events,activity,devices,contacts,plans,flows,requests,pending,invites]=await Promise.all([
       this.db.building.findMany({select:{id:true,slug:true,name:true,createdAt:true,units:{select:{id:true,number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
-      this.db.user.findMany({select:{id:true,phone:true,displayName:true,lastSeenAt:true,createdAt:true,memberships:{select:{buildingId:true,role:true,unit:{select:{number:true}}}}},orderBy:{createdAt:'desc'}}),
+      this.db.user.findMany({select:{id:true,phone:true,displayName:true,lastSeenAt:true,createdAt:true,memberships:{select:{buildingId:true,role:true,unit:{select:{id:true,number:true}}}}},orderBy:{createdAt:'desc'}}),
       this.db.$queryRaw<Array<{id:string;fund:string;amount:string}>>`SELECT e."buildingId" AS id,l.fund::text AS fund,SUM(l."debitRial"-l."creditRial")::text AS amount FROM ${prefix}"JournalLine" l JOIN ${prefix}"JournalEntry" e ON e.id=l."entryId" WHERE l.account='bank' GROUP BY e."buildingId",l.fund`,
       this.db.loginPoint.findMany({where:{createdAt:{gte:since}},select:{userId:true,region:true,createdAt:true},orderBy:{createdAt:'desc'}}),
       this.db.auditEvent.groupBy({by:['buildingId','action'],where:{createdAt:{gte:since}},_count:true}),
@@ -127,6 +127,32 @@ export class PlatformController {
     ]);
     const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
     return {asOf:start,username:(await identity(this.db)).username,plans,flows,requests,pending,invites,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
+  }
+  @Get('pulse')
+  @Header('Cache-Control','private, no-store')
+  async pulse(){
+    const now=Date.now(),since=new Date(now-30*86400000);
+    const [audit,payments,requests,seen,bills,lines]=await Promise.all([
+      this.db.auditEvent.findMany({where:{buildingId:{not:null},createdAt:{gte:since}},select:{buildingId:true,createdAt:true,actorId:true,action:true,targetType:true,targetId:true}}),
+      this.db.payment.findMany({where:{OR:[{createdAt:{gte:since}},{decidedAt:{gte:since}},{status:'PENDING'}]},select:{id:true,buildingId:true,unitId:true,createdAt:true,makerId:true,checkerId:true,status:true,amountRial:true,decidedAt:true}}),
+      this.db.requestEvent.findMany({where:{createdAt:{gte:since}},select:{actorId:true,createdAt:true,kind:true,status:true,request:{select:{id:true,buildingId:true,unitId:true,number:true}}}}),
+      this.db.user.findMany({where:{lastSeenAt:{gte:since}},select:{id:true,lastSeenAt:true}}),
+      this.db.statement.findMany({where:{period:{publishedAt:{not:null}},dueDate:{lte:new Date(now)}},orderBy:{dueDate:'desc'},distinct:['unitId'],select:{unitId:true,dueDate:true,issuedAt:true,amountRial:true}}),
+      this.db.journalLine.findMany({where:{account:'receivable',unitId:{not:null}},select:{unitId:true,debitRial:true,creditRial:true,entry:{select:{createdAt:true}}}})
+    ]);
+    const deadlines=new Map(bills.map(x=>[x.unitId,x]));
+    const balances=new Map<string,bigint>();
+    for(const l of lines){
+      if(!l.unitId)continue;
+      const bill=deadlines.get(l.unitId);
+      if(!bill||l.entry.createdAt>bill.dueDate)continue;
+      balances.set(l.unitId,(balances.get(l.unitId)??BigInt(0))+BigInt(String(l.debitRial))-BigInt(String(l.creditRial)));
+    }
+    return {now,seen,bills:bills.filter(x=>x.issuedAt<=x.dueDate&&balances.has(x.unitId)).map(x=>({...x,balance:String(balances.get(x.unitId))})),events:[
+      ...audit.map(x=>({b:x.buildingId,u:x.targetType.toLowerCase()==='unit'?x.targetId:payments.find(p=>p.id===x.targetId)?.unitId,a:x.actorId,t:x.createdAt,s:x.action,id:x.targetId})),
+      ...requests.map(x=>({b:x.request.buildingId,u:x.request.unitId,a:x.actorId,t:x.createdAt,s:'درخواست '+x.request.number+' • '+x.kind,id:x.request.id})),
+      ...payments.flatMap(x=>[{b:x.buildingId,u:x.unitId,a:x.makerId,t:x.createdAt,s:'ثبت پرداخت',amount:String(x.amountRial),id:x.id},...(x.decidedAt?[{b:x.buildingId,u:x.unitId,a:x.checkerId,t:x.decidedAt,s:x.status==='POSTED'?'تأیید پرداخت':'رد پرداخت',amount:String(x.amountRial),id:x.id}]:[])])
+    ].sort((a,b)=>Number(b.t)-Number(a.t))};
   }
   @Post('journeys')
   @Header('Cache-Control','private, no-store')
