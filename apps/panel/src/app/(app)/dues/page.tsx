@@ -1,5 +1,6 @@
 'use client';
 import { DocStrip } from '@/components/Docs';
+import {ShareCalculator,PaymentEffect} from '@/components/ResidentPreview';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -27,7 +28,8 @@ import {UnitHistory,type HistoryData} from '@/components/UnitHistory';
 function Dues(){const {buildingId}=useSession();return <AccountPage key={buildingId}/>}
 function AccountPage() {
   const { buildingId, roles } = useSession();
-  const prefill = useSearchParams().get('amount');
+  const raw = useSearchParams().get('amount');
+  const prefill = raw && /^[1-9][0-9]{0,21}0$/.test(raw) ? raw : null;
   const [data, setData] = useState<DuesMine | null>(null);
   const [unitPick, setUnitPick] = useState('');
   const [open, setOpen] = useState(!!prefill);
@@ -77,7 +79,7 @@ function AccountPage() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
-        {data && data.units.length > 1 ? <div className="filters" role="group" aria-label="واحد">{data.units.map((u) => <button key={u.id} type="button" aria-pressed={u.id === unit?.id} onClick={() => setUnitPick(u.id)}>واحد {faDigits(u.number)}</button>)}</div> : null}
+        {data && data.units.length > 1 ? <div className="filters" role="group" aria-label="واحد">{data.units.map((u) => <button key={u.id} type="button" aria-pressed={u.id === unit?.id} disabled={busy} onClick={() => {if(unit?.id!==u.id){setUnitPick(u.id);setAmount('');setRef('');setReceipt(null);setDay(0);setOk(null);setError(null);setCert(null);setOpen(false)}}}>واحد {faDigits(u.number)}</button>)}</div> : null}
 
         {!data || !unit ? <Skeleton h={160} /> : (
           <Card className="royal">
@@ -88,11 +90,13 @@ function AccountPage() {
         )}
 
         {process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&unit&&data&&buildingId&&!open&&<UnitHistory key={unit.id} data={data as DuesMine & HistoryData} id={unit.id} building={buildingId}/>}
+        {unit && !open && process.env.NEXT_PUBLIC_FINANCE_V2==='true' && <ShareCalculator key={unit.id}/>}
         {open && unit ? (
           <Card className="sheet">
             <form className="form" onSubmit={(e) => { e.preventDefault(); report(); }}>
               <span className="lbl cardh">گزارش واریز</span>
               <div className="field num"><label htmlFor="amt">مبلغ (تومان)</label><input id="amt" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />{amountRial ? <span className="hint">{toman(amountRial)} تومان</span> : amount ? <span className="hint" style={{ color: 'var(--crit)' }}>فقط رقم، به تومان</span> : null}</div>
+              {amountRial && process.env.NEXT_PUBLIC_FINANCE_V2==='true' && <PaymentEffect owed={owed} value={amountRial}/>}
               <div className="field ltr"><label htmlFor="ref">شمارهٔ پیگیری یا ارجاع بانک</label><input id="ref" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={40} dir="ltr" /></div>
               <div className="field"><span>روز واریز</span>
                 <div className="filters" role="group" aria-label="روز">{[0, 1, 2, 3].map((d) => <button key={d} type="button" aria-pressed={day === d} onClick={() => setDay(d)}>{d === 0 ? 'امروز' : d === 1 ? 'دیروز' : `${faDigits(d)} روز پیش`}</button>)}</div>

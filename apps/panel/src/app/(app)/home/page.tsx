@@ -1,4 +1,5 @@
 'use client';
+import {LocalServices} from '@/components/ResidentPreview';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -114,6 +115,7 @@ export default function HomePage() {
           </Link>
         ) : null}
 
+        {unit && buildingId && process.env.NEXT_PUBLIC_FINANCE_V2==='true' && <LocalServices key={buildingId+unit.id}/>}
         {/* Building finance */}
         {summary ? (
           <Card>
