@@ -80,13 +80,15 @@ export class DuesService {
   async mine(buildingId: string, userId: string) {
     const units = await this.unitsOf(buildingId, userId);
     if (!units.length) return { units: [], payments: [], clearances: [] };
-    const [payments, unitRows, clearances] = await Promise.all([
+    const [payments, unitRows, clearances, ledger, bills] = await Promise.all([
       this.prisma.payment.findMany({ where: { unitId: { in: units } }, include: { unit: { select: { number: true } } }, omit: { receipt: true }, orderBy: { createdAt: 'desc' }, take: 40 }),
       this.prisma.unit.findMany({ where: { id: { in: units } }, select: { id: true, number: true } }),
       this.prisma.clearance.findMany({ where: { unitId: { in: units } }, include: { unit: { select: { number: true } } }, orderBy: { issuedAt: 'desc' }, take: 10 }),
+      this.prisma.journalLine.findMany({where:{unitId:{in:units},account:'receivable',entry:{buildingId}},select:{unitId:true,debitRial:true,creditRial:true,entry:{select:{seq:true,createdAt:true,kind:true}}},orderBy:{entry:{seq:'desc'}}}),
+      this.prisma.statement.findMany({where:{buildingId,unitId:{in:units},period:{publishedAt:{not:null}}},select:{id:true,unitId:true,status:true,dueDate:true,amountRial:true,period:{select:{year:true,month:true}}},orderBy:{dueDate:'desc'}}),
     ]);
     const withOwed = await Promise.all(unitRows.map(async (u) => ({ ...u, owedRial: rialToString(await this.owed(u.id)) })));
-    return { units: withOwed, payments: payments.map((p) => this.view(p)), clearances: clearances.map((c) => this.clearanceView(c)) };
+    return { units: withOwed, ledger, bills, payments: payments.map((p) => this.view(p)), clearances: clearances.map((c) => this.clearanceView(c)) };
   }
 
   async receipt(buildingId: string, paymentId: string, userId: string, roles: Role[]) {

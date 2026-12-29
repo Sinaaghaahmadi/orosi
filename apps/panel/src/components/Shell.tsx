@@ -98,13 +98,41 @@ function Bell() {
   );
 }
 
+function PushSettings(){
+  const path=usePathname();
+  const [label,setLabel]=useState('تنظیم اعلان مرورگر');
+  if(!path.endsWith('/inbox')) return null;
+  async function toggle(){
+    try{
+      if(!('PushManager' in window)||!('serviceWorker' in navigator)) return setLabel('پوش در این مرورگر در دسترس نیست');
+      const sw=await navigator.serviceWorker.getRegistration('/app/');
+      if(!sw) return setLabel('سرویس اعلان آماده نیست');
+      const sub=await sw.pushManager.getSubscription();
+      if(sub && window.confirm('اعلان‌های این مرورگر غیرفعال شوند؟')){
+        await api('/devices/register',{json:{endpoint:sub.endpoint,remove:true}});
+        await sub.unsubscribe();
+        return setLabel('فعال کردن اعلان مرورگر');
+      }
+      if(sub) return;
+      const {key}=await api<{key:string|null}>('/devices/key');
+      if(!key) return setLabel('کلید پوش روی سرور تنظیم نشده');
+      if(await Notification.requestPermission()!=='granted') return setLabel('مجوز اعلان داده نشد');
+      const device=await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+      try { await api('/devices/register',{json:{endpoint:device.endpoint}}); }
+      catch(err){await device.unsubscribe();throw err}
+      setLabel('اعلان فعال است • غیرفعال‌سازی');
+    }catch{setLabel('خطای اعلان • تلاش دوباره')}
+  }
+  return <button className="btn sec" onClick={toggle}>{label}</button>;
+}
+
 export function TopBar({ title, sub, back }: { title: string; sub?: string; back?: string }) {
   return (
-    <header className="topbar">
+    <><header className="topbar">
       {back ? <Link href={back} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <Mark className="mini" />}
       <div className="tt"><b>{title}</b>{sub ? <small>{sub}</small> : null}</div>
       <Bell />
       <Link href="/help" className="help" aria-label="راهنما"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><line x1="12" y1="17" x2="12" y2="17.01" /></svg></Link>
-    </header>
+    </header><PushSettings /></>
   );
 }

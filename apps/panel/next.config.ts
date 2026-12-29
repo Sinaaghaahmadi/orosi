@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  env:{NEXT_PUBLIC_FINANCE_V2:process.env.NEXT_PUBLIC_FINANCE_V2 ?? (process.env.VERCEL_ENV==='preview'||process.env.CI==='true'?'true':'false')},
   basePath: '/app',
   output: 'standalone',
   outputFileTracingRoot: path.join(import.meta.dirname, '../../'),
@@ -12,6 +13,9 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const api = process.env.API_ORIGIN?.replace(/\/$/, '');
     return api ? [{ source: '/api/:path*', destination: `${api}/api/:path*`, basePath: false }] : [];
+  },
+  async redirects(){
+    return ['inbox','statements','requests','booking','home'].map((page,i)=>({source:'/s/'+i,destination:'/'+page,permanent:false}));
   },
   async headers() {
     return [

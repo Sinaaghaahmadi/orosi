@@ -76,6 +76,9 @@ enum Role {
 }
 
 model Building {
+  city String?
+  latitude Float?
+  longitude Float?
   id          String   @id @default(cuid())
   slug        String   @unique
   name        String
@@ -150,6 +153,7 @@ model Unit {
 }
 
 model Membership {
+  guardDuty Boolean @default(false)
   id         String   @id @default(cuid())
   userId     String
   user       User     @relation(fields: [userId], references: [id])
@@ -1261,4 +1265,45 @@ model ImportJob {
   committedAt DateTime?
 
   @@index([buildingId, createdAt])
+}
+
+model PlatformAccess {
+  id String @id
+  scope String
+  expires DateTime
+  @@index([expires])
+}
+
+model LoginPoint {
+  id String @id @default(cuid())
+  userId String
+  region String?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+
+model PushDevice {
+  endpoint String @id
+  userId String
+  @@index([userId])
+}
+
+model DirectoryContact {
+  userId String @id
+  phone String
+}
+
+model PlatformPlan {
+  buildingId String @id
+  tier String
+  state String
+  until String?
+  revision Int @default(1)
+}
+
+model PlatformCredential {
+  id Int @id
+  username String
+  digest String
+  changedAt DateTime @updatedAt
 }

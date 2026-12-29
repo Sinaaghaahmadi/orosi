@@ -1,0 +1,134 @@
+.shell:has(.desk){max-width:1440px;overflow:visible}
+.desk{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;padding:26px;line-height:1.9}
+.desk aside,.desk .gate,.desk form{display:flex;flex-direction:column;gap:10px}
+.desk aside{align-self:start;position:sticky;top:18px}
+.desk h1,.desk h2,.desk strong{color:var(--gold2);font-family:var(--font-head);margin:12px 0}
+.desk h2{font-size:1.15rem}.desk strong{display:block;font-size:1.45rem}
+.desk .seal{width:46px;height:62px;color:var(--gold)}
+.desk .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin:18px 0}
+.desk button,.desk summary,.desk circle{cursor:pointer}
+.desk button:not(.btn),.desk input,.desk select{padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#101633;text-align:start}
+.desk button:hover,.desk button[aria-pressed=true]{border-color:var(--gold);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--gold)}
+.desk .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-block:12px}
+.desk progress,.desk label input,.desk .person{display:block;width:100%;margin:8px 0;accent-color:#29b3ac}
+.desk small{color:var(--text2)}.desk output{color:var(--gold2);display:block}
+.desk .heat{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin:24px 0}
+.desk .heat button{padding:0;height:26px;border-radius:3px}
+.desk.gate{display:grid;place-items:center;grid-template-columns:1fr;min-height:85vh}.desk form{width:min(400px,100%);padding:28px}
+.desk input,.desk select{max-width:100%}.desk section{min-width:0}
+@media(max-width:800px){.desk{grid-template-columns:100%;padding:14px;gap:10px}.desk aside{position:static;flex-direction:row;overflow:auto;white-space:nowrap}.desk aside h2,.desk aside svg{display:none}}
+
+.desk,.desk *{--font-head:var(--font-vazirmatn),Tahoma,sans-serif;font-family:var(--font-vazirmatn),Tahoma,sans-serif}
+.desk svg *{stroke-linecap:round;stroke-linejoin:round}
+.desk button,.desk circle,.desk svg{transition:transform .23s ease,border-color .2s,background .2s}
+.desk button:hover>svg{transform:translateY(-3px)}
+.desk button:focus-visible,.desk summary:focus-visible{outline:2px solid #68cfca;outline-offset:3px}
+.desk button:disabled{opacity:.52}
+.desk .buildingDesk form.tools{flex-direction:row;width:100%;padding:12px 0;align-items:end}
+.desk .tools label{display:grid;max-width:100%;font-size:.875rem;gap:4px}
+.desk .tools label input{width:158px}
+.desk .about button{display:inline-grid;place-items:center;min-height:28px;width:28px;border-radius:50%;font:italic 600 16px Georgia,serif;padding:0;text-align:center;color:#75d7d0}
+.desk .about [role=note]{display:block;color:var(--text2);font-size:.85rem;font-weight:400;padding:10px 0}
+.desk .stat>button{width:100%;border:0;background:transparent}
+.desk .stat .link{color:var(--gold2);font-size:.83rem;padding-block:4px}
+.desk .person summary b{display:inline-block;margin-inline-start:14px;color:#88dcd4}
+.desk .series{display:flex;height:150px;gap:3px;background:repeating-linear-gradient(#6583ae26 0 1px,transparent 1px 37px)}
+.desk .series button{flex:1;position:relative;padding:0;border:none;background:transparent}
+.desk .series button span{position:absolute;inset-inline:0;background:linear-gradient(#6bd8c8,#216985);border-radius:8px 8px 3px 3px}
+.desk .series button[aria-pressed=true] span,.desk .series button:hover span{background:var(--gold2)}
+.desk .ends{display:flex;justify-content:space-between}
+.desk .card{min-width:0;overflow-wrap:anywhere}
+.desk .tools input{min-width:0}
+.desk .card:has(>summary){padding:15px}
+@media(prefers-reduced-motion:reduce){.desk *{transition:none!important;transform:none!important}}
+
+.desk .summaryBand{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;padding:22px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(115deg,#113e4c,#151a3c)}
+.desk .summaryBand strong{margin:4px 0;color:#9be0d9}
+.desk .metricGroup{margin:24px 0;border-top:1px solid var(--line)}
+.desk .metricGroup h2:before{content:"";display:inline-block;width:10px;height:10px;border-radius:4px;background:var(--gold2);margin-left:10px;transform:rotate(45deg)}
+.desk .metricGroup:nth-of-type(even) h2:before{background:#75d7d0}
+
+.desk .residentPreview{width:min(100%,410px);margin:18px auto;border:1px solid var(--gold);background:var(--bg);border-radius:26px;padding:14px;display:grid;gap:12px}
+.desk .residentPreview .filters{display:flex;flex-wrap:wrap}
+.desk .residentPreview .filters button{font-size:.77rem;padding:5px}
+.desk .residentPreview form{width:100%;padding:0}
+
+.desk .channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin:22px 0}
+.desk .channels button,.desk .routeHead,.desk .journey summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.desk .channels button{border-radius:16px;min-height:60px;background:#193747;color:#d9eeed}
+.desk .channels button[aria-pressed=true]{background:#9be0d9;color:#102637}
+.desk .channels b,.desk .journey .badge,.desk .journey .attention{padding:3px 12px;border-radius:20px;background:#548d9233}
+.desk .journey{background:linear-gradient(120deg,#14243d,#103641);color:#edf7f6;margin:12px 0;padding:16px 20px;border-radius:20px;border:1px solid #74999945;overflow-wrap:anywhere}
+.desk .journey[open]{border-color:#85cdc7}
+.desk .journey summary>span:first-child{flex:1 1 200px}
+.desk .journey b,.desk .journey small{display:block}
+.desk .journey small{color:#b4d2d7}
+.desk .journey .attention{color:#ffdc94;background:#f8bc4e18}
+.desk .journey summary:after{content:'＋';color:#9be0d9}
+.desk .journey[open] summary:after{content:'−'}
+.desk .journey ol{list-style:none;padding-inline-start:20px;border-inline-start:2px solid #518888;margin-inline-start:8px}
+.desk .journey li{position:relative;padding-bottom:15px}
+.desk .journey li:before{content:'';position:absolute;inset-inline-start:-26px;top:8px;border-radius:50%;width:10px;height:10px;background:#91ded1}
+.desk .journey li p{white-space:pre-wrap;background:#ffffff0d;padding:12px;border-radius:12px;margin:6px 0}
+.desk .compose{width:100%;padding:12px 0}
+.desk .compose textarea{display:block;margin:10px 0;width:100%;font:inherit;background:#152a40;color:#fff;border:1px solid #598285;padding:12px;border-radius:14px;box-sizing:border-box}
+
+/* The same façade is used on the directory and the building page. */
+.desk,.desk *,.desk *::before,.desk *::after{font-family:var(--font-vazirmatn,Vazirmatn),sans-serif!important}
+.desk .team .identity{display:flex;align-items:center;gap:8px;border-radius:17px;padding:7px 10px;flex:1 1 132px;max-width:100%;line-height:1.6}
+.desk .identity svg{flex-shrink:0}
+.desk .roleRail button,.desk .billKeys button{padding:5px 10px;font-size:.83rem;border-radius:24px}
+.desk .team small{display:block}
+.desk .team .dossier{background:#0e2439;padding:16px;margin-block:12px;overflow-wrap:anywhere}
+.desk .dossier h3{color:#90dccc;font-size:1rem;margin:16px 0 6px}
+.desk .dossier details,.desk .unitBills details{border-top:1px solid #6994984d;padding:10px 4px}
+.desk .dossier summary,.desk .unitBills summary{color:#abe3d9}
+.desk .unitFocus{margin:16px 0;border:1px solid #7cbbae;overflow-wrap:anywhere}
+.desk .elevation{margin:12px 0;min-width:0}
+.desk .billKeys{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.desk .billKeys button{font-size:.75rem}
+.desk .full .billKeys button{font-size:.9rem;padding:8px 13px}
+.desk .windows{display:flex;align-items:flex-end;max-height:348px;overflow:auto;gap:14px;padding:22px 12px 12px;background:radial-gradient(circle at 13% 12%,#edcf8755 0 12px,#f8d58a0d 13px 42px,transparent 43px),linear-gradient(165deg,#14344a,#17425a 63%,#2b605e);border-radius:18px;box-shadow:inset 0 -10px #122839}
+.desk .windows:has(.storey:nth-child(6)){align-items:flex-start}
+.desk .tower{flex:auto;min-width:max-content;position:relative;padding:0 8px;background:linear-gradient(90deg,#1a3045,#294658 48%,#1b3249);border:1px solid #a79b78;border-bottom:0;border-radius:7px 7px 0 0;box-shadow:6px 3px 0 #0b2139}
+.desk .tower:before{content:"";position:absolute;top:-10px;right:26%;width:48%;height:8px;background:#224356;border:1px solid #b9a673;border-bottom:0;border-radius:5px 5px 0 0}
+.desk .tower header{background:#162c40;color:#ffe3aa;font-size:.78rem;text-align:center;position:sticky;top:0;z-index:2;margin:0 -10px;padding:5px 10px;border-block:2px solid #997e54;border-radius:4px}
+.desk .storey{display:flex;gap:5px;align-items:center;justify-content:center;padding:6px 3px;border-bottom:3px double #66818c}
+.desk .storey small{min-width:22px;text-align:center;position:sticky;right:0;background:#223748;border-radius:6px;z-index:1;color:#efdbb4}
+.desk .storey button{position:relative;background:#0c2033;padding:3px 4px;min-width:34px;text-align:center;border-radius:16px 16px 4px 4px;font-size:.68rem;box-shadow:0 2px 0 #8e957f}
+.desk .storey button:disabled{opacity:.17;cursor:default}
+.desk .storey svg{display:block;width:20px;margin:auto;filter:drop-shadow(0 0 4px currentColor)}
+.desk .storey i{background:#7fcdff;position:absolute;right:0;top:0;width:9px;height:9px;border-radius:100%;box-shadow:0 0 7px #42acff;animation:orosiPulse 2s ease-in-out infinite alternate}
+@keyframes orosiPulse{to{box-shadow:0 0 0 4px #42acff66}}
+.desk .tower footer{display:flex;justify-content:center;gap:3px;padding-top:6px}
+.desk .tower footer span{background:linear-gradient(#7fc7bc,#15475a);width:14px;height:18px;border:1px solid #cfab68;border-radius:12px 12px 0 0}
+.desk .full .windows{max-height:72vh;padding:32px 22px 16px;gap:24px;align-items:flex-start}
+.desk .full .storey button{font-size:.88rem;min-width:56px;padding:5px 6px}
+.desk .full .storey svg{width:32px}
+.desk .full .storey{gap:10px;padding:9px 6px}
+.desk .full .tower header{font-size:1rem}
+.desk .atlasGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,28%);gap:16px}
+.desk .geoScroll{max-height:68vh;overflow:auto;overscroll-behavior:contain;border-radius:20px;background:#0b2035;position:relative;border:1px solid #688c9370}
+.desk .geoLayer{min-width:100%}
+.desk .geoLayer .pin{position:absolute;transform:translate(-50%,-15%);border-radius:50%;padding:0;width:24px;height:24px;line-height:22px;text-align:center;color:#112537;background:#f8cc7a;border:2px solid #ffedc7;box-shadow:0 0 0 6px #f8cc7a33;z-index:1}
+.desk .pin[aria-pressed=true],.desk .pin:hover{background:#65e6cb;box-shadow:0 0 0 8px #76eed242;color:#0c3142;z-index:2}
+.desk .places{max-height:68vh;overflow:auto;display:flex;gap:9px;flex-direction:column}
+.desk .places form{width:100%;padding:8px 0}
+.desk .places .card{padding:14px}
+.desk .places .card strong{font-size:1.1rem}
+.desk .places>*{flex-shrink:0}
+@media(max-width:840px){.desk .atlasGrid{grid-template-columns:minmax(0,1fr)}.desk .places{max-height:none}.desk .geoScroll{max-height:54vh}.desk .team .identity{flex-basis:115px}.desk .full .windows{padding:25px 8px 10px}}
+@media(prefers-reduced-motion:reduce){.desk .storey i{animation:none}}
+
+/* A single hit target for the whole portrait. Operational controls live inside. */
+.desk .buildingDirectory{grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:22px}
+.desk .buildingDirectory .buildingLink{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:0 0 18px;border:1px solid #47718080;background:linear-gradient(#142d42,#0c2034);border-radius:22px;overflow:hidden;text-align:center;color:#e3f0ec;box-shadow:0 9px 22px #060f201e}
+.desk .buildingLink>svg{width:100%;display:block;background:#102037;height:auto;transform-origin:50% 90%}
+.desk .buildingLink:hover>svg{transform:scale(1.025)}
+.desk .buildingDirectory .buildingLink:hover,.desk .buildingDirectory .buildingLink:focus-visible{border-color:#ebc684;box-shadow:0 8px 28px #0c1a3677}
+.desk .buildingLink strong{margin:14px 12px 12px;line-height:1.6;font-size:1.18rem;color:#fff0ce;overflow-wrap:anywhere}
+.desk .buildingNumbers{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:auto;font-size:.88rem;line-height:1.6;row-gap:7px}
+.desk .buildingNumbers span{padding-inline:10px;white-space:nowrap}
+.desk .buildingNumbers span+span{border-inline-start:1px solid #8199a660}
+.desk .reservationSlot{font-size:.9rem;color:#ace2da}
+@media(prefers-reduced-motion:reduce){.desk .buildingLink:hover>svg{transform:none}}

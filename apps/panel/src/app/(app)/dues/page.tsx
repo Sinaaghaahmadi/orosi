@@ -23,7 +23,9 @@ export default function DuesPage() {
   return <Suspense fallback={null}><Dues /></Suspense>;
 }
 
-function Dues() {
+import {UnitHistory,type HistoryData} from '@/components/UnitHistory';
+function Dues(){const {buildingId}=useSession();return <AccountPage key={buildingId}/>}
+function AccountPage() {
   const { buildingId, roles } = useSession();
   const prefill = useSearchParams().get('amount');
   const [data, setData] = useState<DuesMine | null>(null);
@@ -85,6 +87,7 @@ function Dues() {
           </Card>
         )}
 
+        {process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&unit&&data&&buildingId&&!open&&<UnitHistory key={unit.id} data={data as DuesMine & HistoryData} id={unit.id} building={buildingId}/>}
         {open && unit ? (
           <Card className="sheet">
             <form className="form" onSubmit={(e) => { e.preventDefault(); report(); }}>

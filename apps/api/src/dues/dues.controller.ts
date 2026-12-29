@@ -1,3 +1,7 @@
+import {financeReport} from './report.js';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { compareRows, type BankRow } from './reconcile.js';
 import { Body, Controller, Get, Param, Post, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -33,7 +37,22 @@ class ClearanceDto {
 @ApiTags('dues')
 @Controller()
 export class DuesController {
-  constructor(private readonly dues: DuesService) {}
+  constructor(private readonly dues: DuesService,private readonly db:PrismaService) {}
+  @Get('buildings/:buildingId/dues/finance')
+  @Roles('MANAGER','ACCOUNTANT','BOARD')
+  finance(@Param('buildingId') buildingId:string){
+    if(process.env.VERCEL_ENV!=='preview'&&process.env.CI!=='true'&&process.env.FINANCE_V2!=='true')throw new NotFoundException();
+    return financeReport(this.db,buildingId)
+  }
+  @Post('buildings/:buildingId/dues/compare')
+  @Roles('MANAGER','ACCOUNTANT')
+  async compare(@Param('buildingId') buildingId:string,@Body() dto:{rows:BankRow[]}){
+    if(process.env.VERCEL_ENV!=='preview'&&process.env.CI!=='true'&&process.env.FINANCE_V2!=='true')throw new NotFoundException();
+    if(!Array.isArray(dto?.rows)||!dto.rows.length||dto.rows.length>1000||dto.rows.some(r=>typeof r?.reference!=='string'||r.reference.length>80||typeof r.rial!=='string'||!/^([1-9][0-9]{0,23})$/.test(r.rial)))throw new BadRequestException('فایل باید حداکثر ۱۰۰۰ ردیف با مبلغ صحیح مثبت به ریال داشته باشد');
+    const rows=dto.rows.map(r=>({reference:r.reference.trim(),rial:r.rial}));
+    const matches=await this.db.payment.findMany({where:{buildingId,bankReference:{in:rows.map(r=>r.reference)}},select:{id:true,bankReference:true,amountRial:true,status:true,entry:{select:{reversedBy:{select:{id:true}}}}}});
+    return compareRows(rows,matches);
+  }
 
   @Post('buildings/:buildingId/dues/report')
   report(@Param('buildingId') b: string, @Body() dto: ReportDto, @CurrentUser() u: SessionUser) {

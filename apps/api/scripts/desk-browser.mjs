@@ -1,0 +1,329 @@
+// Runs against disposable CI PostgreSQL and locally built Next and Nest processes only.
+import pg from 'pg';
+import {spawn,execFileSync} from 'node:child_process';
+import {randomBytes,scryptSync} from 'node:crypto';
+import {strict as assert} from 'node:assert';
+import {createRequire} from 'node:module';
+if(!process.env.CI||new URL(process.env.DATABASE_URL).hostname!=='localhost')throw Error('Requires disposable local CI');
+const {chromium}=createRequire(process.env.RUNNER_TEMP+'/ui/package.json')('playwright-core');
+const user=randomBytes(16).toString('hex'),password=randomBytes(24).toString('hex');
+const env={...process.env,FINANCE_V2:'true',PLATFORM_ANALYTICS:'true',DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
+for(const script of ['prisma/seed.ts','prisma/seed-samples.ts'])execFileSync('pnpm',['exec','tsx',script],{stdio:'inherit',env});
+const api=spawn('node',['dist/main.js'],{env,stdio:'inherit'});
+const panel=spawn('pnpm',['--filter','panel','exec','next','start','-p','3002'],{env,stdio:'inherit'});
+let browser;
+try{
+ for(const url of ['http://localhost:3001/api/health','http://localhost:3002/app/platform']){
+   for(let i=0;i<60;i++){
+     if(await fetch(url).then(r=>r.ok).catch(()=>false))break;
+     if(i===59)throw Error('CI server unavailable '+url);
+     await new Promise(resolve=>setTimeout(resolve,500));
+   }
+ }
+ browser=await chromium.launch({channel:'chrome',headless:true});
+ const db=new pg.Client({connectionString:process.env.DATABASE_URL});
+ await db.connect();
+ const {rows}=await db.query(`SELECT b.id,b.slug,u.phone,array_agg(DISTINCT m.role::text) as roles FROM "Membership" m JOIN "Building" b ON b.id=m."buildingId" JOIN "User" u ON u.id=m."userId" WHERE b.slug LIKE 'demo-%' OR b.slug='example-tower' GROUP BY b.id,u.phone ORDER BY b.slug,count(*)`);
+ const fixture=await db.query(`INSERT INTO "Visit" ("id","buildingId","unitId","name","status","createdById","askedAt","answeredAt","answer","answerNote","answeredBy")
+ SELECT 'ci-journey',b.id,m."unitId",'CI private guest','TURNED_AWAY',m."userId",now(),now(),'DECLINE','لطفاً مهمان وارد نشود',m."userId"
+ FROM "Membership" m JOIN "Building" b ON b.id=m."buildingId" WHERE b.slug='demo-emarat-almas' AND m."unitId" IS NOT NULL LIMIT 1 RETURNING "unitId"`);
+ assert.equal(fixture.rowCount,1);
+ await db.end();
+ const sessions=new Map();
+ const tested=new Set(),problems=[];
+ let count=0;
+ for(const row of rows){
+   const uncovered=row.roles.filter(role=>!tested.has(row.id+role));
+   if(!uncovered.length)continue;
+   const session=sessions.get(row.phone)??await browser.newContext({baseURL:'http://localhost:3001/api/'});
+   const req=session.request;
+   try{
+     const check=async(path,allowed=true)=>{
+       const res=await req.get(path);
+       if(allowed?!res.ok():![401,403].includes(res.status()))problems.push([row.slug,row.roles,path.split('/').slice(2).join('/'),res.status(),allowed]);
+       count++;
+     };
+     const phone=row.phone;
+     if(!sessions.has(phone)){
+     const begin=await req.post('auth/otp/request',{data:{phone}});
+     if(!begin.ok())throw Error('OTP request '+begin.status());
+     const verify=await req.post('auth/otp/verify',{data:{phone,code:env.OTP_DEV_CODE}});
+     if(!verify.ok())throw Error('OTP confirmation '+verify.status());
+     sessions.set(phone,session);
+     }
+     const permit=(...rs)=>row.roles.some(x=>x==='ADMIN'||rs.includes(x));
+     const root='buildings/'+row.id;
+     await check('auth/me');
+     for(const suffix of ['','/periods','/inbox','/inbox/count','/requests'])await check(root+suffix);
+     for(const suffix of ['/units','/lights','/dues/debtors'])await check(root+suffix,permit('MANAGER','ACCOUNTANT','BOARD'));
+     await check(root+'/lobby/desk',permit('LOBBY','STAFF','MANAGER','BOARD'));
+     await check(root+'/requests/stats',permit('MANAGER','BOARD','STAFF','TECHNICIAN','ACCOUNTANT'));
+     for(const suffix of ['/facilities','/polls','/contracts','/expenses','/funds','/ledger'])await check(root+suffix);
+     for(const suffix of ['/keys/desk','/renovations'])await check(root+suffix,permit('LOBBY','STAFF','MANAGER','BOARD'));
+     await check(root+'/contracts/summary',permit('MANAGER','ACCOUNTANT','BOARD'));
+     await check(root+'/payments',permit('MANAGER','ACCOUNTANT'));
+     await check(root+'/imports',permit('MANAGER'));
+     await check('platform/overview',false);
+     await check(root+'/dues/finance',permit('MANAGER','ACCOUNTANT','BOARD'));
+     const comparison=await req.post(root+'/dues/compare',{data:{rows:[{reference:'',rial:'150'}]}});
+     assert.equal(comparison.status(),permit('MANAGER','ACCOUNTANT')?201:403);
+     count++;
+     if(row.roles.some(role=>['OWNER','TENANT','PROXY'].includes(role))){
+       const mine=await (await req.get(root+'/dues/mine')).json();
+       assert(mine.units.length);
+       for(const entry of [...mine.ledger,...mine.bills])assert(mine.units.some(u=>u.id===entry.unitId));
+       for(const u of mine.units)assert.equal(mine.ledger.filter(l=>l.unitId===u.id).reduce((n,l)=>n+BigInt(l.debitRial)-BigInt(l.creditRial),0n),BigInt(u.owedRial));
+       assert(!JSON.stringify(mine.ledger).includes('bankReference'));
+       if(row.roles.includes('OWNER')&&mine.bills.length){
+         if(row.slug==='demo-emarat-almas'){
+           const resident=await session.newPage();
+           await resident.setViewportSize({width:390,height:844});
+           await resident.goto('http://localhost:3002/app/dues');
+           await resident.getByText('اعتراض به صورت‌حساب',{exact:true}).click({timeout:12000});
+           await resident.locator('textarea[name=body]').fill('درخواست بررسی ریز مبالغ در آزمون');
+           await resident.getByRole('button',{name:'ثبت اعتراض',exact:true}).click();
+           await resident.locator('output').filter({hasText:'شماره پیگیری'}).waitFor({timeout:10000});
+           console.log('Resident mobile objection receipt passed');
+           await resident.close();
+         }
+         const bill=mine.bills[0];
+         const response=await req.post(root+'/requests',{data:{kind:'OTHER',category:'other',scope:'UNIT',unitId:bill.unitId,title:'اعتراض مالی آزمایشی',body:'شناسه صورت‌حساب '+bill.id}});
+         assert(response.ok(),'objection '+response.status());
+         const {request}=await response.json();
+         assert(request.number&&request.dueAt);
+         console.log('Resident account verified and objection tracked',row.slug);
+       }
+     }
+
+     uncovered.forEach(role=>tested.add(row.id+role));
+   }catch(e){problems.push([row.slug,row.roles,e.message.slice(0,70)])}
+ }
+ for(const session of sessions.values()){
+   const req=session.request;
+   assert((await req.post('auth/logout')).ok());
+   assert.equal((await req.get('auth/me')).status(),401);
+   count++;
+   await session.close();
+ }
+ console.log('Desk UI: seeded building-role pairs',tested.size,'endpoint assertions',count,'differences',JSON.stringify(problems.slice(0,20)));
+ const expected=new Set(rows.flatMap(r=>r.roles.map(role=>r.id+role))).size;
+ assert.equal(new Set(rows.map(r=>r.id)).size,5);
+ 
+ const page=await browser.newPage({viewport:{width:1366,height:900}});
+ const errors=[];
+ page.on('pageerror',err=>{errors.push(err.message);console.log('UI failure',err.message.slice(0,125))});
+ page.setDefaultTimeout(12000);
+ await page.goto('http://localhost:3002/app/platform');
+ const button=name=>page.getByRole('button',{name,exact:true});
+ await page.locator('[name=username]').fill(user);
+ await page.locator('[name=password]').fill(password);
+ await button('ورود به داشبورد').click();
+ await button('نمای کلی').waitFor();
+ const checkQueues=async()=>{
+   const buttons=page.locator('.summaryBand button');
+   assert.equal(await buttons.count(),4);
+   for(const b of await buttons.all()){
+     await b.click();await page.locator('.drill').waitFor();
+     await b.click();assert.equal(await page.locator('.drill').count(),0);
+   }
+ };
+ await checkQueues();
+ const paymentQueue=page.locator('.summaryBand button').first();
+ await paymentQueue.click();
+ const payment=page.locator('.drill details').first();
+ if(await payment.count()){
+   await payment.locator('summary').click();
+   const memo='CI verification '+randomBytes(4).toString('hex');
+   page.once('dialog',async prompt=>{
+     page.once('dialog',confirm=>confirm.accept());
+     await prompt.accept(memo);
+   });
+   await payment.getByText('ویرایش توضیحات پرداخت').click();
+   await page.locator('.drill').getByText(memo,{exact:false}).waitFor({state:'attached'});
+   console.log('Confirmed payment memo persisted in CI');
+ }
+ await paymentQueue.click();
+ for(const card of await page.locator('.stat > button[aria-pressed]').all()){
+   console.log('Desk UI: chart',await card.innerText());await card.click();await page.locator('.plot').waitFor();await page.locator('.plot .series button').last().click();await page.locator('.plot .drill').waitFor();await button('بستن نمودار').click();
+ }
+ console.log('Desk UI: login and chart toggles passed');
+ assert.equal(await page.locator('.stat > button[aria-pressed]').count(),10);
+ await button('نقشه ساختمان‌ها').click();
+ const pins=page.locator('.atlas .pin');
+ await pins.first().waitFor();
+ assert.equal(await pins.count(),5);
+ await button('بزرگ‌نمایی').click();
+ await page.locator('.geoLayer[style*="200%"]').waitFor();
+ await pins.first().click();
+ await button('ثبت موقعیت').click();
+ await page.locator('.places input[list]').fill('شیراز');
+ page.once('dialog',d=>d.accept());
+ await button('ثبت روی نقشه').click();
+ await page.getByText('موقعیت ثبت شد',{exact:true}).waitFor();
+ await button('ورود به ساختمان').click();
+ await page.locator('.full .storey button').first().waitFor();
+ console.log('Iran pins, zoom, city save and navigation passed');
+ await button('نبض ارسی').click();
+ await page.locator('.trace').first().waitFor();
+ await button('نمای ساختمان‌ها').click();
+ await page.locator('.floor button').first().waitFor();
+ await button('بدون بدهی در سررسید').click();
+ await button('همه واحدها').click();
+ await page.locator('.floor button').first().click();
+ await page.locator('.journeys').waitFor();
+ console.log('Pulse floor drilldown passed');
+ await button('ساختمان‌ها').click();
+ const directory=page.locator('.buildingDirectory');
+ const portrait=directory.locator('.buildingLink').filter({hasText:'الماس'});
+ await portrait.waitFor();
+ assert.equal(await directory.locator('.windows, .team, .billKeys, progress').count(),0);
+ assert.equal(await portrait.locator('svg').count(),1);
+ assert.deepEqual(await portrait.locator('.buildingNumbers span').allTextContents(),['۳ بلوک','۱۸ تا ۲۰ طبقه','۵۰۰ واحد']);
+ await portrait.click();
+ const leaders=page.locator('.buildingDesk .team .identity');
+ await leaders.first().click();
+ await page.locator('.buildingDesk .team a[href^="tel:"]').first().waitFor();
+ const windowUnit=page.locator('.windows button').first();
+ const number=await windowUnit.innerText();
+ await windowUnit.click();
+ await page.locator('.unitFocus strong').first().waitFor();
+ assert((await page.locator('.unitFocus').innerText()).includes(number.trim()));
+ await button('همه ساختمان‌ها').click();
+ console.log('Profile and unit window drilldown passed');
+ await page.locator('.tiles .buildingLink').filter({hasText:'Platform QA'}).first().click();
+ await checkQueues();
+ await button('وضعیت مالی').click();
+ await button('تراز آزمایشی، مطالبات و سناریوی نقدینگی').click();
+ await page.getByText('سناریوی نقدینگی • ۳۰ روز آینده').click();
+ await page.locator('input[type=range]').fill('90');
+ await page.getByText('مانده فرضی',{exact:false}).first().waitFor();
+ await page.getByText('طلب از واحدها',{exact:false}).first().waitFor();
+ await button('رویدادها').click();
+ await page.getByText('ویرایش واحد',{exact:false}).first().waitFor();
+ await button('عضویت').click();
+ await page.locator('select[name=tier]').waitFor();
+ await button('واحدها').click();
+ const unit=page.locator('details').filter({hasText:'واحد 201'}).first();
+ await unit.locator('summary').click();
+ await unit.locator('input[name=areaM2]').fill('۱۲۱٫۵');
+ page.once('dialog',d=>d.accept());
+ await unit.getByText('ذخیره مشخصات').click();
+ await page.getByText('تغییر ثبت شد',{exact:false}).waitFor();
+ await page.setViewportSize({width:390,height:844});
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ await button('همه ساختمان‌ها').click();
+ await page.locator('.tiles .buildingLink').filter({hasText:'الماس'}).first().click();
+ const large=page.locator('.elevation.full');
+ await large.locator('.storey button').first().waitFor();
+ const roleFilter=page.locator('.roleRail button').filter({hasText:'لابی'});
+ await roleFilter.click();
+ await page.locator('.buildingDesk .team .identity').first().click();
+ await page.locator('.dossier').getByText('آخرین اقدامات این حساب در ساختمان').waitFor();
+ page.once('dialog',d=>d.accept());
+ await button('تعیین عنوان حراست').click();
+ await page.locator('.roleRail button').filter({hasText:'حراست • ۱'}).waitFor();
+ await large.locator('.billKeys button').filter({hasText:'پرداخت شده'}).click();
+ await large.locator('.storey button:enabled').first().click();
+ await page.locator('.unitBills details').first().waitFor();
+ await page.locator('.unitBills summary').first().click();
+ await button('نمای ساختمان').click();
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ console.log('Mobile payment drilldown, building team and security designation passed');
+ await button('مسیر فعالیت‌ها').click();
+ const journeys=page.locator('.journeys');
+ await journeys.locator('select[aria-label="محدوده فعالیت"]').selectOption(fixture.rows[0].unitId);
+ const visit=journeys.locator('.journey').filter({hasText:'لطفاً مهمان وارد نشود'}).first();
+ await visit.locator('summary').click();
+ await visit.getByText('لطفاً مهمان وارد نشود').waitFor();
+ assert((await visit.innerText()).includes('اجازه ورود ندهید'));
+ assert(!(await visit.innerText()).includes('CI private guest'));
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ console.log('Unit lobby decline timeline verified');
+ await journeys.locator('select[aria-label="محدوده فعالیت"]').selectOption('');
+ await journeys.locator('.channels button').filter({hasText:'رزرو'}).click();
+ const space=journeys.getByLabel('فضای رزروشده');
+ await space.selectOption({label:'سالن اجتماعات اصلی'});
+ const titles=journeys.locator('.journey summary b');
+ await titles.first().waitFor();
+ assert((await titles.allTextContents()).every(t=>t==='رزرو سالن اجتماعات اصلی'));
+ await journeys.locator('.reservationSlot').first().waitFor();
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ console.log('Compact Almas portrait, precise facility and reservation time verified');
+ await button('واحدها').click();
+ const openCases=page.locator('.summaryBand button').nth(1);
+ await openCases.click();
+ const drill=page.locator('.drill');
+ await drill.locator('input[type=search]').fill('اعتراض مالی آزمایشی');
+ await drill.locator('summary').first().click();
+ const action=drill.locator('form').first();
+ await action.locator('[name=note]').fill('بررسی لغو پیگیری آزمایشی');
+ let submissions=0;
+ page.on('request',r=>{if(r.url().endsWith('/platform/support'))submissions++});
+ const cancel=page.waitForEvent('dialog').then(d=>d.dismiss());
+ await action.locator('button').click();await cancel;
+ assert.equal(submissions,0);
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ await openCases.click();
+ await button('رویدادها').click();
+ await page.locator('input[placeholder="موضوع، شخص یا شماره واحد"]').fill('اعتراض مالی آزمایشی');
+ await page.locator('select[aria-label="نوع رویداد"]').selectOption({label:'درخواست'});
+ const ticket=page.locator('article.person').filter({hasText:'اعتراض مالی آزمایشی'}).filter({has:page.locator('summary')}).first();
+ await ticket.locator('summary').click();
+ await ticket.locator('input[name=note]').fill('رسیدگی آزمایشی مدیر سامانه');
+ page.once('dialog',d=>d.accept());
+ await ticket.getByText('ثبت و اطلاع‌رسانی').click();
+ await page.getByText('تغییر ثبت شد',{exact:false}).first().waitFor();
+ console.log('Platform support response passed');
+ await button('واحدها').click();
+ await page.locator('select[aria-label="مانده"]').selectOption('due');
+ await page.locator('details summary').first().waitFor();
+ await page.locator('details summary').first().click();
+ await page.getByText('پیش‌نمایش حساب ساکن',{exact:true}).first().click();
+ await page.locator('.residentPreview').getByText('ریز گردش واحد',{exact:false}).first().waitFor();
+ await page.locator('.residentPreview').getByText('افزایش بدهی',{exact:true}).first().click();
+ console.log('Read-only resident preview and filters passed');
+ await page.getByText('ریز گردش مالی',{exact:true}).first().click();
+ await page.locator('article.person').first().waitFor();
+ assert.equal(await page.locator('select[aria-label="نوع رویداد"]').inputValue(),'گردش واحد');
+ console.log('Desk UI: 500-unit mobile debt filter and ledger passed');
+ await page.locator('aside').getByText('ارتباطات',{exact:true}).click();
+ await page.locator('.channels button').filter({hasText:'لابی و خدمات'}).click();
+ await page.locator('.person summary').first().click();
+ const compose=page.locator('.compose').first();
+ await compose.locator('select').first().selectOption('2');
+ await compose.locator('textarea').fill('آزمون مقصد پیام');
+ await compose.getByText('پیش‌نمایش پیامک').click();
+ assert((await compose.innerText()).includes('/app/s/2'));
+ await compose.getByText('اعلان و پوش').click();
+ await compose.getByText('بازبینی پیام').click();
+ await compose.getByText('بازگشت به ویرایش').click();
+ await compose.getByText('بازبینی پیام').click();
+ page.once('dialog',d=>d.accept());
+ await compose.getByText('تأیید نهایی و ارسال').click();
+ await compose.getByText('در صندوق ثبت شد',{exact:false}).waitFor();
+ const redirect=await fetch('http://localhost:3002/app/s/2',{redirect:'manual'});
+ assert(redirect.headers.get('location')?.endsWith('/app/requests'));
+ console.log('Two-step inbox delivery and SMS alias passed');
+ await button('تغییر اطلاعات ورود').click();
+ const replacement=randomBytes(24).toString('hex');
+ await page.locator('[name=username]').fill('changed.qa');
+ await page.locator('[name=current]').fill(password);
+ await page.locator('[name=next]').fill(replacement);
+ await page.locator('[name=confirm]').fill(replacement);
+ await button('ذخیره و خروج از همه دستگاه‌ها').click();
+ await button('ورود به داشبورد').waitFor();
+ await page.locator('[name=username]').fill(user);
+ await page.locator('[name=password]').fill(password);
+ await button('ورود به داشبورد').click();
+ await page.getByText('نام کاربری یا گذرواژه صحیح نیست').waitFor();
+ await page.locator('[name=username]').fill('changed.qa');
+ await page.locator('[name=password]').fill(replacement);
+ await button('ورود به داشبورد').click();
+ await button('نمای کلی').waitFor();
+ console.log('Desk UI: credentials changed, old login rejected, new login verified');
+ await button('خروج امن').click();
+ await button('ورود به داشبورد').waitFor();
+ assert.deepEqual(errors,[]);
+ assert.equal(tested.size,expected);assert.equal(problems.length,0);
+ console.log('Desk UI: finance, timeline, membership, Persian edit, mobile width and logout passed');
+}finally{await browser?.close();panel.kill();api.kill()}

@@ -29,6 +29,7 @@ export default function SignIn() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [demoEligible, setDemoEligible] = useState(false);
   const [ttl, setTtl] = useState(120);
   // a lobby tablet or a technician's phone opens at its own door next time
   useEffect(() => { const saved = doorOf(localStorage.getItem(KEY)); if (saved !== 'home') queueMicrotask(() => setDoor(saved)); }, []);
@@ -38,8 +39,8 @@ export default function SignIn() {
   const request = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError(null);
     try {
-      const r = await api<{ sent: true; ttlSeconds: number }>('/auth/otp/request', { json: { phone } });
-      setTtl(r.ttlSeconds); setStep('code');
+      const r = await api<{ sent: true; ttlSeconds: number; demo: boolean }>('/auth/otp/request', { json: { phone } });
+      setDemoEligible(r.demo); setTtl(r.ttlSeconds); setStep('code');
     } catch (err) { setError(err instanceof ApiError ? err.message : 'ارتباط با سرور برقرار نشد'); }
     finally { setBusy(false); }
   };
@@ -79,7 +80,7 @@ export default function SignIn() {
           <button className="btn" type="submit" disabled={busy || phone.trim().length < 10}>{busy ? 'در حال ارسال…' : 'دریافت کد ورود'}</button>
           {DEMO ? (
             <div className="banner" role="note" style={{ direction: 'rtl', textAlign: 'start' }}>
-              <strong>نسخه‌ی نمایشی.</strong> یکی از نقش‌ها را انتخاب کنید؛ کد ورود برای همه <bdi dir="ltr">{faDigits(DEMO_CODE)}</bdi> است.
+              <strong>نسخه‌ی نمایشی.</strong> یکی از نقش‌ها را انتخاب کنید؛ کد ورود حساب‌های نمایشی مجاز <bdi dir="ltr">{faDigits(DEMO_CODE)}</bdi> است.
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                 {DEMO_PHONES.filter((x) => x.door === door).map((x) => (
                   <button key={x.phone} type="button" className="btn sec" style={{ height: 36, paddingInline: 12, fontSize: '.875rem' }} onClick={() => setPhone(x.phone)}>{x.role}</button>
@@ -94,13 +95,14 @@ export default function SignIn() {
           <div className="field ltr otp">
             <label htmlFor="code" style={{ textAlign: 'start', direction: 'rtl' }}>کد ورود</label>
             <input id="code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
-            <span className="hint" style={{ direction: 'rtl', textAlign: 'start' }}>{DEMO ? <>نسخه‌ی نمایشی: کد <bdi dir="ltr">{faDigits(DEMO_CODE)}</bdi> را وارد کنید.</> : <>کد به شماره‌ی <bdi dir="ltr">{phone}</bdi> پیامک شد و {faDigits(Math.round(ttl / 60))} دقیقه معتبر است.</>}</span>
+            <span className="hint" style={{ direction: 'rtl', textAlign: 'start' }}>{DEMO && demoEligible ? <>نسخه‌ی نمایشی: کد <bdi dir="ltr">{faDigits(DEMO_CODE)}</bdi> را وارد کنید.</> : <>کد به شماره‌ی <bdi dir="ltr">{phone}</bdi> پیامک شد و {faDigits(Math.round(ttl / 60))} دقیقه معتبر است.</>}</span>
           </div>
           {error ? <div className="banner crit" role="alert">{error}</div> : null}
           <button className="btn" type="submit" disabled={busy || code.trim().length < 4}>{busy ? 'در حال بررسی…' : 'ورود'}</button>
           <button className="btn sec" type="button" onClick={() => { setStep('phone'); setCode(''); setError(null); }}>تغییر شماره</button>
         </form>
       )}
+      <a href="/app/platform" className="btn sec">ورود مستقل مدیر کل اُرُسی</a>
     </main>
   );
 }

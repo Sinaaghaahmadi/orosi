@@ -12,4 +12,9 @@ if [ "$VERCEL_ENV" = "production" ]; then
     pnpm exec tsx prisma/seed-samples.ts
   fi
 fi
+if [ "$VERCEL_ENV" = "preview" ] && [ "$PLATFORM_QA" = "isolated" ]; then
+  node scripts/qa-console.mjs
+  node scripts/qa-db.mjs
+  pnpm exec tsx scripts/qa-smoke.ts
+fi
 pnpm exec nest build

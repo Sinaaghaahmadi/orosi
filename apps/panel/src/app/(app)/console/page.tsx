@@ -1,4 +1,5 @@
 'use client';
+import {FinanceReview} from '@/components/FinanceReview';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -43,6 +44,7 @@ export default function ConsolePage() {
     <>
       <TopBar title="مدیریت" sub={`${me?.displayName ?? ''} · ${roles.map((r) => ROLE_FA[r]).join('، ')}`} />
       <main className="screen">
+        {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<FinanceReview key={buildingId} building={buildingId}/>} 
         {error ? <ErrorNote message={error} /> : null}
         {buildings.length > 1 ? (
           <div className="field">
