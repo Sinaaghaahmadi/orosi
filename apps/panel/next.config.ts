@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
     const api = process.env.API_ORIGIN?.replace(/\/$/, '');
     return api ? [{ source: '/api/:path*', destination: `${api}/api/:path*`, basePath: false }] : [];
   },
+  async redirects(){
+    return ['inbox','statements','requests','booking','home'].map((page,i)=>({source:'/s/'+i,destination:'/'+page,permanent:false}));
+  },
   async headers() {
     return [
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }, { key: 'Service-Worker-Allowed', value: '/app/' }] },
