@@ -119,3 +119,16 @@
 .desk .places>*{flex-shrink:0}
 @media(max-width:840px){.desk .atlasGrid{grid-template-columns:minmax(0,1fr)}.desk .places{max-height:none}.desk .geoScroll{max-height:54vh}.desk .team .identity{flex-basis:115px}.desk .full .windows{padding:25px 8px 10px}}
 @media(prefers-reduced-motion:reduce){.desk .storey i{animation:none}}
+
+/* A single hit target for the whole portrait. Operational controls live inside. */
+.desk .buildingDirectory{grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:22px}
+.desk .buildingDirectory .buildingLink{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:0 0 18px;border:1px solid #47718080;background:linear-gradient(#142d42,#0c2034);border-radius:22px;overflow:hidden;text-align:center;color:#e3f0ec;box-shadow:0 9px 22px #060f201e}
+.desk .buildingLink>svg{width:100%;display:block;background:#102037;height:auto;transform-origin:50% 90%}
+.desk .buildingLink:hover>svg{transform:scale(1.025)}
+.desk .buildingDirectory .buildingLink:hover,.desk .buildingDirectory .buildingLink:focus-visible{border-color:#ebc684;box-shadow:0 8px 28px #0c1a3677}
+.desk .buildingLink strong{margin:14px 12px 12px;line-height:1.6;font-size:1.18rem;color:#fff0ce;overflow-wrap:anywhere}
+.desk .buildingNumbers{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:auto;font-size:.88rem;line-height:1.6;row-gap:7px}
+.desk .buildingNumbers span{padding-inline:10px;white-space:nowrap}
+.desk .buildingNumbers span+span{border-inline-start:1px solid #8199a660}
+.desk .reservationSlot{font-size:.9rem;color:#ace2da}
+@media(prefers-reduced-motion:reduce){.desk .buildingLink:hover>svg{transform:none}}

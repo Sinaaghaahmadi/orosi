@@ -116,7 +116,7 @@ export class PlatformController {
     const start=Date.now();
     const since=new Date(start-30*86400000);
     const [buildings,people,balances,events,activity,devices,contacts,plans,flows,requests,pending,invites,bills]=await Promise.all([
-      this.db.building.findMany({select:{id:true,slug:true,name:true,city:true,latitude:true,longitude:true,createdAt:true,units:{select:{id:true,number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
+      this.db.building.findMany({select:{id:true,slug:true,name:true,city:true,latitude:true,longitude:true,createdAt:true,facilities:{where:{active:true},orderBy:{name:'asc'},select:{name:true}},units:{select:{id:true,number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
       this.db.user.findMany({select:{id:true,phone:true,displayName:true,lastSeenAt:true,createdAt:true,memberships:{select:{id:true,guardDuty:true,buildingId:true,role:true,unit:{select:{id:true,number:true}}}}},orderBy:{createdAt:'desc'}}),
       this.db.$queryRaw<Array<{id:string;fund:string;amount:string}>>`SELECT e."buildingId" AS id,l.fund::text AS fund,SUM(l."debitRial"-l."creditRial")::text AS amount FROM ${prefix}"JournalLine" l JOIN ${prefix}"JournalEntry" e ON e.id=l."entryId" WHERE l.account='bank' GROUP BY e."buildingId",l.fund`,
       this.db.loginPoint.findMany({where:{createdAt:{gte:since}},select:{userId:true,region:true,createdAt:true},orderBy:{createdAt:'desc'}}),
@@ -165,14 +165,16 @@ export class PlatformController {
   @Header('Cache-Control','private, no-store')
   async pulse(){
     const now=Date.now(),since=new Date(now-30*86400000);
-    const [audit,payments,requests,seen,bills,lines]=await Promise.all([
+    const [audit,payments,requests,seen,bills,lines,bookingSteps]=await Promise.all([
       this.db.auditEvent.findMany({where:{buildingId:{not:null},createdAt:{gte:since}},select:{buildingId:true,createdAt:true,actorId:true,action:true,targetType:true,targetId:true}}),
       this.db.payment.findMany({where:{OR:[{createdAt:{gte:since}},{decidedAt:{gte:since}},{status:'PENDING'}]},select:{id:true,buildingId:true,unitId:true,createdAt:true,makerId:true,checkerId:true,status:true,amountRial:true,decidedAt:true}}),
       this.db.requestEvent.findMany({where:{createdAt:{gte:since}},select:{actorId:true,createdAt:true,kind:true,status:true,request:{select:{id:true,buildingId:true,unitId:true,number:true}}}}),
       this.db.user.findMany({where:{lastSeenAt:{gte:since}},select:{id:true,lastSeenAt:true}}),
       this.db.statement.findMany({where:{period:{publishedAt:{not:null}},dueDate:{lte:new Date(now)}},orderBy:{dueDate:'desc'},distinct:['unitId'],select:{unitId:true,dueDate:true,issuedAt:true,amountRial:true}}),
-      this.db.journalLine.findMany({where:{account:'receivable',unitId:{not:null},entry:{createdAt:{lte:new Date(now)}}},select:{unitId:true,debitRial:true,creditRial:true,entry:{select:{createdAt:true}}}})
+      this.db.journalLine.findMany({where:{account:'receivable',unitId:{not:null},entry:{createdAt:{lte:new Date(now)}}},select:{unitId:true,debitRial:true,creditRial:true,entry:{select:{createdAt:true}}}}),
+      this.db.bookingEvent.findMany({where:{createdAt:{gte:since}},select:{createdAt:true,actorId:true,kind:true,status:true,booking:{select:{id:true,unitId:true,buildingId:true,facility:{select:{name:true}}}}}})
     ]);
+    const recordedBookings=new Set(bookingSteps.map(x=>x.booking.id));
     const paymentUnits=new Map(payments.map(x=>[x.id,x.unitId]));
     const deadlines=new Map(bills.map(x=>[x.unitId,x]));
     const balances=new Map<string,bigint>();
@@ -183,7 +185,8 @@ export class PlatformController {
       balances.set(l.unitId,(balances.get(l.unitId)??BigInt(0))+BigInt(String(l.debitRial))-BigInt(String(l.creditRial)));
     }
     return {now,seen,bills:bills.filter(x=>x.issuedAt<=x.dueDate&&balances.has(x.unitId)).map(x=>({...x,balance:String(balances.get(x.unitId))})),events:[
-      ...audit.map(x=>({b:x.buildingId,u:x.targetType.toLowerCase()==='unit'?x.targetId:paymentUnits.get(x.targetId),a:x.actorId,t:x.createdAt,s:x.action,id:x.targetId})),
+      ...bookingSteps.map(x=>({b:x.booking.buildingId,u:x.booking.unitId,a:x.actorId,t:x.createdAt,s:'رزرو '+x.booking.facility.name,bookingState:x.status||x.kind,id:x.booking.id})),
+      ...audit.filter(x=>x.targetType!=='Booking'||!recordedBookings.has(x.targetId)).map(x=>({b:x.buildingId,u:x.targetType.toLowerCase()==='unit'?x.targetId:paymentUnits.get(x.targetId),a:x.actorId,t:x.createdAt,s:x.action,id:x.targetId})),
       ...requests.map(x=>({b:x.request.buildingId,u:x.request.unitId,a:x.actorId,t:x.createdAt,s:'درخواست '+x.request.number+' • '+x.kind,id:x.request.id})),
       ...payments.flatMap(x=>[{b:x.buildingId,u:x.unitId,a:x.makerId,t:x.createdAt,s:'ثبت پرداخت',amount:String(x.amountRial),id:x.id},...(x.decidedAt?[{b:x.buildingId,u:x.unitId,a:x.checkerId,t:x.decidedAt,s:x.status==='POSTED'?'تأیید پرداخت':'رد پرداخت',amount:String(x.amountRial),id:x.id}]:[])])
     ].sort((a,b)=>Number(b.t)-Number(a.t))};
@@ -199,7 +202,7 @@ export class PlatformController {
       this.db.visit.findMany({where,select:{id:true,unitId:true,createdAt:true,createdById:true,kind:true,status:true,expectedOn:true,note:true,askedAt:true,answeredAt:true,answeredBy:true,answer:true,answerNote:true,arrivedAt:true,leftAt:true}}),
       this.db.package.findMany({where,select:{id:true,unitId:true,number:true,createdAt:true,receivedById:true,status:true,carrier:true,remindedAt:true,pickedUpAt:true,handedById:true,override:true}}),
       this.db.serviceRequest.findMany({where,select:{id:true,number:true,title:true,body:true,unitId:true,assigneeId:true,requesterId:true,status:true,createdAt:true,dueAt:true,doneAt:true,closedAt:true,rating:true,feedback:true,events:{orderBy:{createdAt:'asc'},select:{createdAt:true,actorId:true,kind:true,note:true,internal:true,status:true}}}}),
-      this.db.booking.findMany({where,select:{id:true,unitId:true,status:true,createdAt:true,userId:true,startAt:true,endAt:true,reason:true,events:{orderBy:{createdAt:'asc'},select:{createdAt:true,actorId:true,kind:true,note:true,status:true}}}}),
+      this.db.booking.findMany({where,select:{id:true,unitId:true,status:true,createdAt:true,userId:true,startAt:true,endAt:true,people:true,facility:{select:{name:true}},reason:true,events:{orderBy:{createdAt:'asc'},select:{createdAt:true,actorId:true,kind:true,note:true,status:true}}}}),
       b.unit?[]:this.db.shiftNote.findMany({where:{buildingId}}),
       this.db.visitorPass.findMany({where,select:{id:true,unitId:true,active:true,createdAt:true,createdById:true,from:true,to:true,until:true,note:true}}),
       this.db.payment.findMany({where,select:{id:true,unitId:true,status:true,createdAt:true,makerId:true,amountRial:true,decidedAt:true,checkerId:true,reason:true,memo:true}})
@@ -220,7 +223,7 @@ export class PlatformController {
       ...shifts.map(x=>card(x.id,null,'شیفت','دفتر لابی',x.kind,[step(x.createdAt,x.kind,x.authorId,x.text)])),
       ...requests.map(x=>card(x.id,x.unitId,'خدمات','درخواست '+x.number+' • '+x.title+(x.rating?' • امتیاز '+x.rating+'/۵':''),x.status,[
         step(x.createdAt,'ثبت درخواست',x.requesterId,x.body),...x.events.filter(e=>e.kind!=='created'||e.note).map(e=>step(e.createdAt,e.kind,e.actorId,(e.internal?'داخلی • ':'')+(e.note||''),e.status))],x.assigneeId,x.dueAt)),
-      ...bookings.map(x=>card(x.id,x.unitId,'رزرو','رزرو امکانات',x.status,[step(x.createdAt,'ثبت رزرو',x.userId,x.reason),...x.events.map(e=>step(e.createdAt,e.kind,e.actorId,e.note,e.status))],null,x.startAt)),
+      ...bookings.map(x=>({...card(x.id,x.unitId,'رزرو','رزرو '+x.facility.name,x.status,[step(x.createdAt,'ثبت رزرو '+x.facility.name,x.userId,x.reason),...x.events.filter(e=>e.kind!=='created'||e.note).map(e=>step(e.createdAt,e.kind,e.actorId,e.note,e.status))],null,x.startAt),facility:x.facility.name,ends:x.endAt,people:x.people})),
       ...payments.map(x=>card(x.id,x.unitId,'مالی','پرداخت '+x.amountRial.toString()+' ریال',x.status,[step(x.createdAt,'ثبت پرداخت',x.makerId,x.memo),step(x.decidedAt,'بررسی مالی',x.checkerId,x.reason,x.status)]))
     ].sort((a,b)=>Number(b.latest)-Number(a.latest));
     await this.db.$transaction(async tx=>this.audit.record(tx,{buildingId,targetType:b.unit?'unit':'building',targetId:b.unit||buildingId,action:'platform.journeys.read',payload:{count:rows.length}}));
@@ -243,7 +246,7 @@ export class PlatformController {
       this.db.payment.findMany({where,select:{createdAt:true,status:true,amountRial:true,unitId:true,makerId:true}}).then(items=>items.map(x=>line('پرداخت',x.createdAt,'واریز',x.unitId,x.makerId,x.status,String(x.amountRial)))),
       this.db.expense.findMany({where,select:{createdAt:true,title:true,status:true,amountRial:true,makerId:true}}).then(items=>items.map(x=>line('هزینه',x.createdAt,String(x.title),null,x.makerId,x.status,String(x.amountRial)))),
       this.db.serviceRequest.findMany({where,select:{id:true,createdAt:true,unitId:true,title:true,status:true,requesterId:true,assigneeId:true,dueAt:true}}).then(items=>items.map(x=>({...line('درخواست',x.createdAt,String(x.title),x.unitId,x.requesterId,x.status,null),caseId:x.id,assigned:x.assigneeId,due:x.dueAt}))),
-      this.db.booking.findMany({where,select:{createdAt:true,unitId:true,status:true,startAt:true,userId:true}}).then(items=>items.map(x=>line('رزرو',x.createdAt,'رزرو',x.unitId,x.userId,x.status,null))),
+      this.db.booking.findMany({where,select:{createdAt:true,unitId:true,status:true,startAt:true,endAt:true,userId:true,facility:{select:{name:true}}}}).then(items=>items.map(x=>({...line('رزرو',x.createdAt,'رزرو '+x.facility.name,x.unitId,x.userId,x.status,null),startAt:x.startAt,endAt:x.endAt}))),
       this.db.notice.findMany({where,select:{createdAt:true,title:true,authorId:true}}).then(items=>items.map(x=>line('اطلاعیه',x.createdAt,String(x.title),null,x.authorId,'',null))),
       this.db.contract.findMany({where,select:{createdAt:true,title:true,amountRial:true,endsOn:true,endedAt:true,createdById:true}}).then(items=>items.map(x=>line('قرارداد',x.createdAt,String(x.title),null,x.createdById,x.endedAt?'خاتمه‌یافته':x.endsOn<new Date()?'منقضی':'جاری',String(x.amountRial)))),
       this.db.maintenancePlan.findMany({where,select:{nextDueAt:true,title:true,active:true}}).then(items=>items.map(x=>line('نگهداری',x.nextDueAt,String(x.title),null,null,x.active?'فعال':'غیرفعال',null))),
@@ -260,12 +263,12 @@ export class PlatformController {
       this.db.journalEntry.findMany({where,select:{createdAt:true,kind:true,seq:true,createdById:true}}).then(items=>items.map(x=>line('دفتر مالی',x.createdAt,String(x.kind)+' • سند '+x.seq,null,x.createdById,'',null))),
       this.db.auditEvent.findMany({where:{OR:[where,{buildingId:null,targetType:'user',action:{in:['platform.contact','platform.rename']},targetId:{in:(await this.db.membership.findMany({where,select:{userId:true}})).map(m=>m.userId)}}]},select:{createdAt:true,action:true,targetType:true,targetId:true,actorId:true}}).then(items=>items.map(x=>line('تاریخچه',x.createdAt,String(x.action),x.targetType.toLowerCase()==='unit'?x.targetId:null,x.actorId,'',null))),
       this.db.membership.findMany({where,select:{createdAt:true,unitId:true,role:true,userId:true}}).then(items=>items.map(x=>line('اعضا',x.createdAt,String(x.role),x.unitId,x.userId,'',null))),
-      this.db.notification.findMany({where,select:{createdAt:true,kind:true}}).then(items=>items.map(x=>line('اعلان',x.createdAt,String(x.kind),null,null,'',null))),
+      this.db.notification.findMany({where,select:{createdAt:true,kind:true,title:true}}).then(items=>items.map(x=>line('اعلان',x.createdAt,x.kind==='booking'?x.title:String(x.kind),null,null,'',null))),
       this.db.parkingSpot.findMany({where,select:{createdAt:true,unitId:true,active:true}}).then(items=>items.map(x=>line('جای پارک',x.createdAt,'پارکینگ',x.unitId,null,x.active?'فعال':'غیرفعال',null))),
       this.db.vehicle.findMany({where,select:{createdAt:true,unitId:true,createdById:true}}).then(items=>items.map(x=>line('خودرو',x.createdAt,'خودرو',x.unitId,x.createdById,'',null))),
       this.db.visitorPass.findMany({where,select:{createdAt:true,unitId:true,active:true,createdById:true}}).then(items=>items.map(x=>line('مجوز ورود',x.createdAt,'مجوز',x.unitId,x.createdById,x.active?'فعال':'غیرفعال',null))),
       this.db.requestEvent.findMany({where:{request:where},select:{createdAt:true,kind:true,status:true,actorId:true,request:{select:{title:true,unitId:true}}}}).then(rs=>rs.map(x=>line('تغییر درخواست',x.createdAt,x.request.title,x.request.unitId,x.actorId,x.status??x.kind,null))),
-      this.db.bookingEvent.findMany({where:{booking:where},select:{createdAt:true,kind:true,status:true,actorId:true,booking:{select:{unitId:true}}}}).then(rs=>rs.map(x=>line('تغییر رزرو',x.createdAt,x.kind,x.booking.unitId,x.actorId,x.status??'',null))),
+      this.db.bookingEvent.findMany({where:{booking:where},select:{createdAt:true,kind:true,status:true,actorId:true,booking:{select:{unitId:true,facility:{select:{name:true}}}}}}).then(rs=>rs.map(x=>line('تغییر رزرو',x.createdAt,x.booking.facility.name+' • '+x.kind,x.booking.unitId,x.actorId,x.status??'',null))),
       this.db.approval.findMany({where:{expense:where},select:{createdAt:true,approverId:true,decision:true,expense:{select:{title:true}}}}).then(rs=>rs.map(x=>line('تأیید هزینه',x.createdAt,x.expense.title,null,x.approverId,x.decision,null)))
     ]);
     const events=groups.flat().sort((x,y)=>+y.at-+x.at);
