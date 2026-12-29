@@ -148,6 +148,15 @@ try{
  }
  console.log('Desk UI: login and chart toggles passed');
  assert.equal(await page.locator('.stat > button[aria-pressed]').count(),10);
+ await button('نبض ارسی').click();
+ await page.locator('.trace').first().waitFor();
+ await button('نمای ساختمان‌ها').click();
+ await page.locator('.floor button').first().waitFor();
+ await button('بدون بدهی در سررسید').click();
+ await button('همه واحدها').click();
+ await page.locator('.floor button').first().click();
+ await page.locator('.journeys').waitFor();
+ console.log('Pulse floor drilldown passed');
  await button('ساختمان‌ها').click();
  await page.locator('.tiles > button').filter({hasText:'Platform QA'}).first().click();
  await checkQueues();
