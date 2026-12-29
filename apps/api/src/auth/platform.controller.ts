@@ -3,7 +3,7 @@ import { qaPage } from './qa-page.js';
 import { normalizePhone } from '../common/phone.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { BadRequestException, Body, CanActivate, Controller, ExecutionContext, Get, HttpException, Injectable, Post, Req, Res, UnauthorizedException, UseGuards, Header } from '@nestjs/common';
-import { randomBytes, scrypt, timingSafeEqual, createPrivateKey, sign } from 'node:crypto';
+import { createHmac, randomBytes, scrypt, timingSafeEqual, createPrivateKey, sign } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { Request, Response } from 'express';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -332,13 +332,21 @@ export class PlatformController {
     },{isolationLevel:'Serializable'});
   }
   @Post('notify')
-  async notify(@Body() b:{userId:string;buildingId:string;title:string}){
+  async notify(@Req() req:Request,@Body() b:{userId:string;buildingId:string;title:string;link:string;stage:string;expires:number;proof:string;nonce:string}){
+    if(!['/inbox','/statements','/requests','/booking','/home'].includes(b?.link))throw new BadRequestException();
     if(typeof b?.userId!=='string'||typeof b.buildingId!=='string'||typeof b.title!=='string'||!b.title.trim()||b.title.length>120) throw new BadRequestException();
     const where={userId:b.userId,buildingId:b.buildingId};
     if(!await this.db.membership.findFirst({where})) throw new BadRequestException();
+    const review=b.stage==='review';
+    const expires=review?Date.now()+180000:b.expires;
+    const nonce=review?randomBytes(16).toString('hex'):b.nonce;
+    if(!Number.isSafeInteger(expires)||expires<Date.now()||typeof nonce!=='string'||!/^[a-f0-9]{32}$/.test(nonce))throw new BadRequestException('بازبینی منقضی شده است');
+    const proof=createHmac('sha256',(await identity(this.db)).scope).update(JSON.stringify([sessionId(req),where,b.title,b.link,expires,nonce])).digest('hex');
+    if(review)return {expires,nonce,proof};
+    if(b.stage!=='send'||b.proof!==proof)throw new BadRequestException('پیام را دوباره بازبینی کنید');
     const devices=await this.db.pushDevice.findMany({where:{userId:b.userId}});
     const note=await this.db.$transaction(async tx=>{
-      const n=await tx.notification.create({data:{...where,title:b.title.trim(),kind:'platform'}});
+      const n=await tx.notification.create({data:{...where,id:'msg'+nonce,link:b.link,title:b.title.trim(),kind:'platform'}});
       await this.audit.record(tx,{action:'platform.notify',buildingId:b.buildingId,targetType:'notification',targetId:n.id,payload:{operator:process.env.PLATFORM_USER!}});
       return n;
     });
