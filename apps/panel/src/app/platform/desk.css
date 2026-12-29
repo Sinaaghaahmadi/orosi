@@ -72,3 +72,50 @@
 .desk .journey li p{white-space:pre-wrap;background:#ffffff0d;padding:12px;border-radius:12px;margin:6px 0}
 .desk .compose{width:100%;padding:12px 0}
 .desk .compose textarea{display:block;margin:10px 0;width:100%;font:inherit;background:#152a40;color:#fff;border:1px solid #598285;padding:12px;border-radius:14px;box-sizing:border-box}
+
+/* The same façade is used on the directory and the building page. */
+.desk,.desk *,.desk *::before,.desk *::after{font-family:var(--font-vazirmatn,Vazirmatn),sans-serif!important}
+.desk .team .identity{display:flex;align-items:center;gap:8px;border-radius:17px;padding:7px 10px;flex:1 1 132px;max-width:100%;line-height:1.6}
+.desk .identity svg{flex-shrink:0}
+.desk .roleRail button,.desk .billKeys button{padding:5px 10px;font-size:.83rem;border-radius:24px}
+.desk .team small{display:block}
+.desk .team .dossier{background:#0e2439;padding:16px;margin-block:12px;overflow-wrap:anywhere}
+.desk .dossier h3{color:#90dccc;font-size:1rem;margin:16px 0 6px}
+.desk .dossier details,.desk .unitBills details{border-top:1px solid #6994984d;padding:10px 4px}
+.desk .dossier summary,.desk .unitBills summary{color:#abe3d9}
+.desk .unitFocus{margin:16px 0;border:1px solid #7cbbae;overflow-wrap:anywhere}
+.desk .elevation{margin:12px 0;min-width:0}
+.desk .billKeys{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.desk .billKeys button{font-size:.75rem}
+.desk .full .billKeys button{font-size:.9rem;padding:8px 13px}
+.desk .windows{display:flex;align-items:flex-end;max-height:348px;overflow:auto;gap:14px;padding:22px 12px 12px;background:radial-gradient(circle at 13% 12%,#edcf8755 0 12px,#f8d58a0d 13px 42px,transparent 43px),linear-gradient(165deg,#14344a,#17425a 63%,#2b605e);border-radius:18px;box-shadow:inset 0 -10px #122839}
+.desk .windows:has(.storey:nth-child(6)){align-items:flex-start}
+.desk .tower{flex:auto;min-width:max-content;position:relative;padding:0 8px;background:linear-gradient(90deg,#1a3045,#294658 48%,#1b3249);border:1px solid #a79b78;border-bottom:0;border-radius:7px 7px 0 0;box-shadow:6px 3px 0 #0b2139}
+.desk .tower:before{content:"";position:absolute;top:-10px;right:26%;width:48%;height:8px;background:#224356;border:1px solid #b9a673;border-bottom:0;border-radius:5px 5px 0 0}
+.desk .tower header{background:#162c40;color:#ffe3aa;font-size:.78rem;text-align:center;position:sticky;top:0;z-index:2;margin:0 -10px;padding:5px 10px;border-block:2px solid #997e54;border-radius:4px}
+.desk .storey{display:flex;gap:5px;align-items:center;justify-content:center;padding:6px 3px;border-bottom:3px double #66818c}
+.desk .storey small{min-width:22px;text-align:center;position:sticky;right:0;background:#223748;border-radius:6px;z-index:1;color:#efdbb4}
+.desk .storey button{position:relative;background:#0c2033;padding:3px 4px;min-width:34px;text-align:center;border-radius:16px 16px 4px 4px;font-size:.68rem;box-shadow:0 2px 0 #8e957f}
+.desk .storey button:disabled{opacity:.17;cursor:default}
+.desk .storey svg{display:block;width:20px;margin:auto;filter:drop-shadow(0 0 4px currentColor)}
+.desk .storey i{background:#7fcdff;position:absolute;right:0;top:0;width:9px;height:9px;border-radius:100%;box-shadow:0 0 7px #42acff;animation:orosiPulse 2s ease-in-out infinite alternate}
+@keyframes orosiPulse{to{box-shadow:0 0 0 4px #42acff66}}
+.desk .tower footer{display:flex;justify-content:center;gap:3px;padding-top:6px}
+.desk .tower footer span{background:linear-gradient(#7fc7bc,#15475a);width:14px;height:18px;border:1px solid #cfab68;border-radius:12px 12px 0 0}
+.desk .full .windows{max-height:72vh;padding:32px 22px 16px;gap:24px;align-items:flex-start}
+.desk .full .storey button{font-size:.88rem;min-width:56px;padding:5px 6px}
+.desk .full .storey svg{width:32px}
+.desk .full .storey{gap:10px;padding:9px 6px}
+.desk .full .tower header{font-size:1rem}
+.desk .atlasGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,28%);gap:16px}
+.desk .geoScroll{max-height:68vh;overflow:auto;overscroll-behavior:contain;border-radius:20px;background:#0b2035;position:relative;border:1px solid #688c9370}
+.desk .geoLayer{min-width:100%}
+.desk .geoLayer .pin{position:absolute;transform:translate(-50%,-15%);border-radius:50%;padding:0;width:24px;height:24px;line-height:22px;text-align:center;color:#112537;background:#f8cc7a;border:2px solid #ffedc7;box-shadow:0 0 0 6px #f8cc7a33;z-index:1}
+.desk .pin[aria-pressed=true],.desk .pin:hover{background:#65e6cb;box-shadow:0 0 0 8px #76eed242;color:#0c3142;z-index:2}
+.desk .places{max-height:68vh;overflow:auto;display:flex;gap:9px;flex-direction:column}
+.desk .places form{width:100%;padding:8px 0}
+.desk .places .card{padding:14px}
+.desk .places .card strong{font-size:1.1rem}
+.desk .places>*{flex-shrink:0}
+@media(max-width:840px){.desk .atlasGrid{grid-template-columns:minmax(0,1fr)}.desk .places{max-height:none}.desk .geoScroll{max-height:54vh}.desk .team .identity{flex-basis:115px}.desk .full .windows{padding:25px 8px 10px}}
+@media(prefers-reduced-motion:reduce){.desk .storey i{animation:none}}
