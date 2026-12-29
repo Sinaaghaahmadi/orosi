@@ -125,6 +125,8 @@ model Unit {
   number     String // "1204"
   floor      Int
   areaM2     Decimal  @db.Decimal(8, 2)
+  /// Explicit resident count for per-person charge allocation; null means not yet verified.
+  residentCount Int?
   createdAt  DateTime @default(now())
   memberships Membership[]
   lines      JournalLine[]

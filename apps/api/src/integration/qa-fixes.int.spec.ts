@@ -68,6 +68,126 @@ describe.skipIf(!run)('QA fixes against PostgreSQL', () => {
   const status = async (periodYear: number, periodMonth: number, unitId: string) =>
     (await prisma.statement.findFirstOrThrow({ where: { unitId, period: { year: periodYear, month: periodMonth } } })).status;
 
+  it('previews exact per-unit charge shares without writes and issues the same amounts only after confirmation', async () => {
+    const { b, u1, u2, manager } = await setup();
+    const input = { year: 1406, month: 6, operatingTotalRial: '10000000', reservePerUnitRial: '1000000', dueDay: 31 };
+    const preview = await charges.previewMonthlyCharges(b.id, input);
+    expect(preview).toMatchObject({
+      requestedDueDay: 31,
+      appliedDueDay: 30,
+      dueDayAdjusted: true,
+      operatingTotalRial: '10000000',
+      reserveTotalRial: '2000000',
+      totalRial: '12000000',
+    });
+    expect(preview.units.map((u) => [u.unitId, u.operatingRial, u.reserveRial, u.amountRial])).toEqual([
+      [u1.id, '5000000', '1000000', '6000000'],
+      [u2.id, '5000000', '1000000', '6000000'],
+    ]);
+    expect(await prisma.fiscalPeriod.count({ where: { buildingId: b.id } })).toBe(0);
+    expect(await prisma.journalEntry.count({ where: { buildingId: b.id } })).toBe(0);
+    expect(await prisma.statement.count({ where: { buildingId: b.id } })).toBe(0);
+
+    // A changed unit after review invalidates the snapshot; nothing is issued from a stale preview.
+    await prisma.unit.update({ where: { id: u2.id }, data: { areaM2: '120' } });
+    await expect(charges.issueMonthlyCharges(b.id, { ...input, previewHash: preview.previewHash }, manager.id)).rejects.toBeInstanceOf(ConflictException);
+    expect(await prisma.journalEntry.count({ where: { buildingId: b.id } })).toBe(0);
+
+    const refreshed = await charges.previewMonthlyCharges(b.id, input);
+    const issued = await charges.issueMonthlyCharges(b.id, { ...input, previewHash: refreshed.previewHash }, manager.id);
+    expect(issued.units.map((u) => [u.unitId, u.amountRial])).toEqual(refreshed.units.map((u) => [u.unitId, u.amountRial]));
+  });
+
+  it('uses verified resident counts stored on units without inferring them from memberships', async () => {
+    const { b, u1, u2, manager } = await setup();
+    await buildings.setResidentCount(b.id, u1.id, 1, manager.id);
+    await buildings.setResidentCount(b.id, u2.id, 3, manager.id);
+    const context = await charges.chargeAllocationUnits(b.id);
+    expect(context.map((u) => u.residentCount)).toEqual([1, 3]);
+    const preview = await charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'PERSON', percent: 100 }],
+    });
+    expect(preview.units.map((u) => u.operatingRial)).toEqual(['300000', '900000']);
+    await buildings.setResidentCount(b.id, u2.id, 4, manager.id);
+    await expect(charges.issueMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      previewHash: preview.previewHash, allocationComponents: [{ method: 'PERSON', percent: 100 }],
+    }, manager.id)).rejects.toBeInstanceOf(ConflictException);
+    expect(await prisma.fiscalPeriod.count({ where: { buildingId: b.id } })).toBe(0);
+  });
+
+  it('allocates a mixed monthly charge by area and actual resident counts with exact totals', async () => {
+    const { b, u1, u2 } = await setup();
+    const preview = await charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [
+        { method: 'AREA', percent: 50 },
+        { method: 'PERSON', percent: 50, unitValues: { [u1.id]: '1', [u2.id]: '3' } },
+      ],
+    });
+    expect(preview.units.map((u) => [u.unitId, u.operatingRial])).toEqual([[u1.id, '450000'], [u2.id, '750000']]);
+    expect(preview.units.reduce((sum, u) => sum + BigInt(u.operatingRial), 0n).toString()).toBe('1200000');
+    expect(preview.units[0].breakdown.map((x) => [x.method, x.percent, x.amountRial])).toEqual([['AREA', 50, '300000'], ['PERSON', 50, '150000']]);
+    expect(await prisma.fiscalPeriod.count({ where: { buildingId: b.id } })).toBe(0);
+
+    await expect(charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'PERSON', percent: 100, unitValues: { [u1.id]: '1' } }],
+    })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'AREA', percent: 70 }, { method: 'EQUAL', percent: 20 }],
+    })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('allocates by active unit parking spots and measured consumption weights', async () => {
+    const { b, u1, u2, manager } = await setup();
+    await prisma.parkingSpot.createMany({ data: [
+      { buildingId: b.id, unitId: u1.id, code: 'P-QA-1' },
+      { buildingId: b.id, unitId: u2.id, code: 'P-QA-2' },
+      { buildingId: b.id, unitId: u2.id, code: 'P-QA-3' },
+      { buildingId: b.id, unitId: u2.id, code: 'P-QA-4', active: false },
+    ] });
+    const context = await charges.chargeAllocationUnits(b.id);
+    expect(context.map((u) => u.activeParkingSpots)).toEqual([1, 2]);
+    const parking = await charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'PARKING', percent: 100 }],
+    });
+    expect(parking.units.map((u) => u.operatingRial)).toEqual(['400000', '800000']);
+    await prisma.parkingSpot.create({ data: { buildingId: b.id, unitId: u1.id, code: 'P-QA-5' } });
+    await expect(charges.issueMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      previewHash: parking.previewHash, allocationComponents: [{ method: 'PARKING', percent: 100 }],
+    }, manager.id)).rejects.toBeInstanceOf(ConflictException);
+    expect(await prisma.fiscalPeriod.count({ where: { buildingId: b.id } })).toBe(0);
+    const usage = await charges.previewMonthlyCharges(b.id, {
+      year: 1406, month: 7, operatingTotalRial: '1200000', reservePerUnitRial: '0', dueDay: 15,
+      allocationComponents: [{ method: 'USAGE', percent: 100, unitValues: { [u1.id]: '1.5', [u2.id]: '2.5' } }],
+    });
+    expect(usage.units.map((u) => u.operatingRial)).toEqual(['450000', '750000']);
+  });
+
+  it('previews and issues a single exact batch across a 64-unit building', async () => {
+    const t = tag();
+    const b = await prisma.building.create({ data: { slug: `qa-batch-${t}`, name: 'ساختمان آزمون صدور انبوه' } });
+    const units = await prisma.unit.createManyAndReturn({ data: Array.from({ length: 64 }, (_, i) => ({ buildingId: b.id, number: String(i + 1).padStart(3, '0'), floor: Math.floor(i / 4) + 1, areaM2: String(60 + (i % 5) * 10) })) });
+    const manager = await prisma.user.create({ data: { phone: phone(), displayName: 'مدیر آزمون انبوه' } });
+    await prisma.membership.create({ data: { userId: manager.id, buildingId: b.id, role: 'MANAGER' } });
+    const input = { year: 1406, month: 8, operatingTotalRial: '64000000', reservePerUnitRial: '10000', dueDay: 15, allocationComponents: [{ method: 'EQUAL', percent: 100 }] };
+    const preview = await charges.previewMonthlyCharges(b.id, input);
+    expect(preview.units).toHaveLength(64);
+    expect(preview.units.every((u) => u.operatingRial === '1000000' && u.reserveRial === '10000')).toBe(true);
+    expect(preview.units.reduce((sum, u) => sum + BigInt(u.amountRial), 0n).toString()).toBe('64640000');
+    expect(await prisma.journalEntry.count({ where: { buildingId: b.id } })).toBe(0);
+    const issued = await charges.issueMonthlyCharges(b.id, { ...input, previewHash: preview.previewHash }, manager.id);
+    expect(issued.units).toHaveLength(64);
+    expect(await prisma.journalEntry.count({ where: { buildingId: b.id, kind: 'CHARGE' } })).toBe(64);
+    expect(issued.units.reduce((sum, u) => sum + BigInt(u.amountRial), 0n).toString()).toBe('64640000');
+    expect(units).toHaveLength(64);
+  });
+
   it('a unit that paid its charge before the month closed gets a PAID statement (issue 1)', async () => {
     const { b, u1, u2, manager, accountant } = await setup();
     await charges.issueMonthlyCharges(b.id, charge(1406, 1), manager.id); // statement due 15 Ordibehesht 1406: in the future
