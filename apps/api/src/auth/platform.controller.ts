@@ -46,16 +46,27 @@ export class LoginController {
     if(!account.username || !salt || !hash || !/^[a-f0-9]{64}$/.test(hash)) throw new HttpException('حساب مدیر کل روی سرور تنظیم نشده است',503);
     if(typeof b?.password !== 'string' || b.password.length>256) throw new UnauthorizedException();
     const now=Date.now();
-    const key='limit:'+sha256(req.ip || 'local')+':'+Math.floor(now/600000);
+    const bucket=Math.floor(now/600000);
+    const reset=(bucket+1)*600000;
+    // Reserve an attempt before scrypt so concurrent requests cannot bypass the cap.
+    const key='limit:'+sha256(JSON.stringify([account.scope,req.ip||'local']))+':'+bucket;
     await this.db.platformAccess.deleteMany({where:{expires:{lt:new Date()}}});
     const attempts=await this.db.$queryRaw<Array<{scope:string}>>`
-      INSERT INTO ${prefix}"PlatformAccess" ("id","scope","expires") VALUES (${key},'1',${new Date(now+600000)})
+      INSERT INTO ${prefix}"PlatformAccess" ("id","scope","expires") VALUES (${key},'1',${new Date(reset)})
       ON CONFLICT ("id") DO UPDATE SET "scope"=(("PlatformAccess"."scope")::int+1)::text RETURNING "scope"`;
-    if(!attempts.length || Number(attempts[0]?.scope)>5) throw new HttpException('کمی بعد دوباره تلاش کنید',429);
+    if(!attempts.length || Number(attempts[0]?.scope)>5){
+      const seconds=Math.max(1,Math.ceil((reset-Date.now())/1000));
+      res.setHeader('Retry-After',String(seconds));
+      const time=new Date(reset).toLocaleTimeString('fa-IR',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',hour12:false});
+      throw new HttpException('تعداد تلاش‌ها بیش از حد مجاز است. از ساعت '+time+' به وقت تهران دوباره تلاش کنید.',429);
+    }
     const actual=await promisify(scrypt)(b.password,salt,32) as Buffer;
-    if(!timingSafeEqual(actual,Buffer.from(hash,'hex')) || b.username!==account.username) throw new UnauthorizedException('نام کاربری یا گذرواژه صحیح نیست');
+    if(!timingSafeEqual(actual,Buffer.from(hash,'hex')) || (typeof b.username!=='string'||b.username.trim()!==account.username)) throw new UnauthorizedException('نام کاربری یا گذرواژه صحیح نیست');
     const raw=randomBytes(32).toString('hex');
-    await this.db.platformAccess.create({data:{id:sha256(raw),scope:account.scope,expires:new Date(now+3600000)}});
+    await this.db.$transaction([
+      this.db.platformAccess.create({data:{id:sha256(raw),scope:account.scope,expires:new Date(now+3600000)}}),
+      this.db.platformAccess.deleteMany({where:{id:key}}),
+    ]);
     res.cookie(cookie,raw,{...options,maxAge:3600000});
     return {ok:true};
   }
