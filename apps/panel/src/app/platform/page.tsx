@@ -376,6 +376,7 @@ export default function Desk(){
   const [metric,plot]=useState(-1),[range,period]=useState(30),[membership,restrict]=useState(''),[samples,sample]=useState<number[]>([]);
   const [segment,group]=useState(''),[page,turn]=useState(0);
 
+  const [loginName,remember]=useState('');
   const [d,set]=useState<Data|null>(null),[note,say]=useState(''),[tab,go]=useState(0),[id,pick]=useState(''),[q,search]=useState(''),[role,filter]=useState(''),[region,locate]=useState(''),[hour,when]=useState(-1),[busy,wait]=useState(false);
   async function run(job:()=>Promise<void>){
     wait(true);say('');
@@ -390,9 +391,9 @@ export default function Desk(){
   },[d]);
   if(!d)return <main className="desk gate"><form className="card royal" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(async()=>{sample([]);await call('login',{username:f.get('username'),password:f.get('password')});await refresh()})}}>
     <Mark className="seal"/><h1>مدیریت کل اُرُسی</h1><p>ورود اختصاصی مدیر سامانه</p>
-    <label>نام کاربری<input required autoComplete="username" dir="ltr" name="username"/></label>
+    <label>نام کاربری<input required autoComplete="username" dir="ltr" name="username" defaultValue={loginName} autoCapitalize="none" spellCheck={false}/></label>
     <label>گذرواژه<input required type="password" name="password" dir="ltr" autoComplete="current-password"/></label>
-    <button className="btn" disabled={busy}>ورود به داشبورد</button><output>{note}</output><a href="/app">بازگشت به ورودی ساختمان</a></form></main>;
+    <button className="btn" disabled={busy}>ورود به داشبورد</button><output role="status">{note}</output><small>حروف بزرگ و کوچک نام کاربری و گذرواژه را بررسی کنید. اگر رمز را تغییر داده‌اید، رمز ذخیره‌شده مرورگر را جایگزین کنید.</small><a href="/app">بازگشت به ورودی ساختمان</a></form></main>;
   const {people,buildings,events,flows,asOf:now}=d;
   const building=buildings.find(b=>b.id===id);
   const current=(s:string|null)=>!!s&&Date.parse(s)>now-30*86400000;
@@ -510,7 +511,7 @@ export default function Desk(){
       if(f.get('next')!==f.get('confirm'))return say('تکرار گذرواژه یکسان نیست');
       void run(async()=>{
         await call('credentials',{username:f.get('username'),current:f.get('current'),next:f.get('next')});
-        set(null);nav(0);say('اطلاعات تغییر کرد. با اطلاعات جدید وارد شوید.');
+        remember(String(f.get('username')));set(null);nav(0);say('اطلاعات تغییر کرد. با اطلاعات جدید وارد شوید.');
       });
     }}>
     <Heading title="تغییر اطلاعات ورود" help="این تغییر فقط روی مدیر کل اثر دارد. همه نشست‌های مدیر کل بسته می‌شوند."/>

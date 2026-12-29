@@ -24,7 +24,8 @@ describe('Platform isolation',()=>{
     vi.stubEnv('PLATFORM_USER',user);
     vi.stubEnv('PLATFORM_HASH',user+':'+scryptSync(password,user,32).toString('hex'));
     const req={ip:user,get:()=> '1',cookies:{} as Record<string,string>} as unknown as Request;
-    const res={cookie:(k:string,v:string)=>{req.cookies[k]=v},clearCookie:()=>{}} as unknown as Response;
+    const retry=vi.fn();
+    const res={setHeader:retry,cookie:(k:string,v:string)=>{req.cookies[k]=v},clearCookie:()=>{}} as unknown as Response;
     const ctx={switchToHttp:()=>({getRequest:()=>req})} as unknown as ExecutionContext;
     const auth=new LoginController(db),guard=new PlatformGuard(db),desk=new PlatformController(db,new AuditService(db));
     try{
@@ -32,6 +33,7 @@ describe('Platform isolation',()=>{
       await expect(auth.login(req,{username:user,password:'incorrect'},res)).rejects.toMatchObject({status:401});
       await auth.login(req,{username:user,password},res);
       expect(await guard.canActivate(ctx)).toBe(true);
+      for(let i=0;i<6;i++)await auth.login(req,{username:user,password},res);
       const result=await desk.overview();
       expect(result.people).toBeInstanceOf(Array);
       const b=await db.building.create({data:{name:'Platform QA',slug:'qa-'+user}});
@@ -54,6 +56,18 @@ describe('Platform isolation',()=>{
       vi.stubEnv('PLATFORM_USER','rotated');
       await expect(guard.canActivate(ctx)).rejects.toMatchObject({status:401});
       vi.stubEnv('PLATFORM_USER',user);
+      const fixed=vi.spyOn(Date,'now').mockReturnValue(Date.now());
+      try{
+        for(let i=0;i<5;i++)await expect(auth.login(req,{username:user,password:'wrong'},res)).rejects.toMatchObject({status:401});
+        await expect(auth.login(req,{username:user,password},res)).rejects.toMatchObject({status:429});
+        expect(retry).toHaveBeenCalledWith('Retry-After',expect.any(String));
+        const changed=randomBytes(16).toString('hex');
+        vi.stubEnv('PLATFORM_USER',changed);
+        await auth.login(req,{username:changed,password},res);
+        vi.stubEnv('PLATFORM_USER',user);
+        fixed.mockReturnValue(Date.now()+600000);
+        await auth.login(req,{username:user,password},res);
+      }finally{fixed.mockRestore()}
       await desk.logout(req,res);
       await expect(guard.canActivate(ctx)).rejects.toMatchObject({status:401});
     }finally{await db.$disconnect()}
