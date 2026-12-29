@@ -124,6 +124,21 @@ try{
    }
  };
  await checkQueues();
+ const paymentQueue=page.locator('.summaryBand button').first();
+ await paymentQueue.click();
+ const payment=page.locator('.drill details').first();
+ if(await payment.count()){
+   await payment.locator('summary').click();
+   const memo='CI verification '+randomBytes(4).toString('hex');
+   page.once('dialog',async prompt=>{
+     page.once('dialog',confirm=>confirm.accept());
+     await prompt.accept(memo);
+   });
+   await payment.getByText('ویرایش توضیحات پرداخت').click();
+   await page.locator('.drill').getByText(memo,{exact:false}).waitFor({state:'attached'});
+   console.log('Confirmed payment memo persisted in CI');
+ }
+ await paymentQueue.click();
  for(const card of await page.locator('.stat > button[aria-pressed]').all()){
    console.log('Desk UI: chart',await card.innerText());await card.click();await page.locator('.plot').waitFor();await page.locator('.plot .series button').last().click();await page.locator('.plot .drill').waitFor();await button('بستن نمودار').click();
  }
