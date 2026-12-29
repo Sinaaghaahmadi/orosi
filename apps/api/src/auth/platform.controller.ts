@@ -138,8 +138,9 @@ export class PlatformController {
       this.db.requestEvent.findMany({where:{createdAt:{gte:since}},select:{actorId:true,createdAt:true,kind:true,status:true,request:{select:{id:true,buildingId:true,unitId:true,number:true}}}}),
       this.db.user.findMany({where:{lastSeenAt:{gte:since}},select:{id:true,lastSeenAt:true}}),
       this.db.statement.findMany({where:{period:{publishedAt:{not:null}},dueDate:{lte:new Date(now)}},orderBy:{dueDate:'desc'},distinct:['unitId'],select:{unitId:true,dueDate:true,issuedAt:true,amountRial:true}}),
-      this.db.journalLine.findMany({where:{account:'receivable',unitId:{not:null}},select:{unitId:true,debitRial:true,creditRial:true,entry:{select:{createdAt:true}}}})
+      this.db.journalLine.findMany({where:{account:'receivable',unitId:{not:null},entry:{createdAt:{lte:new Date(now)}}},select:{unitId:true,debitRial:true,creditRial:true,entry:{select:{createdAt:true}}}})
     ]);
+    const paymentUnits=new Map(payments.map(x=>[x.id,x.unitId]));
     const deadlines=new Map(bills.map(x=>[x.unitId,x]));
     const balances=new Map<string,bigint>();
     for(const l of lines){
@@ -149,7 +150,7 @@ export class PlatformController {
       balances.set(l.unitId,(balances.get(l.unitId)??BigInt(0))+BigInt(String(l.debitRial))-BigInt(String(l.creditRial)));
     }
     return {now,seen,bills:bills.filter(x=>x.issuedAt<=x.dueDate&&balances.has(x.unitId)).map(x=>({...x,balance:String(balances.get(x.unitId))})),events:[
-      ...audit.map(x=>({b:x.buildingId,u:x.targetType.toLowerCase()==='unit'?x.targetId:payments.find(p=>p.id===x.targetId)?.unitId,a:x.actorId,t:x.createdAt,s:x.action,id:x.targetId})),
+      ...audit.map(x=>({b:x.buildingId,u:x.targetType.toLowerCase()==='unit'?x.targetId:paymentUnits.get(x.targetId),a:x.actorId,t:x.createdAt,s:x.action,id:x.targetId})),
       ...requests.map(x=>({b:x.request.buildingId,u:x.request.unitId,a:x.actorId,t:x.createdAt,s:'درخواست '+x.request.number+' • '+x.kind,id:x.request.id})),
       ...payments.flatMap(x=>[{b:x.buildingId,u:x.unitId,a:x.makerId,t:x.createdAt,s:'ثبت پرداخت',amount:String(x.amountRial),id:x.id},...(x.decidedAt?[{b:x.buildingId,u:x.unitId,a:x.checkerId,t:x.decidedAt,s:x.status==='POSTED'?'تأیید پرداخت':'رد پرداخت',amount:String(x.amountRial),id:x.id}]:[])])
     ].sort((a,b)=>Number(b.t)-Number(a.t))};
