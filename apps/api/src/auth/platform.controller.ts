@@ -128,6 +128,44 @@ export class PlatformController {
     const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
     return {asOf:start,username:(await identity(this.db)).username,plans,flows,requests,pending,invites,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
   }
+  @Post('journeys')
+  @Header('Cache-Control','private, no-store')
+  async journeys(@Body() b:{id:string;unit?:string}){
+    if(!b||typeof b.id!=='string'||!b.id||typeof b.unit!=='string')throw new BadRequestException();
+    const buildingId=b.id,where={buildingId,...(b.unit?{unitId:b.unit}:{})};
+    if(b.unit&&!await this.db.unit.findFirst({where:{buildingId,id:b.unit},select:{id:true}}))throw new BadRequestException();
+    const [notes,visits,packages,requests,bookings,shifts,passes,payments]=await Promise.all([
+      this.db.deskNote.findMany({where:{unit:{buildingId},...(b.unit?{unitId:b.unit}:{})}}),
+      this.db.visit.findMany({where,select:{id:true,unitId:true,createdAt:true,createdById:true,kind:true,status:true,expectedOn:true,note:true,askedAt:true,answeredAt:true,answeredBy:true,answer:true,answerNote:true,arrivedAt:true,leftAt:true}}),
+      this.db.package.findMany({where,select:{id:true,unitId:true,number:true,createdAt:true,receivedById:true,status:true,carrier:true,remindedAt:true,pickedUpAt:true,handedById:true,override:true}}),
+      this.db.serviceRequest.findMany({where,select:{id:true,number:true,title:true,body:true,unitId:true,assigneeId:true,requesterId:true,status:true,createdAt:true,dueAt:true,doneAt:true,closedAt:true,rating:true,feedback:true,events:{orderBy:{createdAt:'asc'},select:{createdAt:true,actorId:true,kind:true,note:true,internal:true,status:true}}}}),
+      this.db.booking.findMany({where,select:{id:true,unitId:true,status:true,createdAt:true,userId:true,startAt:true,endAt:true,reason:true,events:{orderBy:{createdAt:'asc'},select:{createdAt:true,actorId:true,kind:true,note:true,status:true}}}}),
+      b.unit?[]:this.db.shiftNote.findMany({where:{buildingId}}),
+      this.db.visitorPass.findMany({where,select:{id:true,unitId:true,active:true,createdAt:true,createdById:true,from:true,to:true,until:true,note:true}}),
+      this.db.payment.findMany({where,select:{id:true,unitId:true,status:true,createdAt:true,makerId:true,amountRial:true,decidedAt:true,checkerId:true,reason:true,memo:true}})
+    ]);
+    const step=(at:Date|null,title:string,actor:string|null=null,note?:string|null,state?:string|null)=>({at,title,actor,note,state});
+    const card=(id:string,unit:string|null,group:string,title:string,state:string,steps:ReturnType<typeof step>[],owner?:string|null,due?:Date|null)=>{
+      const trail=steps.filter(s=>s.at).sort((a,b)=>Number(a.at)-Number(b.at));
+      return {id,unit,group,title,state,trail,owner,due,latest:trail[trail.length-1].at};
+    };
+    const rows=[
+      ...notes.map(x=>card(x.unitId,x.unitId,'لابی','دستور فعلی واحد به لابی','آخرین نسخه',[
+        step(x.updatedAt,'ویرایش دستور',x.updatedById,[x.text,x.quietFrom&&x.quietTo?'ساعت سکوت '+x.quietFrom+' تا '+x.quietTo:'',x.holdPackages?'مرسوله فقط نزد لابی بماند':''].filter(Boolean).join(' • '))])),
+      ...visits.map(x=>card(x.id,x.unitId,'لابی','مراجعه • '+(({GUEST:'مهمان',DELIVERY:'پیک',SERVICE:'خدمات'} as Record<string,string>)[x.kind]||'سایر'),x.status,[
+        step(x.createdAt,'ثبت مراجعه',x.createdById,[x.expectedOn,x.note].filter(Boolean).join(' • ')),step(x.askedAt,'استعلام از واحد'),
+        step(x.answeredAt,'پاسخ واحد',x.answeredBy,x.answerNote,x.answer),step(x.arrivedAt,'ورود'),step(x.leftAt,'خروج')])),
+      ...packages.map(x=>card(x.id,x.unitId,'لابی','مرسوله '+x.number,x.status,[step(x.createdAt,'دریافت در لابی',x.receivedById,x.carrier),step(x.remindedAt,'یادآوری'),step(x.pickedUpAt,'تحویل',x.handedById,x.override)])),
+      ...passes.map(x=>card(x.id,x.unitId,'لابی','مجوز تردد',!x.active?'غیرفعال':x.until&&x.until<new Date()?'منقضی':'فعال',[step(x.createdAt,'صدور مجوز',x.createdById,[x.from,x.to,x.note].filter(Boolean).join(' • '))],null,x.until)),
+      ...shifts.map(x=>card(x.id,null,'شیفت','دفتر لابی',x.kind,[step(x.createdAt,x.kind,x.authorId,x.text)])),
+      ...requests.map(x=>card(x.id,x.unitId,'خدمات','درخواست '+x.number+' • '+x.title+(x.rating?' • امتیاز '+x.rating+'/۵':''),x.status,[
+        step(x.createdAt,'ثبت درخواست',x.requesterId,x.body),...x.events.filter(e=>e.kind!=='created'||e.note).map(e=>step(e.createdAt,e.kind,e.actorId,(e.internal?'داخلی • ':'')+(e.note||''),e.status))],x.assigneeId,x.dueAt)),
+      ...bookings.map(x=>card(x.id,x.unitId,'رزرو','رزرو امکانات',x.status,[step(x.createdAt,'ثبت رزرو',x.userId,x.reason),...x.events.map(e=>step(e.createdAt,e.kind,e.actorId,e.note,e.status))],null,x.startAt)),
+      ...payments.map(x=>card(x.id,x.unitId,'مالی','پرداخت '+x.amountRial.toString()+' ریال',x.status,[step(x.createdAt,'ثبت پرداخت',x.makerId,x.memo),step(x.decidedAt,'بررسی مالی',x.checkerId,x.reason,x.status)]))
+    ].sort((a,b)=>Number(b.latest)-Number(a.latest));
+    await this.db.$transaction(async tx=>this.audit.record(tx,{buildingId,targetType:b.unit?'unit':'building',targetId:b.unit||buildingId,action:'platform.journeys.read',payload:{count:rows.length}}));
+    return {rows};
+  }
   @Post('building')
   @Header('Cache-Control','private, no-store')
   async building(@Body() b:{id:string}){
