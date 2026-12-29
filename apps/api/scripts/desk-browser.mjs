@@ -24,6 +24,10 @@ try{
  const db=new pg.Client({connectionString:process.env.DATABASE_URL});
  await db.connect();
  const {rows}=await db.query(`SELECT b.id,b.slug,u.phone,array_agg(DISTINCT m.role::text) as roles FROM "Membership" m JOIN "Building" b ON b.id=m."buildingId" JOIN "User" u ON u.id=m."userId" WHERE b.slug LIKE 'demo-%' OR b.slug='example-tower' GROUP BY b.id,u.phone ORDER BY b.slug,count(*)`);
+ const fixture=await db.query(`INSERT INTO "Visit" ("id","buildingId","unitId","name","status","createdById","askedAt","answeredAt","answer","answerNote","answeredBy")
+ SELECT 'ci-journey',b.id,m."unitId",'CI private guest','TURNED_AWAY',m."userId",now(),now(),'DECLINE','لطفاً مهمان وارد نشود',m."userId"
+ FROM "Membership" m JOIN "Building" b ON b.id=m."buildingId" WHERE b.slug='demo-emarat-almas' AND m."unitId" IS NOT NULL LIMIT 1 RETURNING "unitId"`);
+ assert.equal(fixture.rowCount,1);
  await db.end();
  const sessions=new Map();
  const tested=new Set(),problems=[];
@@ -168,6 +172,17 @@ try{
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
  await button('همه ساختمان‌ها').click();
  await page.locator('.tiles > button').filter({hasText:'الماس'}).first().click();
+ await button('مسیر فعالیت‌ها').click();
+ const journeys=page.locator('.journeys');
+ await journeys.locator('select[aria-label="محدوده فعالیت"]').selectOption(fixture.rows[0].unitId);
+ const visit=journeys.locator('.journey').filter({hasText:'لطفاً مهمان وارد نشود'}).first();
+ await visit.locator('summary').click();
+ await visit.getByText('لطفاً مهمان وارد نشود').waitFor();
+ assert((await visit.innerText()).includes('اجازه ورود ندهید'));
+ assert(!(await visit.innerText()).includes('CI private guest'));
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ console.log('Unit lobby decline timeline verified');
+ await button('واحدها').click();
  const openCases=page.locator('.summaryBand button').nth(1);
  await openCases.click();
  const drill=page.locator('.drill');
@@ -204,6 +219,10 @@ try{
  await page.locator('article.person').first().waitFor();
  assert.equal(await page.locator('select[aria-label="نوع رویداد"]').inputValue(),'گردش واحد');
  console.log('Desk UI: 500-unit mobile debt filter and ledger passed');
+ await page.locator('aside').getByText('ارتباطات',{exact:true}).click();
+ await page.locator('.channels button').filter({hasText:'لابی و خدمات'}).click();
+ await page.locator('.person summary').first().click();
+ await page.locator('.compose textarea').first().waitFor();
  await button('تغییر اطلاعات ورود').click();
  const replacement=randomBytes(24).toString('hex');
  await page.locator('[name=username]').fill('changed.qa');
