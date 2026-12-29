@@ -76,6 +76,9 @@ enum Role {
 }
 
 model Building {
+  city String?
+  latitude Float?
+  longitude Float?
   id          String   @id @default(cuid())
   slug        String   @unique
   name        String
@@ -150,6 +153,7 @@ model Unit {
 }
 
 model Membership {
+  guardDuty Boolean @default(false)
   id         String   @id @default(cuid())
   userId     String
   user       User     @relation(fields: [userId], references: [id])
