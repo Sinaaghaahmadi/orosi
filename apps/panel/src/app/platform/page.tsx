@@ -8,7 +8,7 @@ import './desk.css';
 
 type Person={id:string;phone:string;contact:string;displayName:string|null;createdAt:string;lastSeenAt:string|null;memberships:{buildingId:string;role:string;unit:{number:string}|null}[]};
 type Building={id:string;slug:string;name:string;createdAt:string;units:{id:string;number:string;floor:number;block:string|null;areaM2:string}[]};
-type Data={requests:{id:string;number:number;unitId:string|null;title:string;body:string|null;requesterId:string;assigneeId:string|null;buildingId:string;createdAt:string;status:string;dueAt:string}[];pending:{id:string;unitId:string;makerId:string;bankReference:string;memo:string|null;source:string;paidOn:string|null;receiptMime:string|null;buildingId:string;createdAt:string;amountRial:string}[];invites:{id:string;unitId:string|null;displayName:string|null;phone:string;role:string;invitedById:string|null;expiresAt:string;buildingId:string;createdAt:string;usedAt:string|null}[];username:string;plans:Plan[];flows:{debitRial:string;creditRial:string;entry:{seq:number;memo:string;createdAt:string;buildingId:string}}[];people:Person[];buildings:Building[];balances:{id:string;fund:string;amount:string}[];activity:{buildingId:string;action:string;_count:number}[];events:{userId:string;region:string|null;createdAt:string}[];devices:number;ms:number;analytics:boolean;push:boolean};
+type Data={asOf:number;requests:{id:string;number:number;unitId:string|null;title:string;body:string|null;requesterId:string;assigneeId:string|null;buildingId:string;createdAt:string;status:string;dueAt:string}[];pending:{id:string;unitId:string;makerId:string;bankReference:string;memo:string|null;source:string;paidOn:string|null;receiptMime:string|null;buildingId:string;createdAt:string;amountRial:string}[];invites:{id:string;unitId:string|null;displayName:string|null;phone:string;role:string;invitedById:string|null;expiresAt:string;buildingId:string;createdAt:string;usedAt:string|null}[];username:string;plans:Plan[];flows:{debitRial:string;creditRial:string;entry:{seq:number;memo:string;createdAt:string;buildingId:string}}[];people:Person[];buildings:Building[];balances:{id:string;fund:string;amount:string}[];activity:{buildingId:string;action:string;_count:number}[];events:{userId:string;region:string|null;createdAt:string}[];devices:number;ms:number;analytics:boolean;push:boolean};
 const roles:Record<string,string>={OWNER:'مالک',TENANT:'مستأجر',PROXY:'وکیل',BOARD:'هیئت‌مدیره',MANAGER:'مدیر',ACCOUNTANT:'حسابدار',STAFF:'خدمات',ADMIN:'ادمین',LOBBY:'لابی',TECHNICIAN:'تکنسین'};
 const names='مرکزی|گیلان|مازندران|آذربایجان شرقی|آذربایجان غربی|کرمانشاه|خوزستان|فارس|کرمان|خراسان رضوی|اصفهان|سیستان و بلوچستان|کردستان|همدان|چهارمحال و بختیاری|لرستان|ایلام|کهگیلویه و بویراحمد|بوشهر|زنجان|سمنان|یزد|هرمزگان|تهران|اردبیل|قم|قزوین|گلستان|خراسان شمالی|خراسان جنوبی|البرز'.split('|');
 const points=[[127,133],[113,65],[196,85],[52,46],[27,53],[64,135],[103,197],[186,249],[258,239],[340,104],[166,171],[344,270],[65,108],[99,127],[133,190],[97,155],[63,158],[139,216],[156,258],[87,85],[238,113],[223,191],[256,296],[170,108],[84,42],[151,130],[126,97],[245,72],[302,67],[320,174],[151,100]];
@@ -143,13 +143,13 @@ export default function Desk(){
   const [queue,show]=useState(-1);
   const [metric,plot]=useState(-1),[range,period]=useState(30),[membership,restrict]=useState(''),[samples,sample]=useState<number[]>([]);
   const [segment,group]=useState(''),[page,turn]=useState(0);
-  const [now,setNow]=useState(()=>Date.now());
+
   const [d,set]=useState<Data|null>(null),[note,say]=useState(''),[tab,go]=useState(0),[id,pick]=useState(''),[q,search]=useState(''),[role,filter]=useState(''),[region,locate]=useState(''),[hour,when]=useState(-1),[busy,wait]=useState(false);
   async function run(job:()=>Promise<void>){
     wait(true);say('');
     try{await job()}catch(e){if(e instanceof ApiError && e.status===401)set(null);say(e instanceof Error?e.message:'خطا در ارتباط')}finally{wait(false)}
   }
-  async function refresh(){const next=await call<Data>('overview');setNow(Date.now());sample(xs=>[...xs,next.ms].slice(-30));set(next)}
+  async function refresh(){const next=await call<Data>('overview');sample(xs=>[...xs,next.ms].slice(-30));set(next)}
   useEffect(()=>{let live=true;call<Data>('overview').then(x=>{if(live){set(x);sample([x.ms])}}).catch(e=>{if(live && e.status!==401)say('ارتباط با سرور برقرار نشد')});return()=>{live=false}},[]);
   useEffect(()=>{
     if(!d)return;
@@ -161,7 +161,7 @@ export default function Desk(){
     <label>نام کاربری<input required autoComplete="username" dir="ltr" name="username"/></label>
     <label>گذرواژه<input required type="password" name="password" dir="ltr" autoComplete="current-password"/></label>
     <button className="btn" disabled={busy}>ورود به داشبورد</button><output>{note}</output><a href="/app">بازگشت به ورودی ساختمان</a></form></main>;
-  const {people,buildings,events,flows}=d;
+  const {people,buildings,events,flows,asOf:now}=d;
   const building=buildings.find(b=>b.id===id);
   const current=(s:string|null)=>!!s&&Date.parse(s)>now-30*86400000;
   const members=(key:string)=>people.filter(u=>!key||u.memberships.some(m=>m.buildingId===key));
