@@ -161,7 +161,7 @@ export default function Desk(){
     <label>نام کاربری<input required autoComplete="username" dir="ltr" name="username"/></label>
     <label>گذرواژه<input required type="password" name="password" dir="ltr" autoComplete="current-password"/></label>
     <button className="btn" disabled={busy}>ورود به داشبورد</button><output>{note}</output><a href="/app">بازگشت به ورودی ساختمان</a></form></main>;
-  const {people,buildings,events}=d;
+  const {people,buildings,events,flows}=d;
   const building=buildings.find(b=>b.id===id);
   const current=(s:string|null)=>!!s&&Date.parse(s)>now-30*86400000;
   const members=(key:string)=>people.filter(u=>!key||u.memberships.some(m=>m.buildingId===key));
@@ -251,7 +251,7 @@ export default function Desk(){
           {valid&&<button disabled={busy} onClick={()=>annotate('invite',x,x.displayName,'نام دعوت‌شده '+x.phone)}>ویرایش نام دعوت‌شده</button>}</>});
       }
     }else if(k===2){
-      const lines=scopedRows(d.flows.map(f=>({...f,buildingId:f.entry.buildingId}))).filter(f=>same(f.entry.createdAt));
+      const lines=scopedRows(flows.map(f=>({...f,buildingId:f.entry.buildingId}))).filter(f=>same(f.entry.createdAt));
       const net=lines.reduce((v,f)=>v+BigInt(f.debitRial)-BigInt(f.creditRial),BigInt(0));
       extra='ابتدای روز '+money(history[index]-net)+' • خالص گردش '+money(net)+' • پایان روز '+money(history[index]);
       lines.forEach((f,i)=>rows.push({key:String(i),title:site(f.buildingId)?.name+' • سند '+fmt(f.entry.seq)+' • '+f.entry.memo,body:<p>{date(f.entry.createdAt)} • بدهکار {money(f.debitRial)} • بستانکار {money(f.creditRial)}</p>}));
@@ -312,7 +312,7 @@ export default function Desk(){
     return <article className="card stat" key={i}><Info text={descriptions[i]}/><button disabled={i===4&&!d.analytics} aria-pressed={metric===i} onClick={()=>{show(-1);plot(metric===i?-1:i)}}>{title}<strong>{value}</strong></button>
     {i>=6?<button className="link" onClick={()=>{plot(-1);show(i);document.querySelector(".summaryBand")?.scrollIntoView()}}>مشاهده جزئیات ‹</button>:<button className="link" onClick={()=>{nav(Number(to),i===5?'':id);if(to===2)group(i===0?'new':'active')}}>مشاهده جزئیات ‹</button>}</article>
     })}</div>
-    {[[2,6,5],[1,4,7],[0,8,9],[3]][g].includes(metric)&&<article className="card"><div className="tools">{metric!==3&&[7,14,30].map(n=><button key={n} aria-pressed={n===range} onClick={()=>period(n)}>{fmt(n)} روز</button>)}<button onClick={()=>plot(-1)}>بستن نمودار</button></div><Plot details={index=>records(metric,index)} key={metric+'-'+range} title={descriptions[metric]} values={history} days={metric===3?samples.map((_,i)=>'سنجش '+fmt(i+1)):dateLabels}/></article>}
+    {[[2,6,5],[1,4,7],[0,8,9],[3]][g].includes(metric)&&<article className="card"><div className="tools">{metric!==3&&[7,14,30].map(n=><button key={n} aria-pressed={n===range} onClick={()=>period(n)}>{fmt(n)} روز</button>)}<button onClick={()=>plot(-1)}>بستن نمودار</button></div><Plot details={index=>records(metric,index)} key={metric+'-'+range+'-'+now} title={descriptions[metric]} values={history} days={metric===3?samples.map((_,i)=>'سنجش '+fmt(i+1)):dateLabels}/></article>}
     </div>)}</>}
     {(tab===0||tab===1)&&!building&&<><Heading title="ساختمان‌ها" help="طرح نمونه با وضعیت عضویت ثبت‌شده تفاوت دارد. میزان فعالیت کارت از آخرین حضور اعضا در کل سامانه است."/><select aria-label="عضویت" value={membership} onChange={e=>restrict(e.target.value)}><option value="">همه وضعیت‌های عضویت</option>{['trial','active','paused','expired','unknown'].map(x=><option key={x} value={x}>{label(x)}</option>)}</select> <input placeholder="جست‌وجوی ساختمان" value={q} onChange={e=>search(e.target.value)}/>
     <div className="tiles">{buildings.filter(b=>b.name.includes(q)&&(!membership||stateOf(d.plans.find(p=>p.buildingId===b.id),now)===membership)).map(b=>{
