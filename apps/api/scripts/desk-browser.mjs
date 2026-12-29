@@ -115,13 +115,23 @@ try{
  await page.locator('[name=password]').fill(password);
  await button('ورود به داشبورد').click();
  await button('نمای کلی').waitFor();
+ const checkQueues=async()=>{
+   const buttons=page.locator('.summaryBand button');
+   assert.equal(await buttons.count(),4);
+   for(const b of await buttons.all()){
+     await b.click();await page.locator('.drill').waitFor();
+     await b.click();assert.equal(await page.locator('.drill').count(),0);
+   }
+ };
+ await checkQueues();
  for(const card of await page.locator('.stat > button[aria-pressed]').all()){
-   console.log('Desk UI: chart',await card.innerText());await card.click();await page.locator('.plot').waitFor();await button('بستن نمودار').click();
+   console.log('Desk UI: chart',await card.innerText());await card.click();await page.locator('.plot').waitFor();await page.locator('.plot .series button').last().click();await page.locator('.plot .drill').waitFor();await button('بستن نمودار').click();
  }
  console.log('Desk UI: login and chart toggles passed');
  assert.equal(await page.locator('.stat > button[aria-pressed]').count(),10);
  await button('ساختمان‌ها').click();
  await page.locator('.tiles > button').filter({hasText:'Platform QA'}).first().click();
+ await checkQueues();
  await button('وضعیت مالی').click();
  await button('تراز آزمایشی، مطالبات و سناریوی نقدینگی').click();
  await page.getByText('سناریوی نقدینگی • ۳۰ روز آینده').click();
