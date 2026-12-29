@@ -44,7 +44,7 @@ export default function ConsolePage() {
     <>
       <TopBar title="مدیریت" sub={`${me?.displayName ?? ''} · ${roles.map((r) => ROLE_FA[r]).join('، ')}`} />
       <main className="screen">
-        {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<FinanceReview key={buildingId} building={buildingId}/>} 
+        {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<><FinanceReview key={buildingId} building={buildingId}/><Link className="btn sec" href="/finance-lab">آزمایش گردش مالی با داده ساختگی</Link></>} 
         {error ? <ErrorNote message={error} /> : null}
         {buildings.length > 1 ? (
           <div className="field">
