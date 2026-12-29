@@ -238,16 +238,18 @@ function Pulse({d,open}:{d:Data;open:(b:string,u:string)=>void}){
  </section>
 }
 function Skyline({b}:{b:Building}){
-  const blocks=new Set(b.units.map(u=>u.block).filter(Boolean)).size;
-  const tower=b.units.some(u=>u.floor>=8);
-  const heights=blocks>1?[64,91,73]:tower?[106]:[47];
-  return <svg viewBox="0 0 180 120" width="145" role="img" aria-label={blocks>1?'چند بلوک':tower?'برج':'کم‌ارتفاع'}>
-    <circle cx="120" cy="48" r="38" fill="#ddb45d" opacity=".15"/>
-    {heights.map((h,i)=><g key={i} transform={'translate('+(90-24*heights.length+i*48)+' '+(112-h)+')'}>
-      <path d={'M0 '+h+'V10 Q19 -8 38 10 V'+h+'Z'} fill="#15345a" stroke="#e3b767"/>
-      <path d={'M38 10l8 6V'+h+'h-8Z'} fill="#20646a"/>
-      {Array.from({length:Math.floor((h-12)/11)*3},(_,j)=><rect key={j} x={6+j%3*10} y={12+Math.floor(j/3)*11} width="6" height="8" rx="2" fill={j%4?'#58babe':'#f6ce79'}/>)}
-    </g>)}<path d="M6 112H174" stroke="#ddb45d"/></svg>
+ const blocks=Array.from(new Set(b.units.map(u=>u.block))).map(block=>{
+ const list=b.units.filter(u=>u.block===block);
+ const floors=Array.from(new Set(list.map(u=>u.floor))).sort((a,b)=>a-b).map(f=>list.filter(u=>u.floor===f));
+ return {floors,w:Math.max(32,...floors.map(x=>x.length*8+8)),h:floors.length*10+14}
+ });
+ const width=blocks.reduce((n,x)=>n+x.w+9,0)||60,height=Math.max(50,...blocks.map(x=>x.h+8));
+ return <svg viewBox={'0 0 '+width+' '+height} width="90%" height="144" role="img" aria-label={fmt(blocks.length)+' بلوک، '+fmt(b.units.length)+' واحد'}>
+ {blocks.map(({floors,w,h},i)=><g key={i} transform={'translate('+(4+blocks.slice(0,i).reduce((v,x)=>v+x.w+9,0))+' '+(height-h-3)+')'}>
+ <path d={'M0 '+h+'V10 Q'+w/2+' -7 '+w+' 10 V'+h+'Z'} fill="#15345a" stroke="#e3b767"/>
+ <path d={'M'+w/2+' 4l3 3-3 3-3-3Z'} fill="#f9bf61"/>
+ {floors.map((floor,j)=>floor.map((u,k)=><rect key={u.id} x={(w-floor.length*8)/2+k*8+1} y={h-10-j*10} width="6" height="8" rx="2.8" fill={GLASS.desk[(k+j)%6]}><title>واحد {u.number} • طبقه {fmt(u.floor)}</title></rect>))}
+ </g>)}<path d={'M0 '+(height-3)+'h'+width} stroke="#ddb45d"/></svg>
 }
 export default function Desk(){
  const [target,aim]=useState('');
