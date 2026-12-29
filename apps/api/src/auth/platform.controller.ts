@@ -1,3 +1,4 @@
+import {BANDS} from '../expenses/expenses.service.js';
 import {financeReport} from '../dues/report.js';
 import { qaPage } from './qa-page.js';
 import { normalizePhone } from '../common/phone.js';
@@ -114,19 +115,51 @@ export class PlatformController {
   async overview(){
     const start=Date.now();
     const since=new Date(start-30*86400000);
-    const [buildings,people,balances,events,activity,devices,contacts,plans,flows,requests,pending,invites]=await Promise.all([
-      this.db.building.findMany({select:{id:true,slug:true,name:true,createdAt:true,units:{select:{id:true,number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
-      this.db.user.findMany({select:{id:true,phone:true,displayName:true,lastSeenAt:true,createdAt:true,memberships:{select:{buildingId:true,role:true,unit:{select:{id:true,number:true}}}}},orderBy:{createdAt:'desc'}}),
+    const [buildings,people,balances,events,activity,devices,contacts,plans,flows,requests,pending,invites,bills]=await Promise.all([
+      this.db.building.findMany({select:{id:true,slug:true,name:true,city:true,latitude:true,longitude:true,createdAt:true,units:{select:{id:true,number:true,floor:true,block:true,areaM2:true}}},orderBy:{name:'asc'}}),
+      this.db.user.findMany({select:{id:true,phone:true,displayName:true,lastSeenAt:true,createdAt:true,memberships:{select:{id:true,guardDuty:true,buildingId:true,role:true,unit:{select:{id:true,number:true}}}}},orderBy:{createdAt:'desc'}}),
       this.db.$queryRaw<Array<{id:string;fund:string;amount:string}>>`SELECT e."buildingId" AS id,l.fund::text AS fund,SUM(l."debitRial"-l."creditRial")::text AS amount FROM ${prefix}"JournalLine" l JOIN ${prefix}"JournalEntry" e ON e.id=l."entryId" WHERE l.account='bank' GROUP BY e."buildingId",l.fund`,
       this.db.loginPoint.findMany({where:{createdAt:{gte:since}},select:{userId:true,region:true,createdAt:true},orderBy:{createdAt:'desc'}}),
       this.db.auditEvent.groupBy({by:['buildingId','action'],where:{createdAt:{gte:since}},_count:true}),
       this.db.pushDevice.count(),this.db.directoryContact.findMany(),this.db.platformPlan.findMany(),this.db.journalLine.findMany({where:{account:"bank",entry:{createdAt:{gte:since}}},select:{debitRial:true,creditRial:true,entry:{select:{seq:true,memo:true,createdAt:true,buildingId:true}}}})
       ,this.db.serviceRequest.findMany({where:{OR:[{createdAt:{gte:since}},{status:{in:['RECEIVED','REVIEWING','ASSIGNED']}}]},select:{id:true,title:true,number:true,body:true,unitId:true,requesterId:true,assigneeId:true,buildingId:true,createdAt:true,status:true,dueAt:true}}),
       this.db.payment.findMany({where:{status:'PENDING'},select:{id:true,unitId:true,makerId:true,bankReference:true,paidOn:true,source:true,memo:true,receiptMime:true,buildingId:true,createdAt:true,amountRial:true}}),
-      this.db.invite.findMany({where:{createdAt:{gte:since}},select:{id:true,unitId:true,phone:true,displayName:true,role:true,expiresAt:true,invitedById:true,buildingId:true,createdAt:true,usedAt:true}})
+      this.db.invite.findMany({where:{createdAt:{gte:since}},select:{id:true,unitId:true,phone:true,displayName:true,role:true,expiresAt:true,invitedById:true,buildingId:true,createdAt:true,usedAt:true}}),
+      this.db.statement.findMany({where:{period:{publishedAt:{lte:new Date(start)}}},select:{unitId:true,status:true,dueDate:true},orderBy:{dueDate:"desc"}})
     ]);
     const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
-    return {asOf:start,username:(await identity(this.db)).username,plans,flows,requests,pending,invites,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
+    const billState:Record<string,string>={};
+    for(const row of bills){
+      if(billState[row.unitId]==='OVERDUE')continue;
+      if(row.status!=='PAID'&&row.dueDate.getTime()<start)billState[row.unitId]='OVERDUE';
+      else if(!billState[row.unitId]||billState[row.unitId]==='PAID')billState[row.unitId]=row.status;
+    }
+    return {billState,sampleMap:qa||process.env.CI==='true',asOf:start,username:(await identity(this.db)).username,plans,flows,requests,pending,invites,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
+  }
+  @Post('location')
+  async location(@Body() b:{id:string;city:string;latitude:number;longitude:number;previous:string}){
+    if(typeof b?.id!=='string'||typeof b.city!=='string'||!b.city.trim()||b.city.length>60||
+       !Number.isFinite(b.latitude)||b.latitude<24.7||b.latitude>40||!Number.isFinite(b.longitude)||b.longitude<43.8||b.longitude>63.6)
+      throw new BadRequestException('نام شهر و مختصات ایران را بررسی کنید');
+    return this.db.$transaction(async tx=>{
+      const prev=await tx.building.findUnique({where:{id:b.id},select:{city:true,latitude:true,longitude:true}});
+      if(!prev||JSON.stringify([prev.city,prev.latitude,prev.longitude])!==b.previous)throw new HttpException('موقعیت تغییر کرده است',409);
+      const data={city:b.city.trim(),latitude:b.latitude,longitude:b.longitude};
+      const r=await tx.building.updateMany({where:{id:b.id,...prev},data});
+      if(!r.count)throw new HttpException('موقعیت تغییر کرده است',409);
+      await this.audit.record(tx,{action:'platform.location',buildingId:b.id,targetType:'building',targetId:b.id,payload:{before:prev,after:data}});
+      return {ok:true};
+    });
+  }
+  @Post('duty')
+  async duty(@Body() b:{id:string;buildingId:string;guardDuty:boolean}){
+    if(typeof b?.id!=='string'||typeof b.buildingId!=='string'||typeof b.guardDuty!=='boolean')throw new BadRequestException();
+    return this.db.$transaction(async tx=>{
+      const r=await tx.membership.updateMany({where:{id:b.id,buildingId:b.buildingId,role:'LOBBY',guardDuty:!b.guardDuty},data:{guardDuty:b.guardDuty}});
+      if(!r.count)throw new HttpException('نقش یا مسئولیت تغییر کرده است',409);
+      await this.audit.record(tx,{action:'platform.duty',buildingId:b.buildingId,targetType:'membership',targetId:b.id,payload:{guardDuty:b.guardDuty}});
+      return {ok:true};
+    });
   }
   @Get('pulse')
   @Header('Cache-Control','private, no-store')
@@ -199,11 +232,12 @@ export class PlatformController {
     if(!b?.id||typeof b.id!=='string')throw new BadRequestException();
     const where={buildingId:b.id};
     const line=(kind:string,at:Date,title:string,unit:string|null,actor:string|null,status:string,amount:string|null)=>({kind,at,title,unit,actor,status,amount});
-    const [debts,statements,periods,plan]=await Promise.all([
+    const [debts,statements,periods,plan,checks]=await Promise.all([
       this.db.journalLine.groupBy({by:['unitId'],where:{account:'receivable',unit:where,entry:where},_sum:{debitRial:true,creditRial:true}}),
       this.db.statement.findMany({where,select:{id:true,unitId:true,status:true,dueDate:true,amountRial:true,period:{select:{year:true,month:true,publishedAt:true}}}}),
       this.db.fiscalPeriod.findMany({where,select:{year:true,month:true,status:true,closedAt:true},orderBy:[{year:'desc'},{month:'desc'}]}),
-      this.db.platformPlan.findUnique({where})
+      this.db.platformPlan.findUnique({where}),
+      this.db.expense.findMany({where:{...where,status:"PENDING"},select:{id:true,makerId:true,title:true,amountRial:true,band:true,approvals:{select:{approverId:true,decision:true}}}})
     ]);
     const groups=await Promise.all([
       this.db.payment.findMany({where,select:{createdAt:true,status:true,amountRial:true,unitId:true,makerId:true}}).then(items=>items.map(x=>line('پرداخت',x.createdAt,'واریز',x.unitId,x.makerId,x.status,String(x.amountRial)))),
@@ -235,7 +269,7 @@ export class PlatformController {
       this.db.approval.findMany({where:{expense:where},select:{createdAt:true,approverId:true,decision:true,expense:{select:{title:true}}}}).then(rs=>rs.map(x=>line('تأیید هزینه',x.createdAt,x.expense.title,null,x.approverId,x.decision,null)))
     ]);
     const events=groups.flat().sort((x,y)=>+y.at-+x.at);
-    return {events,periods,statements,plan,debts:debts.map(x=>({unit:x.unitId,amount:String(BigInt(String(x._sum.debitRial??0))-BigInt(String(x._sum.creditRial??0)))}))};
+    return {checks:checks.map(x=>({...x,required:BANDS[x.band].approvals,roles:[...BANDS[x.band].approverRoles,'ADMIN']})),events,periods,statements,plan,debts:debts.map(x=>({unit:x.unitId,amount:String(BigInt(String(x._sum.debitRial??0))-BigInt(String(x._sum.creditRial??0)))}))};
   }
   @Post('unit')
   async updateUnit(@Body() b:{id:string;buildingId:string;number:string;floor:number;block:string|null;areaM2:string;version:string}){
