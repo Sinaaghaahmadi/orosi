@@ -44,3 +44,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           cd apps/api
           node scripts/desk-browser.mjs
+      - name: Restore disposable database and compare balances
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.db.id }}
+        run: bash apps/api/scripts/restore-drill.sh
