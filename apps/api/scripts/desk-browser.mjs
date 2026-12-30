@@ -38,12 +38,29 @@ try{
      const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
      assert(fonts.some(f=>f.isCustomFont&&/Vazir/i.test(f.familyName)&&f.glyphCount>0),JSON.stringify(fonts));
    }
+   console.log('Layout',width,await typography.evaluate(()=>[document.documentElement.scrollWidth,...Array.from(document.querySelectorAll('.door'),d=>{const a=d.querySelector('b').getBoundingClientRect(),b=d.querySelector('small').getBoundingClientRect(),c=d.getBoundingClientRect();return [b.top-a.bottom,a.left-c.left,c.right-a.right,c.bottom-b.bottom]})]));
    assert(await typography.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.door')].every(d=>{
      const title=d.querySelector('b'),a=title.getBoundingClientRect(),b=d.querySelector('small').getBoundingClientRect(),c=d.getBoundingClientRect();
      return a.bottom<=b.top+0.5&&a.left>=c.left&&a.right<=c.right&&b.bottom<=c.bottom&&getComputedStyle(title).fontWeight==='700';
    })), 'Sign-in typography at '+width);
    console.log('Vazir four doors passed',width);
  }
+ // Check each motion layer and the OS preference on the actual controls.
+ await typography.emulateMedia({reducedMotion:'no-preference'});
+ const motionState=()=>typography.evaluate(()=>{
+   const style=(sel,pseudo)=>getComputedStyle(document.querySelector(sel),pseudo);
+   return [style('.window-intro','::after').animationName,style('.door').animationName,
+     style('.door[aria-selected=true]','::before').animationName];
+ });
+ assert.deepEqual(await motionState(),['orosi-light','orosi-enter','orosi-confirm']);
+ await typography.locator('.door').nth(1).click();
+ assert.equal(await typography.locator('.door').nth(1).getAttribute('aria-selected'),'true');
+ await typography.emulateMedia({reducedMotion:'reduce'});
+ assert.deepEqual(await motionState(),['none','none','none']);
+ await typography.locator('.door').first().click();
+ assert.equal(await typography.locator('.door').first().getAttribute('aria-selected'),'true');
+ await typography.emulateMedia({reducedMotion:'no-preference'});
+ console.log('Three motion layers and reduced motion passed');
  await typography.locator('#phone').fill('۰۹۱۲۳۴۵۶۷۸۹');
  assert(await typography.locator('button[type=submit]').isEnabled());
  await typography.locator('#phone').fill('12345678901');
