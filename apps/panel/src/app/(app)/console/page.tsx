@@ -57,6 +57,7 @@ export default function ConsolePage() {
         <div className="card hub">
           {has('MANAGER','BOARD')&&<><Link className="btn" href="/building">گزارش مالی ساختمان</Link><Link className="btn sec" href="/console/requests">رسیدگی به درخواست‌ها</Link></>}
           {has('ACCOUNTANT')&&<><Link className="btn" href="/console/payments">ثبت و بررسی واریزها</Link><Link className="btn sec" href="/notify">اعلان آماده برای واحدها</Link></>}
+          {has('MANAGER')&&<Link className="metric" href="/changes/review">بررسی تغییرات اعضا ‹</Link>}
           <Link className="metric" href="/support">تیکت‌ها و پاسخ‌ها ‹</Link>
         </div>
         {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<FinanceReview key={buildingId} building={buildingId}/>} 

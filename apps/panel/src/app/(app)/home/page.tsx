@@ -1,4 +1,5 @@
 'use client';
+import {WalletSummary} from '@/components/ProfileTools';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -10,7 +11,9 @@ import { faDigits, jalaliDate, periodLabel, toman, tomanCompact } from '@/lib/fo
 import { useSession } from '@/lib/session';
 
 /** OA-01 Home: my statement, the building's funds, recent spend, the named account manager. */
-export default function HomePage() {
+export default function HomePage() {const {buildingId,unit}=useSession();return <Dashboard key={buildingId+'-'+unit?.id}/>}
+function Dashboard(){
+ const [reports,setReports]=useState(false);
   const { me, loading, buildingId, unit, isStaff, crewOnly, atDesk, signOut } = useSession();
   const router = useRouter();
   const [account,setAccount]=useState<DuesMine|null>(null);
@@ -40,13 +43,17 @@ export default function HomePage() {
     if (!buildingId || crewOnly) return;
     Promise.all([
       api<BuildingSummary>(`/buildings/${buildingId}`),
-      api<Statement[]>('/statements'),
+      api<Statement[]>('/statements')]).then(([s,st])=>{setSummary(s);setStatements(st)}).catch(e=>setError(e.message));
+ },[buildingId,crewOnly]);
+ useEffect(()=>{
+ if(!reports||!buildingId)return;
+ Promise.all([
       api<{ months: LatticeMonth[] }>(`/buildings/${buildingId}/periods`),
       api<Expense[]>(`/buildings/${buildingId}/expenses`),
     ])
-      .then(([s, st, l, ex]) => { setSummary(s); setStatements(st); setLattice(l.months); setExpenses(ex.slice(0, 3)); })
+      .then(([l, ex]) => { setLattice(l.months); setExpenses(ex.slice(0, 3)); })
       .catch((e) => setError(e.message));
-  }, [buildingId, crewOnly]);
+  }, [buildingId,reports]);
 
   if (loading || !me) return <main className="screen"><Skeleton h={56} /><Skeleton h={180} /><Skeleton h={140} /></main>;
   const mine = statements?.find((s) => s.unit.id === unit?.id) ?? null;
@@ -57,12 +64,13 @@ export default function HomePage() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
 
+        {unit&&buildingId&&<WalletSummary building={buildingId}/>}
         {unit&&<Card className="royal">
           <span className="lbl cardh">حساب امروز واحد {faDigits(unit.number)}</span>
           <strong style={{fontSize:'1.65rem'}}>{balance==null?'مانده را در حساب واحد بررسی کنید':BigInt(balance)===0n?'تسویه':(BigInt(balance)>0n?'بدهی ':'اعتبار ')+toman(balance.replace(/^-/,''))+' تومان'}</strong>
           <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
             <Link className="btn" href="/dues">پرداخت شارژ و ثبت واریز</Link>
-            <Link className="btn sec" href="/wallet">کیف پول آزمایشی و پاداش</Link>
+            
             <div className="quick-links">
               <Link href="/requests/new">درخواست تازه</Link>
               <Link href="/booking">رزرو تالار</Link>
@@ -133,7 +141,7 @@ export default function HomePage() {
             <span className="lbl">کلید را برای نظافت، مهمان یا تعمیرکار به لابی بسپارید؛ با کد تحویل داده می‌شود</span>
           </Link>
         </details>}
-        <details className="hub"><summary>گزارش مالی و هزینه‌های ساختمان</summary>
+        <details className="hub" onToggle={e=>{if(e.currentTarget.open)setReports(true)}}><summary>گزارش مالی و هزینه‌های ساختمان</summary>
         {/* Building finance */}
         {summary ? (
           <Card>

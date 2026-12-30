@@ -1,4 +1,5 @@
 'use client';
+import {Activity} from '@/components/ProfileTools';
 import {Thread,useLoad,date as serviceDate,msg,type Ticket} from '@/components/ServiceHub';
 import {UnitHistory} from '@/components/UnitHistory';
 import {FinanceReview} from '@/components/FinanceReview';
@@ -521,7 +522,7 @@ export default function Desk(){
     <section><small>مرکز مدیریت  /  {(tabs[tab]||(tab===7?'نبض ارسی':'امنیت حساب'))}  {building&&' / '+building.name}</small>
     <h1>{building?.name||(tabs[tab]||(tab===7?'نبض ارسی':'امنیت حساب'))} <Info text={['برای مشاهده روند، مقدار شاخص را انتخاب کنید.','روی ساختمان بزنید و اطلاعات واحدها، اسناد و سابقه را ببینید.','نام، تلفن، نقش یا ساختمان را محدود کنید. تغییر تماس شماره ورود را عوض نمی‌کند.','موقعیت ساختمان را روی نقشه ثبت کنید. آمار ورود از استان شبکه جداگانه محاسبه می‌شود.','اعلان در صندوق ثبت می‌شود. پوش به اجازه دستگاه نیاز دارد.','زمان پاسخ مربوط به خواندن داده است و تأخیر شبکه را شامل نمی‌شود.','پس از ذخیره دوباره وارد شوید.','صف فعالیت‌ها و وضعیت واحدها بر اساس آخرین اطلاعات ثبت‌شده.'][tab]}/></h1><output role="status">{busy?'در حال پردازش…':note}</output>
     {building&&<div className="tools"><button onClick={()=>nav(1)}>همه ساختمان‌ها</button>{[1,2,3,4].map(i=><button key={i} onClick={()=>nav(i,id)}>{i===1?'جزئیات':tabs[i]}</button>)}<button onClick={()=>edit(building)}><Motif edit/>ویرایش نام</button></div>}
-    {tab===0&&!building&&<><LeadInbox key={d.asOf}/><ServiceDesk/></>}
+    {tab===0&&!building&&<><LeadInbox key={d.asOf}/><Activity/><ServiceDesk/></>}
     {tab===7&&<Pulse d={d} open={(bid,uid)=>{nav(1,bid);aim(uid);window.scrollTo(0,0)}}/>}
  {tab===6&&<form className="card" onSubmit={e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
@@ -554,6 +555,7 @@ export default function Desk(){
       return <button key={k} type="button" aria-expanded={queue===k} style={{textAlign:'right',background:queue===k?'#ffffff22':'transparent',color:'white',padding:10,borderRadius:14,cursor:'pointer'}} onClick={()=>{plot(-1);show(queue===k?-1:k)}}>{title}<strong>{values[i]}</strong><small>{queue===k?'بستن جزئیات ↑':'نمایش جزئیات ‹'}</small></button>
     })}</div>
     {queue>=0&&records(queue)}
+    {building&&tab===1&&<Activity building={building.id}/>}
     {building&&tab===1&&<BuildingDesk initial={target} key={building.id+target} b={building} d={d} refresh={refresh} now={now}/>}
     {['مدیریت و مالی','محصول و استفاده','بازاریابی و جذب','فنی'].map((name,g)=><div className="metricGroup" key={name}>
     <Heading title={name} help={['موجودی دفتر، تعداد ساختمان‌ها و صف پرداخت‌ها','فعالیت حساب‌ها در سامانه و درخواست‌های ساختمان','ثبت‌نام و تبدیل دعوت به عضویت بر مبنای دعوت‌های ۳۰ روز گذشته','مدت خواندن اطلاعات در سرور'][g]}/>

@@ -24,9 +24,9 @@ export class AuthGuard implements CanActivate {
     const token = cookies[SESSION_COOKIE] ?? bearer;
     if (!token) throw new UnauthorizedException();
 
-    let payload: { sub: string; jti?: string; exp?: number };
+    let payload: { sub: string; phone?:string; jti?: string; exp?: number };
     try {
-      payload = await this.jwt.verifyAsync<{ sub: string; jti?: string; exp?: number }>(token);
+      payload = await this.jwt.verifyAsync<{ sub: string; phone?:string; jti?: string; exp?: number }>(token);
     } catch {
       throw new UnauthorizedException();
     }
@@ -39,7 +39,7 @@ export class AuthGuard implements CanActivate {
       where: { id: payload.sub },
       select: { id: true, phone: true, displayName: true, locale: true },
     });
-    if (!user) throw new UnauthorizedException();
+    if (!user || (payload.phone && payload.phone!==user.phone)) throw new UnauthorizedException();
     req.user = user;
     req.session = { jti: payload.jti, exp: payload.exp };
     return true;

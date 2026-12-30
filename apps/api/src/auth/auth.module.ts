@@ -1,3 +1,4 @@
+import {ChangeDesk,Changes} from './changes.controller.js';
 import {LeadsController} from './leads.controller.js';
 import { MemberServices, Operations, Intake } from './services.controller.js';
 import { LoginController, PlatformController, PlatformGuard, DeviceController } from './platform.controller.js';
@@ -16,7 +17,7 @@ import { SmsService } from './sms.service.js';
       }),
     }),
   ],
-  controllers: [LeadsController, MemberServices, Operations, Intake, AuthController, LoginController, PlatformController, DeviceController],
+  controllers: [ChangeDesk, Changes, LeadsController, MemberServices, Operations, Intake, AuthController, LoginController, PlatformController, DeviceController],
   providers: [PlatformGuard, AuthService, SmsService],
   exports: [AuthService, JwtModule, SmsService],
 })

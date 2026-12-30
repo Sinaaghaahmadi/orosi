@@ -174,6 +174,13 @@ export class MemberServices{
     return tx.notification.createMany({data:ids.map(userId=>({buildingId,userId,kind:'notice',title:'پیام حسابداری',body:templates[template],link:'/dues'}))});
    });
  }
+ @Get('wallet/summary')
+ async balance(@Param('buildingId') buildingId:string,@CurrentUser() u:SessionUser){
+ const where={buildingId,userId:u.id,status:'SUCCESS'} as const;
+ const [top,all]=await Promise.all([this.db.trialOrder.aggregate({where:{...where,kind:'TOPUP'},_sum:{amount:true}}),this.db.trialOrder.aggregate({where,_sum:{amount:true,spent:true,reward:true}})]);
+ const used=all._sum.spent??0n;
+ return {cash:String(2n*(top._sum.amount??0n)-(all._sum.amount??0n)+used),bonus:String((all._sum.reward??0n)-used)}
+ }
  @Get('wallet')
  wallet(@Param('buildingId') b:string,@CurrentUser() u:SessionUser){return new TrialWallet(this.db,b,u.id).view()}
  @Post('wallet')

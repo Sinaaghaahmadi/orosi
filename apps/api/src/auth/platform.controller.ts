@@ -429,7 +429,7 @@ function validateEndpoint(endpoint:string){
   if(typeof endpoint!=='string'||endpoint.length>2048||!/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com)\/[a-zA-Z0-9_:/%.=-]+$/.test(endpoint)) throw new BadRequestException('سرویس پوش پشتیبانی نمی‌شود');
 }
 // Empty Web Push wake-up: never put private content on a lock screen.
-async function wake(endpoint:string){
+export async function wake(endpoint:string){
   validateEndpoint(endpoint);
   const {VAPID_PRIVATE:d,VAPID_PUBLIC:k,VAPID_CONTACT:sub}=process.env;
   if(!d||!k||!sub) throw new Error('Push disabled');

@@ -1414,3 +1414,24 @@ model LeadChallenge {
   @@index([network, createdAt])
 }
 
+
+model ProfileChange {
+ id String @id @default(cuid())
+ buildingId String
+ userId String
+ memberId String
+ unitId String?
+ kind String
+ previous String
+ proposed String
+ status String
+ reviewer String?
+ note String @default("")
+ proof String?
+ expires DateTime?
+ attempts Int @default(0)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([buildingId,status,createdAt])
+ @@index([userId,createdAt])
+}

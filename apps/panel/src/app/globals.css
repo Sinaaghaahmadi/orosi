@@ -594,3 +594,38 @@ body[data-theme=day] .panes small{opacity:1}
 .shell .hub [role=alert]{color:var(--crit)}
 .shell .hub .btn{font-size:1rem;min-height:50px}
 @media(max-width:380px){.shell .hub .grid2{grid-template-columns:1fr}}
+
+/* One continuous header surface. No art beneath controls or labels. */
+.shell header.topbar{--gold2:var(--accent);background:var(--bg);color:var(--text);backdrop-filter:none;gap:4px;padding-inline:10px;min-height:72px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.shell header.topbar::before,.shell header.topbar::after{content:none;display:none;animation:none}
+.shell .topbar :is(.identity,.help,.back,.infoTip){flex:0 0 44px;display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0;border:none;background:transparent;color:var(--gold2);border-radius:50%}
+.shell .topbar .tt{display:flex;align-items:center;flex:1 1 105px;min-width:0;padding:8px 0;gap:0}
+.shell .topbar .tt b{font-size:1.05rem;line-height:1.65;white-space:normal;overflow-wrap:anywhere;overflow:visible;color:var(--text);padding:0;min-width:0}
+.infoTip{display:inline-grid;place-items:center;min-width:44px;min-height:44px;color:var(--gold2)}
+.infoTip span{font:700 16px/19px Georgia,serif;border:1.6px solid currentColor;text-align:center;width:22px;height:22px;border-radius:50%}
+.shell header.topbar .bell{display:flex;flex-basis:auto;gap:2px;min-width:44px;width:auto;align-items:center;justify-content:center}
+.shell header.topbar .bell .badge{position:static;display:grid;place-items:center;box-shadow:none;min-width:20px;height:20px;font-size:12px;line-height:1}
+.explain{width:min(90vw,400px);border:1px solid var(--line);border-radius:20px;background:var(--lac);color:var(--text);padding:20px;line-height:1.95;max-height:80dvh}
+.explain::backdrop{background:#061324aa}
+.explain p{margin-bottom:18px;white-space:pre-wrap}
+.shell .pushPanel{margin:10px 0}.pushPanel p{margin:0}
+.shell main.screen :is(.card,.grid2,.field,.metric,.form,.hub,.row,.btn,.list){min-width:0;overflow-wrap:anywhere}
+.shell main.screen :is(.row,.metric,.filters){flex-wrap:wrap}
+.shell .metric{gap:8px}
+.shell .tabbar{height:auto;min-height:calc(68px + env(safe-area-inset-bottom));flex-wrap:wrap}
+.shell .tabbar a{min-height:62px;min-width:46px;font-size:.77rem;line-height:1.45;overflow-wrap:anywhere;padding:5px 1px}
+.shell .tabbar a span{min-width:0;max-width:100%;white-space:normal}
+.shell .tabbar a.on::before{display:none}
+.shell main.screen{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.shell main.screen .lbl,.shell main.screen .btn,.shell .tabbar a{white-space:normal}
+.shell .quick-links a{font-size:.94rem;padding:8px;min-width:92px}
+.shell .card strong,.shell .amount{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.shell .sizeRow{display:flex;flex-wrap:wrap;gap:8px}
+.shell .sizeRow button{flex:1 1 42%;padding:10px;border:1px solid var(--line);border-radius:14px;min-height:50px}
+.shell .sizeRow [aria-pressed=true]{background:var(--action);color:var(--on-action)}
+.shell .walletLine{display:grid;gap:4px;text-decoration:none;color:var(--text);border-inline-start:4px solid var(--gold);background:var(--lac);padding:14px 18px;border-radius:16px}
+.walletLine b{font-size:1.25rem;color:var(--gold2)}
+@media(max-width:380px){.shell main.screen .grid2{grid-template-columns:minmax(0,1fr)}.shell .topbar .tt{flex-basis:92px}}
+html[style*="font-size"] .shell main.screen .grid2{grid-template-columns:minmax(0,1fr)}
+html[style*="font-size"] .shell main.screen{font-size:1rem}
+html[style*="font-size"] .shell .tabbar a{font-size:.72rem}
