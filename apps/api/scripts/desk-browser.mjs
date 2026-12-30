@@ -1,3 +1,4 @@
+import {landingChecks} from './landing-browser.mjs';
 // Runs against disposable CI PostgreSQL and locally built Next and Nest processes only.
 import pg from 'pg';
 import {spawn,execFileSync} from 'node:child_process';
@@ -21,6 +22,7 @@ try{
    }
  }
  browser=await chromium.launch({channel:'chrome',headless:true});
+ await landingChecks(browser);
  // Verify the rendered glyphs in Chromium, including all four sign-in tiles.
  const typography=await browser.newPage();
  await typography.goto('http://localhost:3002/app/');
@@ -472,3 +474,4 @@ try{
  assert.equal(tested.size,expected);assert.equal(problems.length,0);
  console.log('Desk UI: finance, timeline, membership, Persian edit, mobile width and logout passed');
 }finally{await browser?.close();panel.kill();api.kill()}
+
