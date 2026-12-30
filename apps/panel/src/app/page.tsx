@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { GLASS, GlassWindow } from '@/components/Emblem';
+import { Theme } from '@/components/Theme';
 import { api, ApiError, type Me } from '@/lib/api';
 import { type Door, DOORS, doorOf, landingFor } from '@/lib/doors';
 import { faDigits } from '@/lib/format';
@@ -18,6 +18,9 @@ const DEMO_PHONES: { door: Door; role: string; phone: string }[] = [
   { door: 'desk', role: 'لابی‌من الماس', phone: '09994000010' },
   { door: 'crew', role: 'تکنسین الماس', phone: '09994000018' },
 ];
+function digits(value:string) {
+  return value.replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16));
+}
 const KEY = 'orosi:door';
 
 /** SY-03 / SY-04: four doors, one sign-in. Phone → one-time code; accounts exist only through an invite. */
@@ -26,6 +29,10 @@ export default function SignIn() {
   const [door, setDoor] = useState<Door>('home');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [phone, setPhone] = useState('');
+  const [blurred,setBlurred]=useState(false);
+  const normalized=digits(phone).replace(/[\s-]/g,'').replace(/^(?:\+98|0098)(?=9)/,'0');
+  const valid=/^09\d{9}$/.test(normalized);
+  const invalid=!!phone && !valid && (blurred || normalized.length>=11);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,9 +44,9 @@ export default function SignIn() {
   const d = DOORS.find((x) => x.key === door)!;
 
   const request = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setError(null);
+    e.preventDefault(); if(!valid || busy)return; setBusy(true); setError(null);
     try {
-      const r = await api<{ sent: true; ttlSeconds: number; demo: boolean }>('/auth/otp/request', { json: { phone } });
+      const r = await api<{ sent: true; ttlSeconds: number; demo: boolean }>('/auth/otp/request', { json: { phone:normalized } });
       setDemoEligible(r.demo); setTtl(r.ttlSeconds); setStep('code');
     } catch (err) { setError(err instanceof ApiError ? err.message : 'ارتباط با سرور برقرار نشد'); }
     finally { setBusy(false); }
@@ -47,7 +54,7 @@ export default function SignIn() {
   const verify = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError(null);
     try {
-      await api('/auth/otp/verify', { json: { phone, code } });
+      await api('/auth/otp/verify', { json: { phone:normalized, code:digits(code) } });
       const me = await api<Me>('/auth/me').catch(() => null);
       router.replace(me ? landingFor(door, me).to : '/home');
     } catch (err) { setError(err instanceof ApiError ? err.message : 'ارتباط با سرور برقرار نشد'); setBusy(false); }
@@ -55,13 +62,23 @@ export default function SignIn() {
 
   return (
     <main className={`signin door-${door}`}>
-      <GlassWindow className="med" glass={GLASS[door]} />
-      <div><h1 className="wordmark">اُرُسی</h1><p className="tag">{d.fa === 'ساکنان' ? 'هر ریال، روشن.' : d.fa}</p></div>
+      <div className="window-intro">
+        <h1>اُرُسی</h1><p>مدیریت ساختمان</p><Theme />
+      </div>
+      {step==='phone' && <strong>با کدام نقش وارد می‌شوید؟</strong>}
 
       {step === 'phone' ? (
         <div className="doors" role="tablist" aria-label="از کدام در وارد می‌شوید؟">
           {DOORS.map((x) => (
-            <button key={x.key} type="button" role="tab" aria-selected={door === x.key} className={`door d-${x.key}`} onClick={() => pick(x.key)}>
+            <button key={x.key} type="button" role="tab" aria-selected={door === x.key} className={`door d-${x.key}`} onClick={() => pick(x.key)} tabIndex={door===x.key?0:-1}
+              onKeyDown={e=>{
+                if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+                e.preventDefault();
+                const offset=e.key==='ArrowLeft'?1:e.key==='ArrowRight'?-1:2;
+                const index=(DOORS.indexOf(x)+offset+DOORS.length)%DOORS.length;
+                pick(DOORS[index]!.key);
+                e.currentTarget.parentElement?.querySelectorAll('button')[index]?.focus();
+              }}>
               <b>{x.fa}</b><small>{x.who}</small>
             </button>
           ))}
@@ -73,11 +90,11 @@ export default function SignIn() {
           <p className="doortag">{d.tag}</p>
           <div className="field ltr">
             <label htmlFor="phone" style={{ textAlign: 'start', direction: 'rtl' }}>شماره‌ی همراه</label>
-            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0912 345 6789" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-            <span className="hint" style={{ direction: 'rtl', textAlign: 'start' }}>{d.hint}</span>
+            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0912 345 6789" value={phone} aria-describedby="phone-hint" aria-invalid={invalid} onBlur={()=>setBlurred(true)} onChange={(e) => {setPhone(e.target.value); setError(null);}} required />
+            <span id="phone-hint" aria-live="polite" className="hint" style={{ direction: 'rtl', textAlign: 'start' }}>{invalid?'شمارهٔ همراه باید ۱۱ رقم باشد و با ۰۹ شروع شود.':d.hint}</span>
           </div>
           {error ? <div className="banner crit" role="alert">{error}</div> : null}
-          <button className="btn" type="submit" disabled={busy || phone.trim().length < 10}>{busy ? 'در حال ارسال…' : 'دریافت کد ورود'}</button>
+          <button className="btn" type="submit" disabled={busy || !valid}>{busy ? 'در حال ارسال…' : 'دریافت کد ورود'}</button>
           {DEMO ? (
             <div className="banner" role="note" style={{ direction: 'rtl', textAlign: 'start' }}>
               <strong>نسخه‌ی نمایشی.</strong> یکی از نقش‌ها را انتخاب کنید؛ کد ورود حساب‌های نمایشی مجاز <bdi dir="ltr">{faDigits(DEMO_CODE)}</bdi> است.

@@ -36,14 +36,22 @@ try{
    assert.equal(nodeIds.length,4);
    for(const nodeId of nodeIds){
      const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
-     assert(fonts.some(f=>f.isCustomFont&&/Gulzar/i.test(f.familyName)&&f.glyphCount>0),JSON.stringify(fonts));
+     assert(fonts.some(f=>f.isCustomFont&&/Vazir/i.test(f.familyName)&&f.glyphCount>0),JSON.stringify(fonts));
    }
    assert(await typography.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.door')].every(d=>{
      const title=d.querySelector('b'),a=title.getBoundingClientRect(),b=d.querySelector('small').getBoundingClientRect(),c=d.getBoundingClientRect();
-     return a.bottom<=b.top+0.5&&a.left>=c.left&&a.right<=c.right&&b.bottom<=c.bottom&&getComputedStyle(title).fontWeight==='400';
+     return a.bottom<=b.top+0.5&&a.left>=c.left&&a.right<=c.right&&b.bottom<=c.bottom&&getComputedStyle(title).fontWeight==='700';
    })), 'Sign-in typography at '+width);
-   console.log('Gulzar four doors passed',width);
+   console.log('Vazir four doors passed',width);
  }
+ await typography.locator('#phone').fill('۰۹۱۲۳۴۵۶۷۸۹');
+ assert(await typography.locator('button[type=submit]').isEnabled());
+ await typography.locator('#phone').fill('12345678901');
+ assert(await typography.locator('button[type=submit]').isDisabled());
+ await typography.locator('.theme-switch').click();
+ await typography.reload();
+ await typography.locator('body[data-theme=day] .door').first().waitFor();
+ assert(await typography.evaluate(async()=>{const img=new Image();img.src='/app/window.webp';await img.decode();return img.naturalWidth>0}));
  await typography.close();
  const db=new pg.Client({connectionString:process.env.DATABASE_URL});
  await db.connect();
@@ -179,9 +187,13 @@ try{
    await page.evaluate(()=>document.fonts.ready.then(()=>true));
    const titles=await page.evaluate(()=>[...document.querySelectorAll('.topbar .tt b,.cardh,.eyebrow b,.poll-q,.req-k,.space .glyph')].map(el=>{
      const css=getComputedStyle(el);
-     return css.fontFamily.includes(css.getPropertyValue('--font-nastaliq').trim().replaceAll("'","").replaceAll('"','').split(',')[0]) && css.fontWeight==='400';
+     return css.fontFamily.includes(css.getPropertyValue('--font-vazir').trim().replaceAll("'","").replaceAll('"','').split(',')[0]) && css.fontWeight==='700';
    }));
    assert(titles.length>0&&titles.every(Boolean),'Heading regression '+role+JSON.stringify(titles));
+   await page.goto('http://localhost:3002/app/profile');
+   await page.locator('.metric .theme-switch').waitFor();
+   await page.locator('.metric .theme-switch').click();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    console.log('Mobile regression passed',role,titles.length);
    await page.close();
  }

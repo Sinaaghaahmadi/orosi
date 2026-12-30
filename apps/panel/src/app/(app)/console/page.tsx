@@ -50,7 +50,7 @@ export default function ConsolePage() {
 
   return (
     <>
-      <TopBar title="مدیریت" sub={`${me?.displayName ?? ''} · ${roles.map((r) => ROLE_FA[r]).join('، ')}`} />
+      <TopBar title="مدیریت" sub={`${summary?.name??''} · ${me?.displayName ?? ''} · ${roles.map((r) => ROLE_FA[r]).join('، ')}`} />
       <main className="screen">
         {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<FinanceReview key={buildingId} building={buildingId}/>} 
         {error ? <ErrorNote message={error} /> : null}
@@ -66,10 +66,11 @@ export default function ConsolePage() {
         {tasks&&summary&&<Card className="royal">
           <span className="lbl cardh">{canClose?'میز حسابدار':has('MANAGER')?'امروز در ساختمان':'پیگیری هیئت‌مدیره'}</span>
           <b>{tasks.billed?faDigits(tasks.billed)+' واحد دارای شارژ در دورهٔ باز':'شارژی در دورهٔ باز ثبت نشده است'}</b>
-          <p>واریزهای منتظر تأیید {faDigits(tasks.payments)} · هزینه‌های باز {faDigits(tasks.expenses)}</p>
+          <div className="metric">واریزهای منتظر تأیید<b>{faDigits(tasks.payments)}</b></div>
+          <a className="metric" href="#expense-review">هزینه‌های باز<b>{faDigits(tasks.expenses)} ‹</b></a>
           <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
             {has('MANAGER')&&!tasks.billed&&<Link className="btn sec" href="/console/charges">محاسبهٔ شارژ</Link>}
-            {has('MANAGER','ACCOUNTANT')&&<Link className="btn sec" href="/console/payments">پیگیری واریزها و بدهی</Link>}
+            {has('MANAGER','ACCOUNTANT')&&<Link className="btn" href="/console/payments">پیگیری واریزها و بدهی</Link>}
             {canClose&&<Link className="btn sec" href="/console/close">کنترل پایان ماه</Link>}
             {has('BOARD')&&<Link className="btn sec" href="/building">گزارش ساختمان</Link>}
           </div>
@@ -91,7 +92,7 @@ export default function ConsolePage() {
         ) : null}
 
         <Card>
-          <span className="lbl cardh">صندوق تأیید · هیچ گره‌ای تنها نیست</span>
+          <span id="expense-review" className="lbl cardh">صندوق تأیید · هیچ گره‌ای تنها نیست</span>
           <div className="list">
             {pending === null ? <Skeleton h={56} n={2} /> : pending.length === 0 ? <Empty text="هزینه‌ای در انتظار تأیید نیست." /> : pending.map((e) => (
               <Row key={e.id} onClick={() => router.push(`/console/expenses/${e.id}`)} title={e.title} sub={`${faDigits(e.evidence.length)} سند · سطح ${e.band}${e.vendor ? ' · ' + e.vendor : ''}`} trailing={<><Amount rial={e.amountRial} size="table" /><Pips required={e.policy.required} received={e.policy.received} /></>} />

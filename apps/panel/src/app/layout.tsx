@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { inter, nastaliq, ruqaa, vazirmatn } from '@/fonts';
+import { vazir } from '@/fonts';
 import { SwRegister } from '@/components/Shell';
 import './globals.css';
 
@@ -16,13 +16,14 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: '#080a1a',
-  colorScheme: 'dark',
+  colorScheme: 'dark light',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fa" dir="rtl" className={`${vazirmatn.variable} ${inter.variable} ${nastaliq.variable} ${ruqaa.variable}`}>
-      <body>
+    <html lang="fa" dir="rtl" className={vazir.variable}>
+      <body suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{__html:"try{if(localStorage.getItem('orosi-theme')==='day')document.body.dataset.theme='day'}catch{}"}} />
         <div className="room">
           <div className="shell">{children}</div>
         </div>
