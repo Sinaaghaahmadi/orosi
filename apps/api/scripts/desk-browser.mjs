@@ -21,6 +21,30 @@ try{
    }
  }
  browser=await chromium.launch({channel:'chrome',headless:true});
+ // Verify the rendered glyphs in Chromium, including all four sign-in tiles.
+ const typography=await browser.newPage();
+ await typography.goto('http://localhost:3002/app/');
+ await typography.locator('.door b').first().waitFor();
+ const cdp=await typography.context().newCDPSession(typography);
+ await cdp.send('DOM.enable');
+ await cdp.send('CSS.enable');
+ for(const width of [320,360,390,768,1440]){
+   await typography.setViewportSize({width,height:844});
+   await typography.evaluate(()=>document.fonts.ready.then(()=>true));
+   const {root}=await cdp.send('DOM.getDocument');
+   const {nodeIds}=await cdp.send('DOM.querySelectorAll',{nodeId:root.nodeId,selector:'.door b'});
+   assert.equal(nodeIds.length,4);
+   for(const nodeId of nodeIds){
+     const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
+     assert(fonts.some(f=>f.isCustomFont&&/Gulzar/i.test(f.familyName)&&f.glyphCount>0),JSON.stringify(fonts));
+   }
+   assert(await typography.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.door')].every(d=>{
+     const title=d.querySelector('b'),a=title.getBoundingClientRect(),b=d.querySelector('small').getBoundingClientRect(),c=d.getBoundingClientRect();
+     return a.bottom<=b.top+0.5&&a.left>=c.left&&a.right<=c.right&&b.bottom<=c.bottom&&getComputedStyle(title).fontWeight==='400';
+   })), 'Sign-in typography at '+width);
+   console.log('Gulzar four doors passed',width);
+ }
+ await typography.close();
  const db=new pg.Client({connectionString:process.env.DATABASE_URL});
  await db.connect();
  const {rows}=await db.query(`SELECT b.id,b.slug,u.phone,array_agg(DISTINCT m.role::text) as roles FROM "Membership" m JOIN "Building" b ON b.id=m."buildingId" JOIN "User" u ON u.id=m."userId" WHERE b.slug LIKE 'demo-%' OR b.slug='example-tower' GROUP BY b.id,u.phone ORDER BY b.slug,count(*)`);
@@ -152,7 +176,13 @@ try{
      await page.locator('#due').fill('۳۲');
      assert.equal(await page.getByRole('button',{name:'صدور شارژ',exact:true}).count(),0);
    }
-   console.log('Mobile regression passed',role);
+   await page.evaluate(()=>document.fonts.ready.then(()=>true));
+   const titles=await page.evaluate(()=>[...document.querySelectorAll('.topbar .tt b,.cardh,.eyebrow b,.poll-q,.req-k,.space .glyph')].map(el=>{
+     const css=getComputedStyle(el);
+     return css.fontFamily.includes(css.getPropertyValue('--font-nastaliq').trim().replaceAll("'","").replaceAll('"','').split(',')[0]) && css.fontWeight==='400';
+   }));
+   assert(titles.length>0&&titles.every(Boolean),'Heading regression '+role+JSON.stringify(titles));
+   console.log('Mobile regression passed',role,titles.length);
    await page.close();
  }
  for(const session of sessions.values()){

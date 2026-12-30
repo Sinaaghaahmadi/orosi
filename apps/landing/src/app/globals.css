@@ -36,7 +36,8 @@ h3 {
 h1,
 h2 {
   font-family: var(--font-head);
-  font-weight: 700;
+  font-weight: 400;
+  font-synthesis: none;
   color: var(--gold2);
   line-height: 1.9;
 }
@@ -283,6 +284,8 @@ footer {
   }
 }
 /* English: Latin letters need tighter leading than Nastaliq, and room for descenders inside the gold fill */
+html[lang='en'] { --font-head: var(--font-amiri), serif; }
+html[lang='en'] :is(h1, h2) { font-weight: 700; }
 html[lang='en'] :is(h1, h2),
 html[lang='en'] .lx .hero h1,
 html[lang='en'] .st :is(h1, h2) {
