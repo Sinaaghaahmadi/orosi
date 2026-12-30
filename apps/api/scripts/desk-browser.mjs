@@ -2,13 +2,13 @@ import {landingChecks} from './landing-browser.mjs';
 // Runs against disposable CI PostgreSQL and locally built Next and Nest processes only.
 import pg from 'pg';
 import {spawn,execFileSync} from 'node:child_process';
-import {randomBytes,scryptSync} from 'node:crypto';
+import {randomBytes,scryptSync,createHmac,randomUUID} from 'node:crypto';
 import {strict as assert} from 'node:assert';
 import {createRequire} from 'node:module';
 if(!process.env.CI||new URL(process.env.DATABASE_URL).hostname!=='localhost')throw Error('Requires disposable local CI');
 const {chromium}=createRequire(process.env.RUNNER_TEMP+'/ui/package.json')('playwright-core');
 const user=randomBytes(16).toString('hex'),password=randomBytes(24).toString('hex');
-const env={...process.env,FINANCE_V2:'true',PLATFORM_ANALYTICS:'true',DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
+const env={...process.env,LEAD_OTP_SECRET:randomBytes(32).toString("hex"),FINANCE_V2:'true',PLATFORM_ANALYTICS:'true',DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
 for(const script of ['prisma/seed.ts','prisma/seed-samples.ts'])execFileSync('pnpm',['exec','tsx',script],{stdio:'inherit',env});
 const api=spawn('node',['dist/main.js'],{env,stdio:'inherit'});
 const panel=spawn('pnpm',['--filter','panel','exec','next','start','-p','3002'],{env,stdio:'inherit'});
@@ -23,6 +23,22 @@ try{
  }
  browser=await chromium.launch({channel:'chrome',headless:true});
  await landingChecks(browser);
+ // Seed a challenge only in disposable CI Postgres. No phone gateway is involved.
+ const leadFixture=new pg.Client({connectionString:env.DATABASE_URL});
+ await leadFixture.connect();
+ const challenge=randomUUID();
+ const code=String(100000+Math.floor(Math.random()*900000));
+ const digest=createHmac('sha256',env.LEAD_OTP_SECRET).update(challenge+code).digest('hex');
+ try{
+   await leadFixture.query('INSERT INTO "LeadChallenge" ("id","phone","network","digest") VALUES ($1,$2,$3,$4)',[challenge,'+989121234567','CI',digest]);
+ }finally{await leadFixture.end()}
+ const sendLead=()=>fetch('http://localhost:3001/api/leads',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:'۰۹۱۲۱۲۳۴۵۶۷',code,challenge,name:'رویال آزمایشی',units:64,area:'',consent:true})});
+ const leadResult=await sendLead();
+ assert.equal(leadResult.status,201);
+ assert.equal((await leadResult.json()).tracking,challenge.slice(0,8).toUpperCase());
+ assert.equal((await sendLead()).status,400);
+ assert.equal((await fetch('http://localhost:3001/api/platform/leads',{headers:{'x-orosi-platform':'1'}})).status,401);
+ console.log('Lead saved, replay and unauthenticated inbox request rejected');
  // Verify the rendered glyphs in Chromium, including all four sign-in tiles.
  const typography=await browser.newPage();
  await typography.goto('http://localhost:3002/app/');
@@ -244,6 +260,14 @@ try{
  await page.locator('[name=password]').fill(password);
  await button('ورود به داشبورد').click();
  await button('نمای کلی').waitFor();
+ const inbox=page.locator('details').filter({hasText:'درخواست‌های ثبت ساختمان از سایت'});
+ await inbox.locator('summary').click();
+ await inbox.getByText(/رویال آزمایشی/).waitFor();
+ page.once('dialog',dialog=>dialog.accept());
+ await inbox.getByRole('button',{name:'پایان پیگیری'}).click();
+ await inbox.getByText(/رویال آزمایشی/).waitFor({state:'detached'});
+ await inbox.locator('summary').click();
+ console.log('Platform inbox follow-up passed');
  const checkQueues=async()=>{
    const buttons=page.locator('.summaryBand button');
    assert.equal(await buttons.count(),4);

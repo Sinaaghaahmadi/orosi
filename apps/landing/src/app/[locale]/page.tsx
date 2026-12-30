@@ -1,5 +1,5 @@
 import { setRequestLocale } from 'next-intl/server';
-import { globeSvg, sealSvg } from '@/art/site';
+import { globeSvg } from '@/art/site';
 import { Defs } from '@/components/Bits';
 import { Abroad } from '@/components/site/Abroad';
 import { Invite } from '@/components/site/Invite';
@@ -38,7 +38,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <Abroad c={c.abroad} globe={globeSvg(c.abroad.cities, c.abroad.tehran)} />
         <Plaque c={c.plaque} />
         <Pricing c={c.pricing} locale={locale} />
-        <Invite c={c.invite} seal={sealSvg(0, c.seals.wax[0]).replaceAll('s0', 'sdone')} />
+        <Invite c={c.invite} locale={locale} />
         <Tale c={c.tale} />
       </main>
       <Footer c={c.foot} />
@@ -46,3 +46,4 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     </div>
   );
 }
+

@@ -15,7 +15,7 @@ export async function landingChecks(browser) {
         sent=route.request().postDataJSON();
         return route.fulfill({json:{tracking:'ABCD1234'}});
       }
-      const file=path==='/'||path==='/en'?'/night/index.html':path;
+      const file=path==='/'||path==='/en'||path==='/en/'?'/night/index.html':path;
       if(!file.startsWith('/night/'))return route.abort();
       return route.fulfill({path:fileURLToPath(new URL('../../landing/public'+file,import.meta.url))});
     });

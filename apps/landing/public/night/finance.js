@@ -147,6 +147,21 @@ function extras(k){
     }
     const table=document.createElement('div');table.className='comparison'
     picker.after(table)
+    const recommend=document.createElement('details')
+    recommend.className='guide'
+    recommend.innerHTML='<summary>'+t('کدام طرح مناسب ساختمان ماست؟','Which plan fits?')+'</summary>'
+    const choice=document.createElement('div');choice.className='roles'
+    const output=document.createElement('p');output.setAttribute('aria-live','polite')
+    recommend.append(choice,output);table.after(recommend)
+    const needs=t(['مدیریت مالی','رزرو مشاعات','مدیریت لابی'],['Finance','Reservations','Concierge'])
+    ;['price','hall','house'].forEach((key,i)=>{
+      const b=document.createElement('button');b.textContent=needs[i]
+      b.onclick=()=>{
+        for(const other of choice.children)other.setAttribute('aria-pressed',other===b)
+        output.innerHTML='<a class="pill" href="#'+key+'">'+t('بررسی طرح ','Explore ')+plans[key][0]+'</a>'
+      }
+      choice.append(b)
+    })
     const calc=input.oninput
     input.oninput=()=>{
       calc()

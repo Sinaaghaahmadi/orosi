@@ -25,3 +25,20 @@
 @media(max-width:650px){.simulation{border-radius:18px}.figures div{flex-basis:118px}.roles{gap:6px}.roles button{padding:9px}.simulation .action input{display:block;margin:6px 0}.demoLinks a,#lower .demoLinks a{padding:10px}.simulation .action button{width:100%}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{body:has(.simulation) *{visibility:hidden}.simulation,.simulation *{visibility:visible!important}.simulation{position:absolute;inset:0;overflow:visible}.simulation button,.demoLinks,.roles{display:none!important}}
+.simulation :focus-visible{outline-color:#0b6260}
+.guide summary,.demoLinks a,.links a{min-height:44px;display:flex;align-items:center}
+.guide summary:before{content:"+";margin-inline-end:12px;color:var(--gold)}
+.guide details[open] summary:before{content:"−"}
+.inside .comparison a:focus-visible,.inside .comparison a:hover{background:#ffda93;color:#10243e}
+.panel form small a{text-decoration:underline;color:var(--gold)}
+.simulation .figures b{animation:financeIn .28s ease-out}
+@keyframes financeIn{from{opacity:.5;transform:translateY(3px)}}
+@media(max-width:385px){body .watch,body .primary{font-size:15px;min-height:44px}.simulation label{min-width:0}}
+@media(prefers-reduced-motion:reduce){.simulation .figures b{animation:none}}
+@media screen and (min-width:1151px){body.inside:not(.tour) header{position:sticky;top:0;background:#031633ef;backdrop-filter:blur(12px);z-index:12}}
+body.inside :focus-visible{scroll-margin-top:120px}
+@media print{
+ body:has(.simulation) :is(.scene,header,.tools,.amen,.share,.end,.links,#down){display:none!important}
+ body:has(#lower) main{display:none}
+ body:has(.simulation) :is(main,#lower,.intro,.simulation){position:static!important;transform:none!important;background:white!important;color:black!important;box-shadow:none;margin:0;padding:0;width:100%}
+}
