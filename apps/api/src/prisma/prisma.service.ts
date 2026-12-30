@@ -7,8 +7,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
-    const connectionString = process.env.DATABASE_URL;
+    let connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error('DATABASE_URL is not set');
+    const url = new URL(connectionString);
+    if (url.searchParams.get('sslmode') === 'require' && !url.searchParams.has('uselibpqcompat')) {
+      url.searchParams.set('sslmode', 'verify-full');
+      connectionString = url.href;
+    }
     super({ adapter: new PrismaPg({ connectionString }, process.env.VERCEL_ENV === 'preview' && process.env.PLATFORM_QA === 'isolated' ? { schema: 'orosi_qa_26' } : undefined) });
   }
 

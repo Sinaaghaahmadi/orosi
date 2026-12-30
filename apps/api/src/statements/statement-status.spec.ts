@@ -78,3 +78,9 @@ describe('unitsOf', () => {
     expect(unitsOf([{ unitId: 'u1' }, { unitId: null }, { unitId: 'u1' }, { unitId: 'u2' }])).toEqual(['u1', 'u2']);
   });
 });
+
+it('changes status at midnight in Tehran', () => {
+  const due = new Date('2026-12-13T00:00:00Z');
+  expect(isPastDue(due, new Date('2026-12-13T20:29:59.999Z'))).toBe(false);
+  expect(isPastDue(due, new Date('2026-12-13T20:30:00Z'))).toBe(true);
+});

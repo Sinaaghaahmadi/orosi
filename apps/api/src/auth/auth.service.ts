@@ -53,7 +53,7 @@ export class AuthService {
     if (!user && !invite) throw new UnauthorizedException('این شماره در ارسی ثبت نشده است');
 
     const last = await this.prisma.otpCode.findFirst({ where: { phone }, orderBy: { createdAt: 'desc' } });
-    if (last && Date.now() - last.createdAt.getTime() < OTP_MIN_INTERVAL_MS) {
+    if (last && last.expiresAt.getTime() > Date.now() && Date.now() - last.createdAt.getTime() < OTP_MIN_INTERVAL_MS) {
       throw new HttpException('کد قبلی هنوز معتبر است', 429);
     }
 
@@ -67,11 +67,19 @@ export class AuthService {
       ].map((m) => m.building.slug);
       fixed = fixedCodeAllowed(process.env, slugs);
     }
-    const code = fixed ? process.env.OTP_DEV_CODE! : otpCode(6);
-    await this.prisma.otpCode.create({
+    let code = fixed ? process.env.OTP_DEV_CODE! : otpCode(6);
+    while (!fixed && code === process.env.OTP_DEV_CODE) code = otpCode(6);
+    const issued = await this.prisma.otpCode.create({
       data: { phone, codeHash: sha256(`${phone}:${code}`), expiresAt: new Date(Date.now() + OTP_TTL_MS), ip: ip ?? null },
     });
-    await this.sms.sendOtp(phone, code);
+    if (!fixed) {
+      try {
+        await this.sms.sendOtp(phone, code);
+      } catch (error) {
+        await this.prisma.otpCode.update({ where: { id: issued.id }, data: { expiresAt: new Date() } });
+        throw error;
+      }
+    }
     return { sent: true, demo: fixed, ttlSeconds: OTP_TTL_MS / 1000 };
   }
 
@@ -79,10 +87,10 @@ export class AuthService {
     const phone = this.normalizePhone(rawPhone);
     const ascii = code.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
     const otp = await this.prisma.otpCode.findFirst({
-      where: { phone, consumedAt: null, expiresAt: { gt: new Date() } },
+      where: { phone },
       orderBy: { createdAt: 'desc' },
     });
-    if (!otp) throw new UnauthorizedException('کد منقضی شده است. کد تازه بگیرید');
+    if (!otp || otp.consumedAt || otp.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException('کد منقضی شده است. کد تازه بگیرید');
     if (otp.attempts >= OTP_MAX_ATTEMPTS) throw new UnauthorizedException('تعداد تلاش تمام شد. کد تازه بگیرید');
 
     if (otp.codeHash !== sha256(`${phone}:${ascii}`)) {
@@ -92,13 +100,25 @@ export class AuthService {
     }
 
     const user = await this.prisma.$transaction(async (tx) => {
-      await tx.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } });
+      const claimed = await tx.otpCode.updateMany({
+        where: { id: otp.id, consumedAt: null, expiresAt: { gt: new Date() }, attempts: { lt: OTP_MAX_ATTEMPTS } },
+        data: { consumedAt: new Date() },
+      });
+      if (claimed.count !== 1) throw new UnauthorizedException('کد دیگر معتبر نیست');
       let u = await tx.user.findUnique({ where: { phone } });
       if (!u) {
         u = await tx.user.create({ data: { phone } });
       }
       // consume every open invite for this phone into memberships
       const invites = await tx.invite.findMany({ where: { phone, usedAt: null, expiresAt: { gt: new Date() } } });
+      if (process.env.OTP_DEV_CODE && ascii === process.env.OTP_DEV_CODE) {
+        const buildings = await tx.membership.findMany({ where: { userId: u.id }, select: { buildingId: true } });
+        const ids = [...new Set([...buildings, ...invites].map((item) => item.buildingId))];
+        const rows = await tx.building.findMany({ where: { id: { in: ids } }, select: { slug: true } });
+        if (rows.length !== ids.length || !fixedCodeAllowed(process.env, rows.map((row) => row.slug))) {
+          throw new UnauthorizedException('کد تازه بگیرید');
+        }
+      }
       for (const inv of invites) {
         const has = await tx.membership.findFirst({ where: { userId: u.id, buildingId: inv.buildingId, unitId: inv.unitId ?? null, role: inv.role } });
         if (!has) await tx.membership.create({ data: { userId: u.id, buildingId: inv.buildingId, unitId: inv.unitId, role: inv.role } });

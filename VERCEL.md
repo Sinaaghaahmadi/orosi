@@ -89,3 +89,7 @@ pending expense, closes the open month and publishes it:
 ```sh
 BASE=https://orosi-sandy.vercel.app node e2e/smoke.mjs
 ```
+
+## Live sign-in checklist
+
+Use a separate database and domain for live accounts. Disable DEMO_MODE, SEED_DEMO and NEXT_PUBLIC_DEMO, remove OTP_DEV_CODE, and configure SMS_PROVIDER=kavenegar, KAVENEGAR_ENABLED=true, KAVENEGAR_API_KEY and the approved KAVENEGAR_OTP_TEMPLATE (single token). Verify delivery with a consenting test number before switching traffic. Keep previews on isolated data. Monitor GET /api/health for HTTP 503 and the OTP delivery error log. No OTP is sent for fixed-code sandbox logins.

@@ -1,0 +1,30 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { SmsService } from './sms.service.js';
+import { fixedCodeAllowed } from './demo-code.js';
+
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+it('does not silently succeed without delivery, even in a demo build', async () => {
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('DEMO_MODE', 'true');
+  vi.stubEnv('KAVENEGAR_ENABLED', 'false');
+  const send = vi.fn();
+  vi.stubGlobal('fetch', send);
+  await expect(new SmsService().sendOtp('test', '000000')).rejects.toMatchObject({ status: 503 });
+  expect(send).not.toHaveBeenCalled();
+  expect(fixedCodeAllowed({}, ['demo-test'])).toBe(false);
+});
+
+it('checks acceptance by the OTP provider', async () => {
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('KAVENEGAR_ENABLED', 'true');
+  vi.stubEnv('SMS_PROVIDER', 'kavenegar');
+  vi.stubEnv('KAVENEGAR_API_KEY', 'fake');
+  vi.stubEnv('KAVENEGAR_OTP_TEMPLATE', 'fake');
+  const send = vi.fn().mockResolvedValueOnce(Response.json({return:{status:400}}))
+    .mockResolvedValueOnce(Response.json({return:{status:200}}));
+  vi.stubGlobal('fetch', send);
+  const sms = new SmsService();
+  await expect(sms.sendOtp('test', '000000')).rejects.toMatchObject({status:503});
+  await expect(sms.sendOtp('test', '000000')).resolves.toBeUndefined();
+});

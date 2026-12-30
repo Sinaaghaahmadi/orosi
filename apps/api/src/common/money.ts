@@ -8,6 +8,7 @@ const RIAL_RE = /^-?\d{1,24}$/;
 
 export function parseRial(input: unknown): Rial {
   if (typeof input === 'bigint') return input;
+  if (typeof input === 'number' && !Number.isSafeInteger(input)) throw new RangeError('use a decimal string for large rial amounts');
   const s = typeof input === 'number' ? String(input) : typeof input === 'string' ? input.trim() : '';
   const ascii = s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٬,\s]/g, '');
   if (!RIAL_RE.test(ascii)) throw new RangeError(`invalid rial amount: ${String(input)}`);
@@ -35,6 +36,8 @@ export function sum(values: Iterable<Rial>): Rial {
 
 /** Split an amount by weights (e.g. unit areas) with exact remainder distribution. */
 export function allocateByWeight(total: Rial, weights: bigint[]): Rial[] {
+  if (weights.some((x) => x < 0n)) throw new RangeError('negative allocation weight');
+  if (total < 0n) return allocateByWeight(-total, weights).map((share) => -share);
   const w = sum(weights);
   if (w <= 0n) throw new RangeError('weights must sum to a positive value');
   const shares = weights.map((x) => (total * x) / w);
