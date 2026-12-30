@@ -38,6 +38,7 @@ try{
      const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
      assert(fonts.some(f=>f.isCustomFont&&/Vazir/i.test(f.familyName)&&f.glyphCount>0),JSON.stringify(fonts));
    }
+   console.log('Layout',width,await typography.evaluate(()=>[document.documentElement.scrollWidth,...Array.from(document.querySelectorAll('.door'),d=>{const a=d.querySelector('b').getBoundingClientRect(),b=d.querySelector('small').getBoundingClientRect(),c=d.getBoundingClientRect();return [b.top-a.bottom,a.left-c.left,c.right-a.right,c.bottom-b.bottom]})]));
    assert(await typography.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.door')].every(d=>{
      const title=d.querySelector('b'),a=title.getBoundingClientRect(),b=d.querySelector('small').getBoundingClientRect(),c=d.getBoundingClientRect();
      return a.bottom<=b.top+0.5&&a.left>=c.left&&a.right<=c.right&&b.bottom<=c.bottom&&getComputedStyle(title).fontWeight==='700';
