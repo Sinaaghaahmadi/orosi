@@ -30,6 +30,7 @@ function AccountPage() {
   const raw = useSearchParams().get('amount');
   const prefill=raw&&/^\d{1,22}$/.test(raw)?raw:null;
   const [data, setData] = useState<DuesMine | null>(null);
+  const [review, setReview]=useState(false);
   const [unitPick, setUnitPick] = useState('');
   const [open, setOpen] = useState(!!prefill);
   const [amount, setAmount] = useState(prefill ? (BigInt(prefill) / 10n).toString() : '');
@@ -53,10 +54,11 @@ function AccountPage() {
   const owed = unit ? BigInt(unit.owedRial) : 0n;
   const amountRial = tomanToRial(amount);
   const report = () => {
-    if (!unit || !amountRial) return;
+    if (!unit || !amountRial || busy || ref.trim().length<4) return;
+    if(!review){setReview(true);return;}
     setBusy(true); setError(null); setOk(null);
     api(`/buildings/${buildingId}/dues/report`, { json: { unitId: unit.id, amountRial, bankReference: ref.trim(), paidOn: new Date(`${tehranDay(-day)}T12:00:00+03:30`).toISOString(), ...(receipt ? { receipt: { mime: receipt.mime, dataBase64: receipt.dataBase64 } } : {}) } })
-      .then(() => { setOk('گزارش واریز ثبت شد. حسابدار با صورت‌حساب بانک تطبیق می‌دهد و نتیجه را در اعلان‌ها می‌بینید.'); setOpen(false); setAmount(''); setRef(''); setReceipt(null); load(); })
+      .then(() => { setOk('گزارش واریز ثبت شد. حسابدار با صورت‌حساب بانک تطبیق می‌دهد و نتیجه را در اعلان‌ها می‌بینید.'); setReview(false); setOpen(false); setAmount(''); setRef(''); setReceipt(null); load(); })
       .catch((e) => setError(e.message))
       .finally(() => setBusy(false));
   };
@@ -78,12 +80,13 @@ function AccountPage() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
-        {data && data.units.length > 1 ? <div className="filters" role="group" aria-label="واحد">{data.units.map((u) => <button key={u.id} type="button" aria-pressed={u.id === unit?.id} disabled={busy} onClick={() => {if(u.id!==unit?.id){setUnitPick(u.id);setAmount('');setRef('');setReceipt(null);setCert(null);setOpen(false);setOk(null);setError(null);}}}>واحد {faDigits(u.number)}</button>)}</div> : null}
+        {data && data.units.length > 1 ? <div className="filters" role="group" aria-label="واحد">{data.units.map((u) => <button key={u.id} type="button" aria-pressed={u.id === unit?.id} disabled={busy} onClick={() => {if(u.id!==unit?.id){setReview(false);setDay(0);setUnitPick(u.id);setAmount('');setRef('');setReceipt(null);setCert(null);setOpen(false);setOk(null);setError(null);}}}>واحد {faDigits(u.number)}</button>)}</div> : null}
 
         {!data || !unit ? <Skeleton h={160} /> : (
           <Card className="royal">
             <Eyebrow brand="حساب">مانده از روی دفتر</Eyebrow>
             {owed > 0n ? <><Amount rial={owed.toString()} size="hero" /><span className="lbl">بدهکار؛ با هر پرداخت تأییدشده همین‌جا کم می‌شود.</span></> : owed < 0n ? <><Amount rial={(-owed).toString()} size="hero" /><span className="lbl">بستانکار؛ از شارژ ماه‌های بعد کم می‌شود.</span></> : <><b className="poll-q">تسویه</b><span className="lbl">این واحد هیچ بدهی‌ای ندارد.</span></>}
+            {!open&&<p className="lbl">درگاه بانکی هنوز فعال نیست. اگر به حساب ساختمان واریز کرده‌اید، رسید را اینجا ثبت کنید.</p>}
             {!open ? <button className="btn" type="button" onClick={() => setOpen(true)}>واریز کرده‌ام: گزارش واریز</button> : null}
           </Card>
         )}
@@ -92,7 +95,13 @@ function AccountPage() {
         {open && unit ? (
           <Card className="sheet">
             <form className="form" onSubmit={(e) => { e.preventDefault(); report(); }}>
-              <span className="lbl cardh">گزارش واریز</span>
+              <span className="lbl cardh">{review?'بازبینی واریز':'گزارش واریز'} · واحد {faDigits(unit.number)}</span>
+              {review&&amountRial?<div className="card">
+                <strong>{toman(amountRial)} تومان</strong>
+                <p>کد پیگیری <bdi>{ref}</bdi></p>
+                <p>روز واریز {jalaliDate(new Date(tehranDay(-day)+'T12:00:00+03:30').toISOString())}</p>
+                <button type="button" className="btn sec" disabled={busy} onClick={()=>setReview(false)}>اصلاح اطلاعات</button>
+              </div>:<>
               <div className="field num"><label htmlFor="amt">مبلغ (تومان)</label><input id="amt" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />{amountRial ? <span className="hint">{toman(amountRial)} تومان</span> : amount ? <span className="hint" style={{ color: 'var(--crit)' }}>فقط رقم، به تومان</span> : null}</div>
               <div className="field ltr"><label htmlFor="ref">شمارهٔ پیگیری یا ارجاع بانک</label><input id="ref" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={40} dir="ltr" /></div>
               <div className="field"><span>روز واریز</span>
@@ -107,7 +116,8 @@ function AccountPage() {
                   )}
                 </div>
               </div>
-              <div className="grid2"><button className="btn sec" type="button" onClick={() => setOpen(false)}>انصراف</button><button className="btn" type="submit" disabled={busy || !amountRial || ref.trim().length < 4}>ثبت گزارش</button></div>
+              </>}
+              <div className="grid2"><button className="btn sec" type="button" disabled={busy} onClick={() => {setReview(false);setOpen(false)}}>انصراف</button><button className="btn" type="submit" disabled={busy || !amountRial || ref.trim().length < 4}>{busy?'در حال ثبت…':review?'تأیید و ثبت':'بازبینی'}</button></div>
               <p className="lbl" style={{ margin: 0 }}>تا حسابدار تطبیق ندهد چیزی در دفتر ثبت نمی‌شود. اگر تأیید نشود، دلیلش را در اعلان‌ها می‌بینید.</p>
             </form>
           </Card>

@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
-import {trialReward} from '../src/auth/trial-wallet.js';
-import {fixedCodeAllowed} from '../src/auth/demo-code.js';
+import {trialReward} from './trial-wallet.js';
+import {fixedCodeAllowed} from './demo-code.js';
 describe('isolated rewards',()=>{
  it('does not let a published demo code enter Vercel production',()=>{
   expect(fixedCodeAllowed({NODE_ENV:'production',VERCEL_ENV:'production',DEMO_MODE:'true'},['example-tower'])).toBe(false);
@@ -15,4 +15,17 @@ describe('isolated rewards',()=>{
   expect(trialReward(99999999999n,'TOPUP',0n,495000n)).toBe(5000n);
   expect(trialReward(10000n,'EARLY',0n,500000n)).toBe(0n);
  });
+});
+
+import {PracticeProvider,verifyReturn,type Invoice} from './gateway.js';
+it('requires matching provider evidence, never treating timeouts as success',async()=>{
+ const invoice:Invoice={id:'1',merchant:'practice',amount:50000n,currency:'IRR'};
+ const provider=new PracticeProvider('SUCCESS');
+ const {authority}=await provider.start(invoice);
+ expect((await verifyReturn(provider,invoice,authority)).status).toBe('SUCCESS');
+ expect((await verifyReturn(provider,invoice,'other')).status).toBe('PENDING');
+ for(const patch of [{id:'wrong'},{amount:1n},{merchant:'another'},{reference:''}]){
+  const wrong={start:provider.start,verify:async()=>({...await provider.verify(invoice,authority),...patch})};
+  expect((await verifyReturn(wrong,invoice,authority)).status).toBe('PENDING');
+ }
 });

@@ -1,3 +1,4 @@
+import {PracticeProvider,verifyReturn,type Receipt} from './gateway.js';
 import {BadRequestException, ForbiddenException} from '@nestjs/common';
 import type {Prisma} from '../generated/prisma/client.js';
 import type {PrismaService} from '../prisma/prisma.service.js';
@@ -37,8 +38,10 @@ export class TrialWallet{
     const order=rows.find(r=>r.id===x.orderId);
     if(!order)throw new ForbiddenException();
     if(order.status!=='PENDING')return {id:order.id,status:order.status};
-    if(order.kind!=='TOPUP'||!['SUCCESS','FAILED','CANCELLED'].includes(String(x.outcome))||typeof x.outcome!=='string')throw new BadRequestException();
-    const status=Date.now()-order.createdAt.getTime()>900000?'CANCELLED':x.outcome;
+    if(order.kind!=='TOPUP'||!['SUCCESS','FAILED','CANCELLED','PENDING'].includes(String(x.outcome))||typeof x.outcome!=='string')throw new BadRequestException();
+    const gateway=new PracticeProvider(Date.now()-order.createdAt.getTime()>900000?'CANCELLED':x.outcome as Receipt['status']);
+    const invoice={id:order.id,amount:order.amount,merchant:'practice',currency:'IRR' as const};
+    const {status}=await verifyReturn(gateway,invoice,'practice-'+order.id);
     const reward=status==='SUCCESS'?trialReward(order.amount,order.kind,0n,earned):0n;
     return tx.trialOrder.update({where:{id:order.id},data:{status,reward},select:{id:true,status:true}});
    }
@@ -64,7 +67,9 @@ export class TrialWallet{
     status='SUCCESS';spent=amount<bonus?amount:bonus;
    }else if(x.kind!=='TOPUP'||amount<10000n)throw new BadRequestException('حداقل شارژ هزار تومان است');
    const reward=trialReward(amount,kind,spent,earned);
-   return tx.trialOrder.create({data:{buildingId,userId,unitId,clientKey:key,kind,amount,reward:status==='PENDING'?0n:reward,spent,status},select:{id:true,status:true}});
+   const saved=await tx.trialOrder.create({data:{buildingId,userId,unitId,clientKey:key,kind,amount,reward:status==='PENDING'?0n:reward,spent,status},select:{id:true,status:true}});
+   if(status==='PENDING')await new PracticeProvider().start({id:saved.id,amount,currency:'IRR',merchant:'practice'});
+   return saved;
   });
  }
 }

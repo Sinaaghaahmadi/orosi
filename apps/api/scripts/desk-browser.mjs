@@ -249,6 +249,8 @@ try{
  const [first,again]=await Promise.all([submit('wallet',topup),submit('wallet',topup)]);
  assert.equal(first.id,again.id);
  const result=outcome=>submit('wallet',{orderId:first.id,outcome});
+ assert.equal((await result('PENDING')).status,'PENDING');
+ assert.equal((await read(member.get(srv+'wallet'))).cash,'0');
  await Promise.all([result('SUCCESS'),result('SUCCESS')]);
  assert.equal((await result('FAILED')).status,'SUCCESS');
  for(const outcome of ['FAILED','CANCELLED']){
@@ -258,6 +260,7 @@ try{
  }
  const bal=await read(member.get(srv+'wallet'));
  assert.equal(bal.cash,'1000000');assert.equal(bal.bonus,'10000');
+ assert.equal((await member.post(srv+'wallet',{data:{...topup,amount:'2000000'}})).status(),400);
  const start=Date.now();
  await Promise.all(Array.from({length:24},()=>read(member.get(srv+'tickets'))));
  console.log('24 concurrent member inbox reads (ms)',Date.now()-start);

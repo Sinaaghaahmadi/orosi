@@ -24,18 +24,19 @@ function Account({url,id}:{url:string;id:string}){
   try{
    const r=await api<{id:string;status:string}>(url,{json:outcome?{orderId:order,outcome}:{kind,unitId:id,amount:amount+'0',clientKey:key}});
    choose('');setAmount('');select(r.status==='PENDING'?r.id:'');
+   if(outcome&&r.status==='PENDING')say('تأیید بانک نرسیده است. شارژ دوباره نکنید؛ نتیجه را از گردش کیف پول بررسی کنید.');
    if(r.status!=='PENDING')say('نتیجهٔ آزمایشی · '+title[r.status]+' · پیگیری '+r.id.slice(-10)+(r.status==='SUCCESS'?'':' · موجودی تغییر نکرد'));
    refresh();
   }catch(e){say(msg(e))}finally{set(false)}
  }
  return <><div className="banner warn">تمرینی است. پول واقعی جابه‌جا نمی‌شود و بدهی ساختمان تغییر نمی‌کند.</div>
  {error&&<p role="alert">{error}</p>}{message&&<p className="card" role="status">{message}</p>}
- {data&&<section className="card"><b>موجودی این ساختمان</b><strong style={{fontSize:'1.45rem'}}>{money(data.cash)}</strong>
+ {data&&<section className="card"><b>موجودی تمرینی من در این ساختمان</b><strong style={{fontSize:'1.45rem'}}>{money(data.cash)}</strong>
  <div className="metric">اعتبار هدیه<b>{money(data.bonus)}</b></div>
  <label>پاداش کسب‌شده از سقف ۵۰۰٬۰۰۰ ریال<progress max="500000" value={data.earned}/></label>
  <small>۱٪ شارژ و ۲٪ بخش نقدی تسویهٔ کامل پیش از اولین سررسید باز. اعتبار هدیه اول مصرف می‌شود و خودش پاداش ندارد.</small></section>}
  {order?<section className="card"><b>شبیه‌ساز بازگشت از بانک</b><p>{money(data?.rows.find(r=>r.id===order)?.amount??'0')}</p>
- {['SUCCESS','FAILED','CANCELLED'].map(s=><button key={s} disabled={busy} className={'btn '+(s==='SUCCESS'?'':'sec')} onClick={()=>send(s)}>آزمایش · {title[s]}</button>)}</section>:kind?<section className="card">
+ {['SUCCESS','FAILED','CANCELLED','PENDING'].map(s=><button key={s} disabled={busy} className={'btn '+(s==='SUCCESS'?'':'sec')} onClick={()=>send(s)}>آزمایش · {title[s]}</button>)}<button className="btn sec" onClick={()=>select('')}>بازگشت به کیف پول</button></section>:kind?<section className="card">
  <label>{title[kind]} آزمایشی به تومان<input inputMode="numeric" maxLength={11} value={amount} onChange={e=>{setAmount(e.target.value.replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16)).replace(/[^0-9]/g,''));token(crypto.randomUUID())}}/></label>
  <b>{money(amount+'0')}</b><button className="btn" disabled={!amount||busy} onClick={()=>send()}>{kind==='PAY'?'تأیید پرداخت آزمایشی':'ورود به شبیه‌ساز بانک'}</button>
  <button disabled={busy} className="btn sec" onClick={()=>{choose('');setAmount('')}}>انصراف</button></section>:<>
