@@ -11,9 +11,10 @@ export const isSandboxSlug = (slug: string) =>
   slug.startsWith('demo-') || slug === 'example-tower';
 
 export function fixedCodeAllowed(
-  env: { NODE_ENV?: string; DEMO_MODE?: string },
+  env: { NODE_ENV?: string; DEMO_MODE?: string; VERCEL_ENV?: string },
   buildingSlugs: string[],
 ): boolean {
+  if (env.VERCEL_ENV === 'production') return false;
   if (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') return true;
   // Unknown runtime modes follow the same restrictions as production.
   if (env.DEMO_MODE !== 'true') return false;

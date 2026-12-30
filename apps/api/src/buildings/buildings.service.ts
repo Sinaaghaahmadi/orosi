@@ -154,7 +154,7 @@ export class BuildingsService {
     return { units: rows, presence: count((r) => r.presence), pay: count((r) => r.pay), at: now };
   }
 
-  async create(input: { slug: string; name: string; nameEn?: string; bankName?: string; ibanMasked?: string }, actorId: string) {
+  async create(input: { sector?:string; slug: string; name: string; nameEn?: string; bankName?: string; ibanMasked?: string }, actorId: string) {
     const exists = await this.prisma.building.findUnique({ where: { slug: input.slug } });
     if (exists) throw new ConflictException('slug تکراری است');
     return this.prisma.$transaction(async (tx) => {

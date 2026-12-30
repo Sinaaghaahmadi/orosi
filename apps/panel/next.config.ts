@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   // On Vercel the panel is reached through the landing domain (/app → this project), where /api is
   // already routed. API_ORIGIN also makes /api work when the panel is opened on its own *.vercel.app URL.
   async rewrites() {
-    const api = process.env.API_ORIGIN?.replace(/\/$/, '');
+    const api = process.env.VERCEL_GIT_COMMIT_REF==="preview/orosi-lab-31" ? process.env.LAB_API : process.env.API_ORIGIN?.replace(/\/$/, '');
     return api ? [{ source: '/api/:path*', destination: `${api}/api/:path*`, basePath: false }] : [];
   },
   async redirects(){

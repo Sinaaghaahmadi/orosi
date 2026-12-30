@@ -76,6 +76,7 @@ enum Role {
 }
 
 model Building {
+  sector String?
   city String?
   latitude Float?
   longitude Float?
@@ -1308,6 +1309,87 @@ model PlatformCredential {
   changedAt DateTime @updatedAt
 }
 
+model ServiceLead {
+  id String @id @default(cuid())
+  name String
+  phone String
+  district String
+  sector String
+  count Int
+  party String
+  company String
+  representative String
+  nationalId String
+  status String
+  note String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, createdAt])
+  @@index([phone, createdAt])
+}
+
+model SupportCase {
+  id String @id @default(cuid())
+  buildingId String
+  userId String
+  destination String
+  subject String
+  status String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([buildingId, destination, updatedAt])
+  @@index([userId, updatedAt])
+}
+
+model SupportLine {
+  id String @id @default(cuid())
+  ticketId String
+  actor String
+  label String
+  body String
+  createdAt DateTime @default(now())
+  @@index([ticketId, createdAt])
+}
+
+model TrialOrder {
+  id String @id @default(cuid())
+  buildingId String
+  userId String
+  unitId String
+  clientKey String
+  kind String
+  amount BigInt
+  reward BigInt
+  spent BigInt
+  status String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([userId, clientKey])
+  @@index([buildingId, userId, createdAt])
+}
+
+model UnitParty {
+  id String @id @default(cuid())
+  buildingId String
+  unitId String
+  userId String
+  sector String
+  party String
+  name String
+  nationalId String
+  representative String
+  updatedAt DateTime @updatedAt
+  @@unique([unitId, userId])
+}
+
+model DispatchLog {
+  id String @id @default(cuid())
+  buildingId String
+  userId String
+  template String
+  createdAt DateTime @default(now())
+  @@index([buildingId, userId, createdAt])
+}
 
 model SiteLead {
   verified Boolean @default(false)

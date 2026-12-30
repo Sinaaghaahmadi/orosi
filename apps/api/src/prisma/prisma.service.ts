@@ -10,11 +10,19 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     let connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error('DATABASE_URL is not set');
     const url = new URL(connectionString);
+    const lab = process.env.VERCEL_ENV==='preview' && process.env.OROSI_LAB==='yes';
+    if(process.env.VERCEL_GIT_COMMIT_REF==='preview/orosi-lab-31'&&!lab)throw new Error('Lab isolation required');
+    if(lab){
+      if(!process.env.JWT_SECRET||process.env.PLATFORM_QA!=='isolated')throw new Error('Missing lab configuration');
+      url.pathname='/orosi_lab_31';
+      url.searchParams.delete('schema');
+      connectionString=url.href;
+    }
     if (url.searchParams.get('sslmode') === 'require' && !url.searchParams.has('uselibpqcompat')) {
       url.searchParams.set('sslmode', 'verify-full');
       connectionString = url.href;
     }
-    super({ adapter: new PrismaPg({ connectionString }, process.env.VERCEL_ENV === 'preview' && process.env.PLATFORM_QA === 'isolated' ? { schema: 'orosi_qa_26' } : undefined) });
+    super({ adapter: new PrismaPg({ connectionString }, !lab && process.env.VERCEL_ENV === 'preview' && process.env.PLATFORM_QA === 'isolated' ? { schema: 'orosi_qa_26' } : undefined) });
   }
 
   async onModuleInit() {

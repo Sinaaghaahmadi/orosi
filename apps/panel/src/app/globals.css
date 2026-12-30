@@ -572,3 +572,25 @@ body[data-theme=day] .panes small{opacity:1}
     animation:none !important; transition:none !important; scroll-behavior:auto !important;
   }
 }
+
+/* Comfortable reading and touch targets in the service journeys. */
+.shell main.screen{font-size:1rem;line-height:1.85}
+.shell main.screen :is(.lbl,.hint,.row .grow small,.metric,small){font-size:.92rem;line-height:1.8}
+.shell main.screen :is(.btn,.row,.filters button){min-height:48px;white-space:normal;height:auto}
+.shell main.screen .filters{flex-wrap:wrap}
+.shell main.screen .btn{padding:10px 14px}
+.shell .hub{overflow-wrap:anywhere;min-width:0}
+.shell .hub :is(article,form,label),.shell form.hub{display:grid;gap:10px;min-width:0}
+.shell .hub article{border-bottom:1px solid var(--line);padding-block:14px}
+.shell .hub label.metric{display:flex}
+.shell .hub :is(input:not([type=checkbox]),textarea,select){width:100%;min-width:0;padding:10px;border:1px solid var(--border-strong);font:inherit;background:var(--glass);color:var(--text);border-radius:12px;min-height:50px}
+.shell .hub textarea{min-height:120px;resize:vertical}
+.shell .hub input[type=checkbox]{width:24px;height:24px;accent-color:var(--gold2)}
+.shell .hub progress{width:100%;accent-color:var(--gold)}
+.shell .hub summary{cursor:pointer;padding:14px 10px;color:var(--gold2);font-size:1rem;font-weight:700}
+.shell details.hub{border:1px solid var(--line);border-radius:14px;padding:4px 8px}
+.shell details.hub>*+*{margin-top:10px}
+.shell .hub button.card{text-align:start;width:100%;color:var(--text)}
+.shell .hub [role=alert]{color:var(--crit)}
+.shell .hub .btn{font-size:1rem;min-height:50px}
+@media(max-width:380px){.shell .hub .grid2{grid-template-columns:1fr}}

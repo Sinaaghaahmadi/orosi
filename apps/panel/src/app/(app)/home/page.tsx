@@ -61,7 +61,8 @@ export default function HomePage() {
           <span className="lbl cardh">حساب امروز واحد {faDigits(unit.number)}</span>
           <strong style={{fontSize:'1.65rem'}}>{balance==null?'مانده را در حساب واحد بررسی کنید':BigInt(balance)===0n?'تسویه':(BigInt(balance)>0n?'بدهی ':'اعتبار ')+toman(balance.replace(/^-/,''))+' تومان'}</strong>
           <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
-            <Link className="btn" href="/dues">گردش و گزارش واریز</Link>
+            <Link className="btn" href="/dues">پرداخت شارژ و ثبت واریز</Link>
+            <Link className="btn sec" href="/wallet">کیف پول آزمایشی و پاداش</Link>
             <div className="quick-links">
               <Link href="/requests/new">درخواست تازه</Link>
               <Link href="/booking">رزرو تالار</Link>
@@ -69,6 +70,7 @@ export default function HomePage() {
             </div>
           </div>
         </Card>}
+        <Link className="btn sec" href="/support">ارسال و پیگیری تیکت</Link>
         {/* StatementCard */}
         {statements === null ? <Skeleton h={190} /> : mine ? (
           <Card className="royal">
@@ -115,27 +117,23 @@ export default function HomePage() {
           );
         })() : null}
 
-        {unit ? (
-          <Link href="/parking" className="card lobby-card">
+        {unit && <details className="hub"><summary>پارکینگ، بازسازی و کلید</summary>
+        <Link href="/parking" className="card lobby-card">
             <Eyebrow brand="پارکینگ">پارکینگ</Eyebrow>
             <span className="lbl">خودروهای واحد، جای مهمان، و «خودرویی راهم را بسته»</span>
           </Link>
-        ) : null}
 
-        {unit ? (
           <Link href="/renovation" className="card lobby-card">
             <Eyebrow brand="بازسازی">مجوز بازسازی</Eyebrow>
             <span className="lbl">درخواست بازسازی واحد، شرط‌های مدیر و روزهای کار</span>
           </Link>
-        ) : null}
 
-        {unit ? (
           <Link href="/keys" className="card lobby-card">
             <Eyebrow brand="کلید">کلید امانتی</Eyebrow>
             <span className="lbl">کلید را برای نظافت، مهمان یا تعمیرکار به لابی بسپارید؛ با کد تحویل داده می‌شود</span>
           </Link>
-        ) : null}
-
+        </details>}
+        <details className="hub"><summary>گزارش مالی و هزینه‌های ساختمان</summary>
         {/* Building finance */}
         {summary ? (
           <Card>
@@ -163,14 +161,7 @@ export default function HomePage() {
           {isStaff ? <Link className="btn sec" href="/console">صندوق تأیید</Link> : null}
         </Card>
 
-        {/* Ostadkar */}
-        <Card className="sunk">
-          <div className="ostadkar">
-            <div className="mono" aria-hidden="true">ک</div>
-            <div className="nm"><b>کاوه نمونه</b><small>استادکار شما · مدیر حساب ساختمان</small></div>
-          </div>
-          <span className="lbl">شنبه تا چهارشنبه، ۹ تا ۱۷ · پاسخ به سؤال درباره‌ی هر قلم تا یک روز کاری</span>
-        </Card>
+        </details>
         <button className="btn sec" type="button" onClick={() => void signOut()}>خروج از حساب</button>
       </main>
     </>

@@ -14,7 +14,7 @@ import { CurrentUser, Public } from './decorators.js';
 import type { SessionUser } from './auth.service.js';
 
 const qa=process.env.VERCEL_ENV==='preview' && process.env.PLATFORM_QA==='isolated';
-const prefix=qa?Prisma.sql`"orosi_qa_26".`:Prisma.empty;
+const prefix=qa&&process.env.OROSI_LAB!=='yes'?Prisma.sql`"orosi_qa_26".`:Prisma.empty;
 const cookie = 'orosi_platform';
 const options = { httpOnly:true, secure: process.env.NODE_ENV === 'production', sameSite:'strict' as const, path:'/' };
 async function identity(db:PrismaService){

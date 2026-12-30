@@ -34,6 +34,8 @@ export default function Profile(){
       </section>
       <section className="card">
         <div className="metric">نمایش برنامه<Theme /></div>
+        {unit&&<Link className="metric" href="/identity">ثبت مشخصات حقیقی یا حقوقی واحد ‹</Link>}
+        <Link className="metric" href="/support">ارسال و پیگیری تیکت ‹</Link>
         <Link className="metric" href="/inbox">اعلان‌ها و تنظیمات ‹</Link>
         <Link className="metric" href="/help">راهنما ‹</Link>
       </section>

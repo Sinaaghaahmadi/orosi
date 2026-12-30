@@ -9,6 +9,7 @@ export class SmsService {
   private readonly logger = new Logger(SmsService.name);
 
   async sendOtp(phone: string, code: string): Promise<void> {
+    if(process.env.OROSI_LAB==='yes')throw new ServiceUnavailableException('فقط حساب‌های نمونه در دسترس‌اند');
     if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') return;
     const key = process.env.KAVENEGAR_API_KEY;
     const template = process.env.KAVENEGAR_OTP_TEMPLATE;
@@ -33,6 +34,7 @@ export class SmsService {
    */
   async notify(phone: string, text: string): Promise<boolean> {
     try {
+      if(process.env.OROSI_LAB==='yes')return false;
       if (process.env.SMS_PROVIDER !== 'kavenegar' || process.env.KAVENEGAR_ENABLED !== 'true') return false;
       const key=process.env.KAVENEGAR_API_KEY, sender=process.env.KAVENEGAR_SENDER;
       if(!key || !sender || !text.trim()) return false;
