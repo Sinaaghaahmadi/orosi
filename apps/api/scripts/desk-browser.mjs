@@ -103,7 +103,7 @@ try{
      const permit=(...rs)=>row.roles.some(x=>x==='ADMIN'||rs.includes(x));
      const root='buildings/'+row.id;
      await check('auth/me');
-     for(const suffix of ['','/periods','/inbox','/inbox/count','/requests'])await check(root+suffix);
+     for(const suffix of ['/services/tickets','/services/party','/services/wallet','','/periods','/inbox','/inbox/count','/requests'])await check(root+suffix);
      for(const suffix of ['/units','/lights','/dues/debtors'])await check(root+suffix,permit('MANAGER','ACCOUNTANT','BOARD'));
      await check(root+'/lobby/desk',permit('LOBBY','STAFF','MANAGER','BOARD'));
      await check(root+'/requests/stats',permit('MANAGER','BOARD','STAFF','TECHNICIAN','ACCOUNTANT'));
@@ -218,9 +218,136 @@ try{
    assert(await page.locator('main select').first().inputValue());
    assert(await page.evaluate(()=>getComputedStyle(document.body).colorScheme==='light'));
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await go('support');
+   await page.getByRole('button',{name:'تیکت جدید'}).click();
+   assert(await page.locator('select[name=destination] option[value=PLATFORM]').count());
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(role==='TENANT'){
+     await go('wallet');
+     await page.getByRole('button',{name:'شارژ آزمایشی کیف پول'}).click();
+     await page.locator('main input').fill('۱۰۰۰۰');
+     await page.getByRole('button',{name:'ورود به شبیه‌ساز بانک'}).click();
+     await page.getByRole('button',{name:'آزمایش · ناموفق',exact:true}).click();
+     await page.getByText(/نتیجهٔ آزمایشی · ناموفق/).waitFor();
+     await go('dues');
+     await page.getByRole('button',{name:/واریز کرده‌ام/}).click();
+     await page.locator('#amt').fill('۱۰۰۰۰');
+     await page.locator('#ref').fill('123456');
+     await page.getByRole('button',{name:'بازبینی',exact:true}).click();
+     await page.getByRole('button',{name:'اصلاح اطلاعات'}).waitFor();
+   }
+   if(role==='ACCOUNTANT'){
+    await go('notify');
+    await page.locator('main input[type=checkbox]').first().check();
+    await page.getByRole('button',{name:'بازبینی قبل از ارسال'}).click();
+    await page.getByRole('button',{name:'ویرایش گیرندگان'}).waitFor();
+   }
    console.log('Mobile regression passed',role,titles.length);
    await page.close();
  }
+ const site=await browser.newPage({viewport:{width:360,height:800}});
+ site.setDefaultTimeout(8000);
+ site.on('pageerror',e=>console.log('Site issue',e.message));
+ await site.route('http://localhost:3001/night/**',r=>{
+   const file=new URL(r.request().url()).pathname.split('/').pop();
+   if(!['index.html','app.js','language.js','inside.js','book.js','tour.js','sash.js','font.woff2'].includes(file))return r.abort();
+   return r.fulfill({path:'../landing/public/night/'+file});
+ });
+ await site.goto('http://localhost:3001/night/index.html#register');
+ await site.locator('#interest select[name=sector]').selectOption('RESIDENTIAL');
+ await site.locator('#interest input[name=site]').fill('سایت آزمایشی');
+ await site.locator('#nextStep').click();
+ await site.locator('#interest input[name=representative]').fill('مدیر آزمایشی');
+ await site.locator('#interest input[name=phone]').fill('09124444444');
+ await site.locator('#interest input[type=checkbox]').check();
+ await site.locator('#interest button[type=submit]').click();
+ await site.getByText(/کد پیگیری|Reference/).first().waitFor();
+ await site.reload();
+ await site.locator('#interest select[name=sector]').selectOption('BUSINESS');
+ await site.locator('#interest input[name=site]').fill('مجتمع تجاری');
+ await site.locator('#nextStep').click();
+ await site.locator('#interest select[name=party]').selectOption('COMPANY');
+ await site.locator('#interest input[name=company]').fill('شرکت آزمایشی');
+ await site.locator('#interest input[name=nationalId]').fill('۱۲۳۴۵۶۷۸۹۰۱');
+ await site.locator('#interest input[name=representative]').fill('نماینده');
+ await site.locator('#interest input[name=phone]').fill('۰۹۱۲۴۴۴۴۴۴۴');
+ await site.locator('#interest input[type=checkbox]').check();
+ await site.locator('#interest button[type=submit]').click();
+ await site.getByText(/کد پیگیری|Reference/).first().waitFor();
+ console.log('Site intake passed');
+ await site.close();
+ const lobbyRole=rows.find(x=>x.roles.includes('LOBBY')&&sessions.has(x.phone));
+ assert(lobbyRole);
+ const deskMobile=await sessions.get(lobbyRole.phone).newPage();
+ await deskMobile.setViewportSize({width:360,height:800});
+ await deskMobile.goto('http://localhost:3002/app/lobby');
+ await deskMobile.getByRole('button',{name:'مرسوله رسید',exact:true}).click({timeout:12000});
+ await deskMobile.locator('#pd').fill('پاکت آزمایشی',{timeout:12000});
+ await deskMobile.locator('#ps').fill('A3');
+ assert(await deskMobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await deskMobile.close();
+ console.log('Lobby mobile package form passed');
+ let tenant,unitId;
+ for(const x of rows.filter(x=>sessions.has(x.phone)&&x.roles.some(r=>['OWNER','TENANT','PROXY'].includes(r)))){
+  const balances=await (await sessions.get(x.phone).request.get('buildings/'+x.id+'/dues/mine')).json();
+  const debtor=balances.units.find(u=>BigInt(u.owedRial)>20000n);
+  if(debtor){tenant=x;unitId=debtor.id;break}
+ }
+ assert(tenant&&unitId,'An indebted fixture is required for wallet checks');
+ const member=sessions.get(tenant.phone).request;
+ const srv='buildings/'+tenant.id+'/services/';
+ const read=async r=>{const res=await r;assert(res.ok(),res.url()+' '+res.status()+' '+(res.ok()?'':(await res.text()).slice(0,150)));return res.json()};
+ const submit=(p,data)=>read(member.post(srv+p,{data}));
+ const topup={amount:'1000000',unitId,kind:'TOPUP',clientKey:randomBytes(12).toString('hex')};
+ const [first,again]=await Promise.all([submit('wallet',topup),submit('wallet',topup)]);
+ assert.equal(first.id,again.id);
+ const result=outcome=>submit('wallet',{orderId:first.id,outcome});
+ assert.equal((await result('PENDING')).status,'PENDING');
+ assert.equal((await read(member.get(srv+'wallet'))).cash,'0');
+ await Promise.all([result('SUCCESS'),result('SUCCESS')]);
+ assert.equal((await result('FAILED')).status,'SUCCESS');
+ for(const outcome of ['FAILED','CANCELLED']){
+  const order=await submit('wallet',{...topup,clientKey:randomBytes(12).toString('hex')});
+  assert.equal((await submit('wallet',{orderId:order.id,outcome})).status,outcome);
+  assert.equal((await submit('wallet',{orderId:order.id,outcome:'SUCCESS'})).status,outcome);
+ }
+ const bal=await read(member.get(srv+'wallet'));
+ assert.equal(bal.cash,'1000000');assert.equal(bal.bonus,'10000');
+ assert.equal((await member.post(srv+'wallet',{data:{...topup,amount:'2000000'}})).status(),400);
+ const payments=await read(member.get('buildings/'+tenant.id+'/dues/mine'));
+ const owed=payments.units.find(u=>u.id===unitId).owedRial;
+ const debit={...topup,kind:'PAY',clientKey:randomBytes(12).toString('hex'),amount:'99999999999'};
+ assert.equal((await member.post(srv+'wallet',{data:debit})).status(),400);
+ assert(BigInt(owed)>20000n);{
+   debit.amount='20000';
+   await Promise.all([submit('wallet',debit),submit('wallet',debit)]);
+   const after=await read(member.get(srv+'wallet'));
+   assert.equal(after.cash,'990000');assert.equal(after.paid[unitId],'20000');
+   const actual=await read(member.get('buildings/'+tenant.id+'/dues/mine'));
+   assert.equal(actual.units.find(u=>u.id===unitId).owedRial,owed);
+   console.log('Wallet debit and unchanged real ledger passed');
+ }
+ const start=Date.now();
+ await Promise.all(Array.from({length:24},()=>read(member.get(srv+'tickets'))));
+ console.log('24 concurrent member inbox reads (ms)',Date.now()-start);
+ const party={name:'نمونه',sector:'BUSINESS',party:'COMPANY',representative:'نماینده',nationalId:'۱۲۳۴۵۶۷۸۹۰۱',unitId};
+ assert.equal((await submit('party',party)).nationalId,'12345678901');
+ assert.equal((await member.post(srv+'party',{data:{...party,unitId:'unknown'}})).status(),403);
+ const lead={...party,count:8,company:'شرکت نمونه',phone:'09123456789',consent:true};
+ const entry=()=>read(member.post('service-interest',{data:lead}));
+ assert.equal((await entry()).code,(await entry()).code);
+ assert.equal((await member.get('platform/services')).status(),401);
+ const scopedTicket=await submit('tickets',{destination:'PLATFORM',subject:'پیگیری نمونه',body:'پیام آزمایشی'});
+ const other=rows.find(x=>x.id===tenant.id&&x.phone!==tenant.phone&&sessions.has(x.phone));
+ assert.equal((await sessions.get(other.phone).request.get(srv+'tickets/'+scopedTicket.id)).status(),403);
+ const acc=rows.find(x=>x.roles.includes('ACCOUNTANT')&&sessions.has(x.phone));
+ const accountant=sessions.get(acc.phone).request,accRoot='buildings/'+acc.id+'/services/';
+ const people=(await read(accountant.get(accRoot+'audience'))).units.flatMap(u=>u.people);
+ assert(people.length);
+ const payload={template:'check',people:[people[0].id,people[0].id]};
+ assert.equal((await read(accountant.post(accRoot+'notify',{data:payload}))).count,1);
+ assert.equal((await accountant.post(accRoot+'notify',{data:payload})).status(),429);
+ console.log('Orosi scoped services passed');
  for(const session of sessions.values()){
    const req=session.request;
    assert((await req.post('auth/logout')).ok());
@@ -242,6 +369,14 @@ try{
  await page.locator('[name=password]').fill(password);
  await button('ورود به داشبورد').click();
  await button('نمای کلی').waitFor();
+ await page.getByRole('button',{name:/درخواست‌های سایت/}).first().click();
+ await page.locator('summary').filter({hasText:'نمونه'}).first().waitFor();
+ await page.getByRole('button',{name:/تیکت‌های پشتیبانی/}).first().click();
+ await page.getByRole('button',{name:/پیگیری نمونه/}).click();
+ await page.locator('.hub textarea').fill('پاسخ تیم');
+ await button('ارسال پاسخ').click();
+ await page.getByRole('button',{name:/پاسخ داده شد.*پیگیری نمونه/}).waitFor();
+ await page.getByRole('button',{name:/تیکت‌های پشتیبانی/}).first().click();
  const checkQueues=async()=>{
    const buttons=page.locator('.summaryBand button');
    assert.equal(await buttons.count(),4);

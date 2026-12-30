@@ -10,9 +10,9 @@ function setupInside(k){
  group.innerHTML='<button type="button" aria-label="'+t('کمتر','Less')+'">−</button><button type="button" aria-label="'+t('بیشتر','More')+'">+</button>'
  group.firstChild.after(input)
  input.value=units;input.inputMode='numeric'
- const update=()=>{group.firstChild.disabled=+input.value<=2; if(input.validity.valid)units=+input.value}
+ const update=()=>{group.firstChild.disabled=+input.value<=1; if(input.validity.valid)units=+input.value}
  group.firstChild.onclick=()=>{input.stepDown();update()}
- group.lastChild.onclick=()=>{input.value=Math.max(2,Math.floor(+input.value)+1);update()}
+ group.lastChild.onclick=()=>{input.value=Math.max(1,Math.floor(+input.value)+1);update()}
  input.oninput=update;input.onfocus=()=>input.select();update()
  const presets=document.createElement('div');presets.className='quick'
  for(const n of [4,8,12,24,48]){

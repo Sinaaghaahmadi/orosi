@@ -10,6 +10,7 @@ import { useSession } from '@/lib/session';
 export default function NewBuildingPage() {
   const router = useRouter();
   const { me, loading, refresh, setBuildingId } = useSession();
+  const [sector,setSector]=useState('');
   const [name, setName] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [slug, setSlug] = useState('');
@@ -31,7 +32,7 @@ export default function NewBuildingPage() {
     setBusy(true); setError(null);
     try {
       const b = await api<{ id: string }>('/buildings', {
-        json: { slug, name: name.trim(), ...(nameEn.trim() ? { nameEn: nameEn.trim() } : {}), ...(bankName.trim() ? { bankName: bankName.trim() } : {}), ...(iban.trim() ? { ibanMasked: iban.trim() } : {}) },
+        json: { sector, slug, name: name.trim(), ...(nameEn.trim() ? { nameEn: nameEn.trim() } : {}), ...(bankName.trim() ? { bankName: bankName.trim() } : {}), ...(iban.trim() ? { ibanMasked: iban.trim() } : {}) },
       });
       await refresh();
       setBuildingId(b.id);
@@ -45,6 +46,8 @@ export default function NewBuildingPage() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         <Card className="form">
+          <label className="field">کاربری ساختمان<select required value={sector} onChange={e=>setSector(e.target.value)}><option value="">انتخاب کنید</option><option value="RESIDENTIAL">مسکونی</option><option value="BUSINESS">تجاری و اداری</option></select></label>
+          {sector&&<p>{sector==='BUSINESS'?'دفترها، فروشگاه‌ها و بهره‌برداران را در مرحلهٔ بعد وارد کنید.':'واحدها، مالکان و مستأجران را در مرحلهٔ بعد وارد کنید.'}</p>}
           <div className="field"><label htmlFor="n">نام ساختمان</label><input id="n" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="مثلاً: برج سرو" /></div>
           <div className="field ltr"><label htmlFor="ne">نام انگلیسی (اختیاری)</label><input id="ne" value={nameEn} onChange={(e) => setNameEn(e.target.value)} maxLength={80} /></div>
           <div className="field ltr">
@@ -54,7 +57,7 @@ export default function NewBuildingPage() {
           </div>
           <div className="field"><label htmlFor="bk">بانک حساب ساختمان (اختیاری)</label><input id="bk" value={bankName} onChange={(e) => setBankName(e.target.value)} maxLength={80} /></div>
           <div className="field ltr"><label htmlFor="ib">شبای پوشیده برای نمایش به مالکان (اختیاری)</label><input id="ib" value={iban} onChange={(e) => setIban(e.target.value)} maxLength={40} placeholder="IR•• •••• 4417" /></div>
-          <button className="btn" type="button" disabled={busy || !valid} onClick={() => void create()}>{busy ? '…' : 'ساختن ساختمان'}</button>
+          <button className="btn" type="button" disabled={busy || !valid || !sector} onClick={() => void create()}>{busy ? '…' : 'ساختن ساختمان'}</button>
           <span className="lbl">شما ادمین این ساختمان می‌شوید. بعد واحدها را اضافه کنید و مدیر و حسابدار را دعوت کنید.</span>
         </Card>
       </main>
