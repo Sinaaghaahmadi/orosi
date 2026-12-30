@@ -147,7 +147,7 @@ try{
      await page.getByRole('button',{name:'بررسی و صدور'}).click();
      await page.getByText('جمع پیش‌نمایش',{exact:false}).waitFor();
      await page.locator('summary').filter({hasText:'واحد ۱۲۰۴'}).first().click();
-     await page.getByText('جاری · مالک',{exact:false}).first().waitFor();
+     await page.locator('details[open] > p').filter({hasText:'جاری · مالک'}).first().waitFor();
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
      await page.locator('#due').fill('۳۲');
      assert.equal(await page.getByRole('button',{name:'صدور شارژ',exact:true}).count(),0);
