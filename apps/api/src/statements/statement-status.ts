@@ -51,7 +51,7 @@ export async function refreshUnitStatements(db: Db, unitIds: string | string[], 
 
   const unbilled = await db.journalLine.groupBy({
     by: ['unitId'],
-    where: { unitId: { in: ids }, account: 'receivable', entry: { kind: 'CHARGE', period: { status: { not: 'CLOSED' } } } },
+    where: { unitId: { in: ids }, account: 'receivable', entry: { kind: 'CHARGE', reversedBy: null, period: { status: { not: 'CLOSED' } } } },
     _sum: { debitRial: true },
   });
   const ledger = await db.journalLine.groupBy({ by: ['unitId'], where: { unitId: { in: ids }, account: 'receivable' }, _sum: { debitRial: true, creditRial: true } });
