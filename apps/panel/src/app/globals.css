@@ -22,7 +22,7 @@ a{color:var(--gold2)} button,input,select,textarea{font:inherit; color:inherit}
 .ltr{direction:ltr; unicode-bidi:isolate; font-family:var(--font-latin); font-variant-numeric:tabular-nums}
 [hidden]{display:none !important}
 /* gold-leaf lettering */
-.topbar .tt b,.signin h1,.brand-moment b{font-family:var(--font-head); font-weight:700; background:var(--foil); -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent}
+.topbar .tt b,.signin h1,.brand-moment b{font-family:var(--font-head); font-weight:400; font-synthesis:none; background:var(--foil); -webkit-background-clip:text; background-clip:text; color:transparent; -webkit-text-fill-color:transparent}
 
 /* ---- the room around the phone (desktop) ---- */
 .room{min-height:100dvh; display:flex; justify-content:center; background:var(--bg)}
@@ -39,7 +39,7 @@ a{color:var(--gold2)} button,input,select,textarea{font:inherit; color:inherit}
 .topbar{position:sticky; top:0; z-index:10; min-height:var(--topbar-h); padding-block-start:env(safe-area-inset-top,0px); display:flex; align-items:center; gap:12px; padding-inline:16px; background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(10px); border-block-end:1px solid var(--line)}
 .topbar .mini{width:26px; height:34px; flex:none; color:var(--gold)}
 .topbar .tt{flex:1; min-width:0; display:grid; line-height:1.4; padding-block:2px 8px}
-.topbar .tt b{font-size:1.25rem; line-height:2.05; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-inline:4px}
+.topbar .tt b{font-size:1.25rem; line-height:2.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-inline:5px}
 .topbar .tt small{font-size:.75rem; color:var(--text2); padding-inline:4px; margin-top:-2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .topbar .back,.topbar .help{width:44px; height:44px; display:grid; place-items:center; color:var(--gold2); border-radius:50%; margin-inline:-8px; flex:none} .topbar .back svg,.topbar .help svg{width:22px; height:22px}
 .topbar .back:hover,.topbar .help:hover{background:color-mix(in srgb,var(--gold) 14%,transparent)}
@@ -55,9 +55,9 @@ main.screen{flex:1; padding:18px 16px calc(var(--tabbar-h) + env(safe-area-inset
 .card{position:relative; background:var(--card-bg); border:1px solid var(--line); border-radius:14px; padding:18px 16px; display:grid; grid-template-columns:minmax(0,1fr); gap:10px; box-shadow:0 18px 40px -28px #000, inset 0 1px 0 rgba(244,222,162,.1)}
 .card.sunk{background:var(--glass); box-shadow:none}
 .card .lbl,.lbl{font-size:.8125rem; color:var(--text2); line-height:1.6}
-.cardh,.card .lbl.cardh{font-family:var(--font-head); font-weight:700; font-size:1.0625rem; line-height:2.1; color:var(--gold2)}
+.cardh,.card .lbl.cardh{font-family:var(--font-head); font-weight:400; font-synthesis:none; font-size:1.1875rem; line-height:2.2; color:var(--gold2)}
 .eyebrow{display:flex; align-items:center; gap:10px; font-size:.8125rem; font-weight:600; color:var(--text2); line-height:1.4}
-.eyebrow b{font-family:var(--font-head); font-size:1.0625rem; line-height:2.1; color:var(--gold2)} .eyebrow i{display:block; width:7px; height:7px; rotate:45deg; background:var(--gold)}
+.eyebrow b{font-family:var(--font-head); font-weight:400; font-synthesis:none; font-size:1.0625rem; line-height:2.1; color:var(--gold2)} .eyebrow i{display:block; width:7px; height:7px; rotate:45deg; background:var(--gold)}
 .amount.hero{font-size:2.375rem; font-weight:800; line-height:1.3; color:var(--gold2); letter-spacing:-.01em} .amount.title{font-size:1.25rem; font-weight:700} .amount.table{font-size:.875rem; font-weight:600; white-space:nowrap}
 .amount .unit{font-size:.45em; font-weight:400; color:var(--text2); letter-spacing:0} .amount.body .unit,.amount.table .unit{font-size:.85em}
 .btn .amount .unit{color:inherit; opacity:.8}
@@ -133,7 +133,7 @@ main.screen{flex:1; padding:18px 16px calc(var(--tabbar-h) + env(safe-area-inset
 .signin::before{content:""; position:absolute; inset:0; background-color:var(--gold); -webkit-mask:var(--girih) center/80px repeat; mask:var(--girih) center/80px repeat; opacity:.05; z-index:-1}
 .signin::after{content:""; position:absolute; inset:0; z-index:-1; background:radial-gradient(40% 16% at 28% 33%,rgba(163,23,47,.38),transparent),radial-gradient(40% 16% at 72% 33%,rgba(27,167,168,.34),transparent),radial-gradient(40% 14% at 50% 38%,rgba(227,166,40,.28),transparent); pointer-events:none}
 .signin .med{width:112px; height:auto; filter:drop-shadow(0 20px 30px rgba(0,0,0,.55))} .signin .med.dim{filter:grayscale(.85) brightness(.75)}
-.signin h1{font-size:1.75rem; line-height:2} .signin h1.wordmark{font-family:var(--font-mark); font-size:3.25rem; line-height:1.5} .signin .tag{font-size:1.0625rem; color:var(--text2)}
+.signin h1{font-size:1.75rem; line-height:2} .signin h1.wordmark{font-family:var(--font-mark); font-weight:700; font-size:3.25rem; line-height:1.5} .signin .tag{font-size:1.0625rem; color:var(--text2)}
 .signin form{width:100%; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; text-align:start; max-width:360px}
 .signin .banner .btn{width:auto; min-height:40px}
 .signin .ostad{font-size:.8125rem; color:var(--text2)}
@@ -170,7 +170,7 @@ main.screen{padding-top:26px}
 
 /* ---------- رسیدگی: requests ---------- */
 a.row{text-decoration:none; color:inherit; transition:background-color .2s} a.row:hover{background:color-mix(in srgb,var(--gold) 9%,transparent)}
-.req-k{flex:none; width:40px; height:46px; display:grid; place-items:center; border-radius:20px 20px 4px 4px; font-family:var(--font-head); font-size:1.05rem; color:var(--on-action); background:var(--foil-btn); box-shadow:inset 0 0 0 1px rgba(255,246,216,.35)}
+.req-k{flex:none; width:40px; height:46px; display:grid; place-items:center; border-radius:20px 20px 4px 4px; font-family:var(--font-head); font-weight:400; font-synthesis:none; font-size:1.05rem; color:var(--on-action); background:var(--foil-btn); box-shadow:inset 0 0 0 1px rgba(255,246,216,.35)}
 .req-k.cleaning{background:linear-gradient(180deg,#5fd3cf,#1ba7a8 60%,#127779); color:#06201f}
 .req-k.other{background:linear-gradient(180deg,#c9c1f2,#8f84d6 60%,#5e55a3); color:#120f2a}
 .row .late{color:var(--crit); font-weight:600} .row .pri.crit{color:var(--crit)} .row .pri.warn{color:var(--warn)} .row .pri.info{color:var(--info)}
@@ -220,7 +220,7 @@ a.row{text-decoration:none; color:inherit; transition:background-color .2s} a.ro
 .space{display:flex; gap:14px; align-items:flex-start; padding:16px; border-radius:16px; border:1px solid var(--line); background:var(--card-bg); color:inherit; text-decoration:none; box-shadow:0 18px 40px -28px #000, inset 0 1px 0 rgba(244,222,162,.1); transition:border-color .2s, transform .2s}
 .space:hover{border-color:color-mix(in srgb,var(--gold) 60%,transparent); transform:translateY(-1px)}
 .space .grow{flex:1; min-width:0; display:grid; gap:3px} .space .t{font-weight:700; font-size:1.0625rem} .space small{color:var(--text2); font-size:.8125rem; line-height:1.55} .space .off{color:var(--text3, var(--text2))}
-.space .glyph,.req-k.bk{flex:none; width:52px; height:64px; display:grid; place-items:center; border-radius:26px 26px 6px 6px; font-family:var(--font-head); font-size:1.15rem; color:var(--on-action); background:var(--foil-btn); box-shadow:inset 0 0 0 1px rgba(255,246,216,.35)}
+.space .glyph,.req-k.bk{flex:none; width:52px; height:64px; display:grid; place-items:center; border-radius:26px 26px 6px 6px; font-family:var(--font-head); font-weight:400; font-synthesis:none; font-size:1.15rem; color:var(--on-action); background:var(--foil-btn); box-shadow:inset 0 0 0 1px rgba(255,246,216,.35)}
 .req-k.bk{width:40px; height:46px; border-radius:20px 20px 4px 4px; font-size:.95rem}
 .k-pool .glyph,.req-k.k-pool,.k-sauna .glyph,.req-k.k-sauna{background:linear-gradient(180deg,#7fe0f0,#2aa6c4 60%,#16708a); color:#04202a}
 .k-gym .glyph,.req-k.k-gym{background:linear-gradient(180deg,#c9c1f2,#8f84d6 60%,#5e55a3); color:#120f2a}
@@ -311,7 +311,7 @@ a.card.lobby-card{display:grid; gap:10px; text-decoration:none; color:inherit}
 /* «رأی‌گیری» */
 .req-k.poll{background:linear-gradient(180deg,#f7e3a1,#d8a93e 60%,#9a7020); color:#2a1d04} .req-k.poll.done{filter:saturate(.35) brightness(.85)}
 .req-k.pay{background:linear-gradient(180deg,#bfe8cf,#4fa775 60%,#2b6e48); color:#062a14} .req-k.debt{background:linear-gradient(180deg,#f6c9b8,#d8714e 60%,#8f3d22); color:#2a0b02}
-.poll-q{font-family:var(--font-head); font-size:1.5rem; line-height:1.8; margin:0; color:var(--gold2); font-weight:700}
+.poll-q{font-family:var(--font-head); font-weight:400; font-synthesis:none; font-size:1.5rem; line-height:2.1; margin:0; color:var(--gold2); font-weight:400}
 .poll-tags{display:flex; flex-wrap:wrap; gap:6px} .poll-tags i{font-style:normal; font-size:.75rem; padding:2px 10px; border-radius:999px; border:1px solid var(--line); color:var(--text2)}
 .choices{display:grid; gap:8px}
 .choices button{display:flex; align-items:center; gap:12px; min-height:54px; padding-inline:16px; border-radius:14px; border:1px solid var(--line); background:var(--glass); color:inherit; font:inherit; font-weight:600; cursor:pointer; text-align:start}
@@ -402,8 +402,8 @@ button.row.note{font:inherit} .row.note.urgent .t{color:var(--gold2)} .row.note 
 .flash{animation:flash 1.8s ease-out 1} @keyframes flash{0%{box-shadow:0 0 0 3px var(--gold)} 100%{box-shadow:0 0 0 0 transparent}}
 /* four doors, one sign-in: kin, not twins */
 .doors{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; max-width:360px}
-.door{display:grid; gap:2px; justify-items:center; padding:16px 6px 10px; border:1px solid var(--line); background:linear-gradient(170deg,color-mix(in srgb,var(--dc) 22%,#0d1030),#0d1030); color:var(--text); cursor:pointer; text-align:center; transition:border-color .2s,transform .2s,box-shadow .2s; border-radius:40px 40px 8px 8px}
-.door b{font-family:var(--font-head); font-size:1rem; color:var(--gold2); line-height:1.9} .door small{font-size:.6875rem; color:var(--text2); line-height:1.5}
+.door{display:grid; grid-template-rows:auto 1fr; gap:2px; justify-items:center; padding:9px 6px 12px; border:1px solid var(--line); background:linear-gradient(170deg,color-mix(in srgb,var(--dc) 22%,#0d1030),#0d1030); color:var(--text); cursor:pointer; text-align:center; transition:border-color .2s,transform .2s,box-shadow .2s; border-radius:40px 40px 8px 8px}
+.door b{font-family:var(--font-head); font-weight:400; font-synthesis:none; font-size:clamp(1.19rem,5.4vw,1.4rem); color:var(--gold2); line-height:2.15; padding-block:0 .12em; white-space:nowrap} .door small{font-size:.6875rem; color:var(--text2); line-height:1.5}
 .door.d-home{--dc:#a3172f} .door.d-office{--dc:#e3a628; border-radius:50% 50% 8px 8px/36px 36px 8px 8px} .door.d-desk{--dc:#1ba7a8; border-radius:14px 14px 8px 8px} .door.d-crew{--dc:#c8611f; border-radius:26px 26px 8px 8px/40px 40px 8px 8px}
 .door[aria-selected="true"]{border-color:var(--dc); box-shadow:0 0 0 1px var(--dc),0 14px 30px -16px var(--dc); transform:translateY(-2px)}
 .doortag{margin:0; font-size:.875rem; color:var(--text2); text-align:center}
@@ -450,3 +450,6 @@ button.row.note{font:inherit} .row.note.urgent .t{color:var(--gold2)} .row.note 
 @media (max-width:560px){.viewer .vnav{display:none}}
 .stline{display:grid; gap:8px; padding-block-end:10px; border-block-end:1px solid rgba(125,93,39,.25)} .stline .row{border:0} .stline:last-child{border:0}
 .viewer .vt small{text-align:right} .viewer .stage.zoom{place-items:start}
+
+/* Keep the descenders above the role description at narrow widths. */
+@media(max-width:360px){.signin{padding-inline:14px}.door b{font-size:1.15rem}}

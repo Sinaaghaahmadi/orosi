@@ -22,11 +22,11 @@ export const inter = localFont({
   fallback: ['system-ui', 'sans-serif'],
 });
 
-/** Noto Nastaliq Urdu (OFL): Persian headlines. `lang="fa"` on <html> selects the Persian letter and digit forms. */
+/** Gulzar Nastaliq (SIL OFL 1.1), hosted locally. See fonts/Gulzar-OFL.txt. */
 export const nastaliq = localFont({
-  src: [{ path: './fonts/noto-nastaliq-urdu-arabic-700-normal.woff2', style: 'normal' }],
+  src: [{ path: './fonts/gulzar-regular.woff2', style: 'normal' }],
   variable: '--font-nastaliq',
-  weight: '700',
+  weight: '400',
   display: 'swap',
   adjustFontFallback: false,
 });
