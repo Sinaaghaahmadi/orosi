@@ -512,3 +512,62 @@ body[data-theme=day] .panes small{opacity:1}
 .shell .topbar .tt{min-width:0}
 .shell .tabbar a{font-size:clamp(.68rem,3vw,.78rem)}
 @media(max-width:360px){.shell .topbar{padding-inline:10px;gap:6px}.shell .card{padding:14px}.signin{padding-inline:12px}.window-intro{width:calc(100% + 24px)}}
+
+/* Motion 1: a single passing reflection, confined to the stained glass. */
+@media screen and (prefers-reduced-motion:no-preference) {
+  .shell { --settle:cubic-bezier(.2,.75,.25,1); }
+  .window-intro::after, .shell .topbar::after {
+    content:""; display:block; position:absolute; inset:0 auto 0 0;
+    width:58%; height:100%; z-index:-1; pointer-events:none;
+    background:radial-gradient(ellipse 34% 48% at 50% 43%,#ffda87a6,transparent),
+               radial-gradient(ellipse 26% 30% at 42% 75%,#4ad7c080,transparent);
+    mix-blend-mode:screen; opacity:0;
+    animation:orosi-light 4.6s ease-in-out 1;
+  }
+  .shell .topbar::after {width:45%; animation-duration:3.2s; --peak:.32}
+  @keyframes orosi-light {
+    from {opacity:0;transform:translateX(-8%)}
+    42% {opacity:var(--peak,.74)}
+    to {opacity:0;transform:translateX(9%)}
+  }
+
+  /* Motion 2: reveal in reading order without changing layout or tab order. */
+  .signin .door, .signin form,
+  main.screen > :is(.card,.panes,.list,.quick-links):nth-child(-n+4):not(.flash) {
+    animation:orosi-enter 290ms var(--settle) backwards;
+  }
+  .signin .door:nth-child(2),main.screen > .card:nth-child(2){animation-delay:35ms}
+  .signin .door:nth-child(3),main.screen > .card:nth-child(3){animation-delay:70ms}
+  .signin .door:nth-child(4),main.screen > .card:nth-child(4){animation-delay:105ms}
+  .signin .doors + form{animation-delay:135ms}
+  @keyframes orosi-enter {
+    from {opacity:.55;translate:0 7px}
+    to {opacity:1;translate:0 0}
+  }
+
+  /* Motion 3: physical press and a short confirmation at the new selection. */
+  .shell :is(.door,.btn,.theme-switch,.identity,.quick-links a,.tabbar a,button.row,.space) {
+    transition:scale 150ms var(--settle),background-color 180ms,border-color 180ms,color 180ms,box-shadow 180ms;
+  }
+  .shell :is(.door,.btn,.theme-switch,.identity,.quick-links a,.tabbar a,button.row,.space):not(:disabled):active {
+    scale:.966; transition-duration:75ms;
+  }
+  .signin .door[aria-selected=true]::before,.tabbar a.on svg,.theme-switch span {
+    animation:orosi-confirm 310ms var(--settle);
+  }
+  @keyframes orosi-confirm {
+    from {scale:.76;opacity:.5}
+    62% {scale:1.1;opacity:1}
+    to {scale:1}
+  }
+  @media (hover:hover) and (pointer:fine) {
+    .shell :is(.door,.quick-links a,.identity,.theme-switch):hover:not(:active) {
+      scale:1.014; border-color:var(--gold2);
+    }
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .shell *, .shell *::before, .shell *::after {
+    animation:none !important; transition:none !important; scroll-behavior:auto !important;
+  }
+}

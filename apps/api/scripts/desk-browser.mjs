@@ -44,6 +44,22 @@ try{
    })), 'Sign-in typography at '+width);
    console.log('Vazir four doors passed',width);
  }
+ // Check each motion layer and the OS preference on the actual controls.
+ await typography.emulateMedia({reducedMotion:'no-preference'});
+ const motionState=()=>typography.evaluate(()=>{
+   const style=(sel,pseudo)=>getComputedStyle(document.querySelector(sel),pseudo);
+   return [style('.window-intro','::after').animationName,style('.door').animationName,
+     style('.door[aria-selected=true]','::before').animationName];
+ });
+ assert.deepEqual(await motionState(),['orosi-light','orosi-enter','orosi-confirm']);
+ await typography.locator('.door').nth(1).click();
+ assert.equal(await typography.locator('.door').nth(1).getAttribute('aria-selected'),'true');
+ await typography.emulateMedia({reducedMotion:'reduce'});
+ assert.deepEqual(await motionState(),['none','none','none']);
+ await typography.locator('.door').first().click();
+ assert.equal(await typography.locator('.door').first().getAttribute('aria-selected'),'true');
+ await typography.emulateMedia({reducedMotion:'no-preference'});
+ console.log('Three motion layers and reduced motion passed');
  await typography.locator('#phone').fill('۰۹۱۲۳۴۵۶۷۸۹');
  assert(await typography.locator('button[type=submit]').isEnabled());
  await typography.locator('#phone').fill('12345678901');
