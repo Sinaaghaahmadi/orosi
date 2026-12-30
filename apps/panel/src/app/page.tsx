@@ -6,7 +6,7 @@ import { api, ApiError, type Me } from '@/lib/api';
 import { type Door, DOORS, doorOf, landingFor } from '@/lib/doors';
 import { faDigits } from '@/lib/format';
 
-const DEMO = process.env.NEXT_PUBLIC_DEMO === 'true';
+const DEMO = process.env.NEXT_PUBLIC_VERCEL_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'true';
 const DEMO_CODE = process.env.NEXT_PUBLIC_DEMO_CODE ?? '123456';
 const DEMO_PHONES: { door: Door; role: string; phone: string }[] = [
   { door: 'home', role: 'مالک واحد ۱۲۰۴', phone: '09120000001' },

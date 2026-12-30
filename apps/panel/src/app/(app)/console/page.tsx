@@ -110,8 +110,7 @@ export default function ConsolePage() {
           {!canApprove ? <span className="lbl">نقش شما تأییدکننده نیست؛ فهرست فقط برای اطلاع است.</span> : null}
         </Card>
 
-        <Card>
-          <span className="lbl cardh">عملیات</span>
+        <details className="hub"><summary>سایر کارهای مدیریت</summary><Card>
           <div className="list">
             {has('MANAGER') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/charges')} title="صدور شارژ ماهانه" sub={summary?.openPeriod ? `دوره‌ی باز: ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)}` : undefined} trailing={<span className="chip neutral">مدیر</span>} /> : null}
             {has('MANAGER', 'ACCOUNTANT') ? <Row lead={<span className="lead brass" aria-hidden="true"><Mark /></span>} onClick={() => router.push('/console/payments')} title="پرداخت‌ها" sub={canClose ? 'ثبت و تأیید پرداخت بانکی' : 'ثبت پرداخت بانکی (با تأیید حسابدار)'} trailing={<span className="chip neutral">{canClose ? 'حسابدار' : 'مدیر'}</span>} /> : null}
@@ -133,6 +132,7 @@ export default function ConsolePage() {
           </div>
         </Card>
 
+        </details>
         {summary?.latestClosed ? (
           <Card className="sunk">
             <span className="lbl cardh">آخرین بستن ماه</span>

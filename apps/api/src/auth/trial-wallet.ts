@@ -45,7 +45,10 @@ export class TrialWallet{
    const key=x?.clientKey,unitId=x?.unitId;
    if(typeof key!=='string'||!/^[a-z0-9-]{16,60}$/i.test(key)||typeof unitId!=='string')throw new BadRequestException();
    const existing=rows.find(r=>r.clientKey===key);
-   if(existing)return {id:existing.id,status:existing.status};
+   if(existing){
+    if(existing.unitId!==unitId||String(existing.amount)!==x.amount||(existing.kind==='TOPUP'?'TOPUP':'PAY')!==x.kind)throw new BadRequestException('شناسه عملیات تکراری است');
+    return {id:existing.id,status:existing.status};
+   }
    if(!await tx.membership.findFirst({where:{userId,buildingId,unitId,role:{in:['OWNER','TENANT','PROXY']}}}))throw new ForbiddenException();
    if(rows.filter(r=>Date.now()-r.createdAt.getTime()<60000).length>=12)throw new BadRequestException('کمی بعد دوباره تلاش کنید');
    if(typeof x.amount!=='string'||!/^\d{1,12}$/.test(x.amount)||BigInt(x.amount)<=0n||!['TOPUP','PAY'].includes(String(x.kind)))throw new BadRequestException('مبلغ معتبر نیست');

@@ -268,9 +268,9 @@ try{
  const entry=()=>read(member.post('service-interest',{data:lead}));
  assert.equal((await entry()).code,(await entry()).code);
  assert.equal((await member.get('platform/services')).status(),401);
- const ticket=await submit('tickets',{destination:'PLATFORM',subject:'پیگیری نمونه',body:'پیام آزمایشی'});
+ const scopedTicket=await submit('tickets',{destination:'PLATFORM',subject:'پیگیری نمونه',body:'پیام آزمایشی'});
  const other=rows.find(x=>x.id===tenant.id&&x.phone!==tenant.phone&&sessions.has(x.phone));
- assert.equal((await sessions.get(other.phone).request.get(srv+'tickets/'+ticket.id)).status(),403);
+ assert.equal((await sessions.get(other.phone).request.get(srv+'tickets/'+scopedTicket.id)).status(),403);
  const acc=rows.find(x=>x.roles.includes('ACCOUNTANT')&&sessions.has(x.phone));
  const accountant=sessions.get(acc.phone).request,accRoot='buildings/'+acc.id+'/services/';
  const people=(await read(accountant.get(accRoot+'audience'))).units.flatMap(u=>u.people);

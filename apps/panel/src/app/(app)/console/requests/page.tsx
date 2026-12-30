@@ -68,6 +68,7 @@ function Desk() {
         ) : <Skeleton h={120} />)}
         {!crewOnly&&top.length ? <span className="lbl">بیشترین گزارش باز: {top.map(([k, n]) => { const [kind, cat] = k.split(':') as [RequestKind, string]; return `${categoryFa(kind, cat).fa} (${KIND_FA[kind]}) ${faDigits(n)}`; }).join('، ')}</span> : null}
 
+        {crewOnly&&<strong>مسئولیت‌های من · ابتدا موارد دیرشده و فوری</strong>}
         <div className="grid2">
           <Link className="btn" href="/requests/new">ثبت درخواست</Link>
           <Link href="/support" className="btn sec">تیکت‌ها</Link>
