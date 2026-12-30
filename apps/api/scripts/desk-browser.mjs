@@ -257,7 +257,7 @@ try{
        await choice.click();
        await page.waitForFunction(n=>document.documentElement.style.fontSize===n,['100%','112%','125%','140%'][i]);
        for(const view of ['profile','help','home']){
-         if(view==='help'){await page.locator('.topbar .help').click();await page.waitForURL(/\/help\/?$/)}
+         if(view==='help'){await page.locator('.topbar .help:not(.bell)').click();await page.waitForURL(/\/help\/?$/)}
          if(view==='home'){await go('home');await page.locator('.walletLine').waitFor();await page.getByText('حساب امروز واحد',{exact:false}).waitFor()}
          for(const width of [320,360,390,768,1440]){
            await page.setViewportSize({width,height:800});
