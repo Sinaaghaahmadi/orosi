@@ -260,13 +260,28 @@ try{
  await page.locator('[name=password]').fill(password);
  await button('ورود به داشبورد').click();
  await button('نمای کلی').waitFor();
- const inbox=page.locator('details').filter({hasText:'درخواست‌های ثبت ساختمان از سایت'});
- await inbox.locator('summary').click();
+ const inbox=page.locator('#site-inbox');
+ await page.evaluate(()=>document.fonts.ready.then(()=>true));
+ const fontSession=await page.context().newCDPSession(page);
+ await fontSession.send('DOM.enable');await fontSession.send('CSS.enable');
+ const rootDesk=await fontSession.send('DOM.getDocument');
+ for(const selector of ['#site-inbox h2','aside .groupLabel','main.desk h1']){
+   const {nodeId}=await fontSession.send('DOM.querySelector',{nodeId:rootDesk.root.nodeId,selector});
+   const {fonts}=await fontSession.send('CSS.getPlatformFontsForNode',{nodeId});
+   assert(fonts.some(f=>f.isCustomFont&&/Vazir/i.test(f.familyName)&&f.glyphCount>0),JSON.stringify(fonts));
+ }
+ await fontSession.detach();
+ assert.equal(await page.locator('.shareDial').count(),3);
+ await button('پیگیری و عملیات').click();
+ assert.equal(await button('درخواست‌های سایت').count(),0);
+ await button('پیگیری و عملیات').click();
+ await button('درخواست‌های سایت').click();
+
  await inbox.getByText(/رویال آزمایشی/).waitFor();
  page.once('dialog',dialog=>dialog.accept());
  await inbox.getByRole('button',{name:'پایان پیگیری'}).click();
  await inbox.getByText(/رویال آزمایشی/).waitFor({state:'detached'});
- await inbox.locator('summary').click();
+
  console.log('Platform inbox follow-up passed');
  const checkQueues=async()=>{
    const buttons=page.locator('.summaryBand button');
@@ -498,4 +513,5 @@ try{
  assert.equal(tested.size,expected);assert.equal(problems.length,0);
  console.log('Desk UI: finance, timeline, membership, Persian edit, mobile width and logout passed');
 }finally{await browser?.close();panel.kill();api.kill()}
+
 
