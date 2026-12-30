@@ -221,6 +221,24 @@ try{
    console.log('Mobile regression passed',role,titles.length);
    await page.close();
  }
+ const site=await browser.newPage({viewport:{width:360,height:800}});
+ site.setDefaultTimeout(8000);
+ site.on('pageerror',e=>console.log('Site issue',e.message));
+ await site.route('http://localhost:3001/night/**',r=>{
+   const file=new URL(r.request().url()).pathname.split('/').pop();
+   if(!['index.html','app.js','language.js','inside.js','book.js','tour.js','sash.js','font.woff2'].includes(file))return r.abort();
+   return r.fulfill({path:'../landing/public/night/'+file});
+ });
+ await site.goto('http://localhost:3001/night/index.html#register');
+ await site.locator('#interest select[name=sector]').selectOption('RESIDENTIAL');
+ await site.locator('#interest input[name=site]').fill('سایت آزمایشی');
+ await site.locator('#interest input[name=representative]').fill('مدیر آزمایشی');
+ await site.locator('#interest input[name=phone]').fill('09124444444');
+ await site.locator('#interest input[type=checkbox]').check();
+ await site.locator('#interest button[type=submit]').click();
+ await site.getByText(/کد پیگیری|Reference/).first().waitFor();
+ console.log('Site intake passed');
+ await site.close();
  const tenant=rows.find(x=>x.slug==='demo-emarat-almas'&&x.roles.includes('TENANT')&&sessions.has(x.phone));
  const member=sessions.get(tenant.phone).request;
  const srv='buildings/'+tenant.id+'/services/';
@@ -240,6 +258,9 @@ try{
  }
  const bal=await read(member.get(srv+'wallet'));
  assert.equal(bal.cash,'1000000');assert.equal(bal.bonus,'10000');
+ const start=Date.now();
+ await Promise.all(Array.from({length:24},()=>read(member.get(srv+'tickets'))));
+ console.log('24 concurrent member inbox reads (ms)',Date.now()-start);
  const party={name:'نمونه',sector:'BUSINESS',party:'COMPANY',representative:'نماینده',nationalId:'۱۲۳۴۵۶۷۸۹۰۱',unitId};
  assert.equal((await submit('party',party)).nationalId,'12345678901');
  assert.equal((await member.post(srv+'party',{data:{...party,unitId:'unknown'}})).status(),403);

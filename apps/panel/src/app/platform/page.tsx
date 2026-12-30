@@ -1,5 +1,5 @@
 'use client';
-import {Thread,useLoad,date,msg,type Ticket} from '@/components/ServiceHub';
+import {Thread,useLoad,date as serviceDate,msg,type Ticket} from '@/components/ServiceHub';
 import {UnitHistory} from '@/components/UnitHistory';
 import {FinanceReview} from '@/components/FinanceReview';
 import {useState,useEffect} from 'react';
@@ -607,7 +607,7 @@ function ServiceDesk(){
  <button className="btn sec" onClick={()=>{refresh();open(view==='tickets'?'':'tickets')}}>تیکت‌های پشتیبانی · {fmt(data.tickets.filter(t=>t.status==='OPEN').length)} باز</button></div>
  {message&&<p role="status">{message}</p>}
  {view==='leads'&&(data.leads.length?data.leads.map(l=><details key={l.id}><summary>{l.status==='NEW'?'جدید':l.status==='CONTACT'?'در حال پیگیری':'پایان‌یافته'} · {l.name} · {fmt(l.count)} واحد</summary>
- <p>{date(l.createdAt)} · {l.id.slice(-10).toUpperCase()}</p><p>{l.sector==='BUSINESS'?'تجاری و اداری':'مسکونی'} · {l.district} · {l.company||'شخص حقیقی'} {l.nationalId}</p>
+ <p>{serviceDate(l.createdAt)} · {l.id.slice(-10).toUpperCase()}</p><p>{l.sector==='BUSINESS'?'تجاری و اداری':'مسکونی'} · {l.district} · {l.company||'شخص حقیقی'} {l.nationalId}</p>
  <p>{l.representative} <a href={'tel:'+l.phone}><bdi>{l.phone}</bdi></a></p>
  <form onSubmit={async e=>{e.preventDefault();try{await call('services/lead',{id:l.id,...Object.fromEntries(new FormData(e.currentTarget))});say('پیگیری ذخیره شد');refresh()}catch(x){say(msg(x))}}}>
  <label>وضعیت<select name="status" defaultValue={l.status}><option value="NEW">جدید</option><option value="CONTACT">در حال پیگیری</option><option value="DONE">پایان‌یافته</option></select></label>

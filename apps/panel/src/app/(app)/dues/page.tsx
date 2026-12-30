@@ -78,7 +78,7 @@ function AccountPage() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
-        {data && data.units.length > 1 ? <div className="filters" role="group" aria-label="واحد">{data.units.map((u) => <button key={u.id} type="button" aria-pressed={u.id === unit?.id} onClick={() => setUnitPick(u.id)}>واحد {faDigits(u.number)}</button>)}</div> : null}
+        {data && data.units.length > 1 ? <div className="filters" role="group" aria-label="واحد">{data.units.map((u) => <button key={u.id} type="button" aria-pressed={u.id === unit?.id} disabled={busy} onClick={() => {if(u.id!==unit?.id){setUnitPick(u.id);setAmount('');setRef('');setReceipt(null);setCert(null);setOpen(false);setOk(null);setError(null);}}}>واحد {faDigits(u.number)}</button>)}</div> : null}
 
         {!data || !unit ? <Skeleton h={160} /> : (
           <Card className="royal">
