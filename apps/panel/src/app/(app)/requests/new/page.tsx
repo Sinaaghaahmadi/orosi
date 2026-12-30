@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RequestRow } from '@/components/Requests';
 import { TopBar } from '@/components/Shell';
 import { Card, ErrorNote } from '@/components/ui';
@@ -14,7 +14,24 @@ type Photo = { mime: string; dataBase64: string; preview: string };
 
 /** RS-02 New request: what, where, how urgent, a photo. A common-area problem already reported is offered to follow. */
 export default function NewRequestPage() {
+  const { me, buildingId } = useSession();
+  if (!me || !buildingId) return null;
+  const draftKey = 'orosi:request:' + me.id + ':' + buildingId;
+  return <RequestForm key={draftKey} draftKey={draftKey} />;
+}
+
+function RequestForm({draftKey}: {draftKey: string}) {
   const router = useRouter();
+  const [draft] = useState(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
+      if (saved && Date.now() - saved.at < 86400000 && typeof saved.title === 'string' && typeof saved.body === 'string') {
+        return { title: saved.title as string, body: saved.body as string };
+      }
+    } catch { /* Storage may be disabled. */ }
+    return null;
+  });
+  const discard = () => { try { sessionStorage.removeItem(draftKey); } catch { /* storage disabled */ } };
   const { buildingId, me, isStaff } = useSession();
   const units = useMemo(() => (me?.memberships ?? []).filter((m) => m.building.id === buildingId && m.unit).map((m) => m.unit!).filter((u, i, a) => a.findIndex((x) => x.id === u.id) === i), [me, buildingId]);
 
@@ -26,8 +43,14 @@ export default function NewRequestPage() {
   const scope = scopePick ?? (units.length ? 'UNIT' : 'COMMON');
   const unitId = unitPick || (units[0]?.id ?? '');
   const [location, setLocation] = useState('');
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [title, setTitle] = useState(draft?.title ?? '');
+  const [body, setBody] = useState(draft?.body ?? '');
+  useEffect(() => {
+    try {
+      if (title || body) sessionStorage.setItem(draftKey, JSON.stringify({title, body, at: Date.now()}));
+      else sessionStorage.removeItem(draftKey);
+    } catch { /* private browsing */ }
+  }, [draftKey, title, body]);
   const [priority, setPriority] = useState<RequestPriority>('NORMAL');
   const [entry, setEntry] = useState(false);
   const [visit, setVisit] = useState('');
@@ -63,6 +86,7 @@ export default function NewRequestPage() {
       });
       if (res.duplicateOf) { setDup(res.duplicateOf); return; }
       const r = res.request!;
+      discard();
       for (const p of photos) await api(`/buildings/${buildingId}/requests/${r.id}/photos`, { json: { mime: p.mime, dataBase64: p.dataBase64 } });
       router.replace(`/requests/${r.id}?new=1`);
     } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); }
@@ -72,7 +96,7 @@ export default function NewRequestPage() {
   const follow = async () => {
     if (!buildingId || !dup) return;
     setBusy(true);
-    try { await api(`/buildings/${buildingId}/requests/${dup.id}/follow`, { method: 'POST' }); router.replace(`/requests/${dup.id}`); }
+    try { await api(`/buildings/${buildingId}/requests/${dup.id}/follow`, { method: 'POST' }); discard(); router.replace(`/requests/${dup.id}`); }
     catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); setBusy(false); }
   };
 
@@ -80,6 +104,8 @@ export default function NewRequestPage() {
     <>
       <TopBar title="درخواست تازه" back="/requests" />
       <main className="screen">
+        {draft && (title || body) && <div className="banner" role="status">عنوان و توضیح قبلی بازیابی شد. دسته، واحد، عکس‌ها و اجازهٔ ورود را دوباره بررسی کنید.
+          <button type="button" className="btn sec" onClick={() => { discard(); setTitle(''); setBody(''); }}>پاک کردن متن</button></div>}
         {error ? <ErrorNote message={error} /> : null}
 
         {dup ? (

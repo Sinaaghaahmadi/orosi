@@ -98,6 +98,48 @@ try{
      uncovered.forEach(role=>tested.add(row.id+role));
    }catch(e){problems.push([row.slug,row.roles,e.message.slice(0,70)])}
  }
+ // Exercise real account pages with the same isolated browser sessions used above.
+ for(const role of ['TENANT','ACCOUNTANT','TECHNICIAN','MANAGER']){
+   const row=rows.find(x=>x.slug===(role==='TECHNICIAN'||role==='TENANT'?'demo-emarat-almas':'example-tower')&&x.roles.includes(role)&&sessions.has(x.phone));
+   assert(row,role+' session missing');
+   const page=await sessions.get(row.phone).newPage();
+   page.setDefaultTimeout(12000);
+   await page.setViewportSize({width:390,height:844});
+   const go=path=>page.goto('http://localhost:3002/app/'+path);
+   if(role==='TENANT'){
+     await go('requests/new');
+     const title=page.getByPlaceholder('مثلاً: شیر آب آشپزخانه چکه می‌کند');
+     await title.fill('آزمون متن پیش‌نویس');
+     await page.getByRole('link',{name:'خانه',exact:true}).click();
+     await page.getByRole('button',{name:'خروج از حساب',exact:true}).waitFor();
+     await page.goBack();
+     await page.getByText('پاک کردن متن',{exact:true}).waitFor();
+     assert.equal(await title.inputValue(),'آزمون متن پیش‌نویس');
+     await page.getByText('پاک کردن متن',{exact:true}).click();
+     assert.equal(await title.inputValue(),'');
+   } else if(role==='ACCOUNTANT'){
+     await go('console/payments');
+     await page.locator('#unit-search').fill('۱۲۰۴');
+     await page.locator('#unit option').filter({hasText:'بدون بدهی'}).waitFor({state:'attached'});
+     assert.equal(await page.locator('#unit option').count(),2);
+     await page.locator('#unit').selectOption({index:1});
+     await page.getByText('این واحد بدهی ندارد.',{exact:false}).waitFor();
+   } else if(role==='TECHNICIAN'){
+     await go('console/requests');
+     await page.getByRole('button',{name:'کارهای من',exact:true,pressed:true}).waitFor();
+   } else {
+     await go('console/charges');
+     await page.locator('#op').fill('۶۴۰۰۰۰۰۰');
+     await page.locator('#due').fill('۳۲');
+     assert(await page.getByRole('button',{name:'بررسی و صدور'}).isDisabled());
+     await page.locator('#due').fill('۱۵');
+     await page.getByRole('button',{name:'بررسی و صدور'}).click();
+     await page.locator('#due').fill('۳۲');
+     assert.equal(await page.getByRole('button',{name:'صدور شارژ',exact:true}).count(),0);
+   }
+   console.log('Mobile regression passed',role);
+   await page.close();
+ }
  for(const session of sessions.values()){
    const req=session.request;
    assert((await req.post('auth/logout')).ok());

@@ -38,7 +38,7 @@ export default function RequestsPage() {
         <div className="filters" role="group" aria-label="نمایش">
           <button type="button" aria-pressed={state === 'open'} onClick={() => setState('open')}>باز</button>
           <button type="button" aria-pressed={state === 'done'} onClick={() => setState('done')}>انجام‌شده</button>
-          <button type="button" aria-pressed={mine} onClick={() => setMine((m) => !m)}>فقط مال من</button>
+          <button type="button" aria-pressed={mine} onClick={() => setMine((m) => !m)}>درخواست‌های ثبت‌شده توسط من</button>
         </div>
 
         <Card>
