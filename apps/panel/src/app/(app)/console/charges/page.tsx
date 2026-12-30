@@ -11,8 +11,8 @@ import { useSession } from '@/lib/session';
 
 interface IssueResult { periodId: string; dueDate: string; units: { unitId: string; number: string; amountRial: string }[] }
 
-type Unit = {id:string;number:string;block:string|null;areaM2:string};
-type Setting = {skip?:boolean;count?:string;owner?:string;reserveOwner?:string};
+type Unit = {id:string;number:string;block:string|null;areaM2:string;_count:{spots:number}};
+type Setting = {skip?:boolean;people?:string;parking?:string;owner?:string;reserveOwner?:string};
 type Split = {owner:string;tenant:string};
 type Preview = {previewId:string;total:string;rows:{number:string;unitId:string;basis:string;operating:string;reserve:string;amountRial:string;operatingSplit:Split|null;reserveSplit:Split|null}[]};
 const numberOf=(s:string)=>/^\d+$/.test(asciiDigits(s))?Number(asciiDigits(s)):-1;
@@ -64,7 +64,7 @@ function IssueCharges() {
       .catch((e) => setError(e.message));
   }, [buildingId]);
 
-  const operatingRial = tomanToRial(operating);
+  const operatingRial = tomanToRial(operating, {allowZero:true});
   const reserveRial = tomanToRial(reserve, { allowZero: true });
   const maxDay = target ? jalaliMonthLength(target.year + Number(target.month === 12), target.month % 12 + 1) : 31;
   const day = /^[0-9۰-۹٠-٩]{1,2}$/.test(dueDay.trim()) ? Number(asciiDigits(dueDay)) : NaN;
@@ -73,17 +73,20 @@ function IssueCharges() {
   const selected=group.filter(u=>!settings[u.id]?.skip);
   const filtered=group.filter(u=>asciiDigits(u.number).toUpperCase().includes(asciiDigits(query).toUpperCase()));
   const weighted=['people','parking','mixed'].includes(method);
+  const countKey=method==='parking'?'parking':'people';
+  const countOf=(u:Unit)=>settings[u.id]?.[countKey]??(method==='parking'?String(u._count.spots):'');
+  const [bulk,setBulk]=useState('');
   const shares=selected.map(u=>{
     const row=settings[u.id]??{};
     const owner=row.owner??globalOwner, reserveOwner=row.reserveOwner??globalReserve;
-    return {unitId:u.id,count:weighted?numberOf(row.count??''):0,
+    return {unitId:u.id,count:weighted?numberOf(countOf(u)):0,
       owner:owner===''?undefined:numberOf(owner),reserveOwner:reserveOwner===''?undefined:numberOf(reserveOwner)};
   });
   const badCount=shares.some(u=>u.count<0||u.count>10000);
   const badSplit=shares.some(u=>[u.owner,u.reserveOwner].some(n=>n!==undefined&&(n<0||n>100)));
   const badRatio=method==='mixed'&&(numberOf(ratio)<1||numberOf(ratio)>99);
   const reserveTotal=reserveRial?String(BigInt(reserveRial)*BigInt(selected.length)):null;
-  const valid=!!operatingRial&&!!reserveRial&&dayOk&&!!target&&selected.length>0&&!badCount&&!badSplit&&!badRatio;
+  const valid=!!operatingRial&&!!reserveRial&&(BigInt(operatingRial)+BigInt(reserveRial)>0n)&&dayOk&&!!target&&selected.length>0&&!badCount&&!badSplit&&!badRatio;
   const nextMonth = target ? (target.month === 12 ? 1 : target.month + 1) : null;
 
   const issue = async (post=false) => {
@@ -127,7 +130,7 @@ function IssueCharges() {
             {summary.unitCount === 0 ? <div className="banner info">ساختمان هنوز واحدی ندارد. ابتدا از «واحدها و افراد» واحد اضافه کنید.</div> : null}
             <fieldset disabled={busy} style={{border:0,minWidth:0,padding:0,display:'grid',gap:12}} onChange={()=>setPreview(null)}>
               <label className="field">روش تقسیم هزینه‌های جاری
-                <select value={method} onChange={e=>methodSet(e.target.value)}>
+                <select value={method} onChange={e=>{methodSet(e.target.value);setBulk('')}}>
                   <option value="area">متراژ</option><option value="equal">مساوی</option><option value="people">تعداد نفرات</option><option value="parking">تعداد پارکینگ</option><option value="mixed">ترکیب متراژ و نفرات</option>
                 </select>
               </label>
@@ -145,11 +148,20 @@ function IssueCharges() {
                 <div style={{display:'flex',gap:8}}>{[false,true].map(skip=><button key={String(skip)} className="btn sec" type="button" onClick={()=>{
                   const updated={...settings};for(const u of filtered)updated[u.id]={...updated[u.id],skip};change(updated);setPreview(null)
                 }}>{skip?'حذف از شارژ':'انتخاب'} {faDigits(filtered.length)} نتیجه</button>)}</div>
+                {weighted&&<>
+                  {method==='parking'&&<p className="lbl">تعداد اولیه از پارکینگ‌های فعال اختصاصی هر واحد خوانده می‌شود. پیش از صدور آن را بررسی کنید.</p>}
+                  <label className="field">تعداد مشترک برای همهٔ نتایج جست‌وجو<input inputMode="numeric" value={bulk} onChange={e=>setBulk(e.target.value)}/></label>
+                  <button type="button" className="btn sec" disabled={numberOf(bulk)<0||numberOf(bulk)>10000} onClick={()=>{
+                    const updated={...settings};
+                    for(const u of filtered)if(!updated[u.id]?.skip)updated[u.id]={...updated[u.id],[countKey]:bulk};
+                    change(updated);setPreview(null);
+                  }}>اعمال به {faDigits(filtered.filter(u=>!settings[u.id]?.skip).length)} واحد منتخب در نتایج</button>
+                </>}
                 {filtered.slice(0,limit).map(u=>{
                   const row=settings[u.id]??{};
                   return <div key={u.id} style={{paddingBlock:10,borderBottom:'1px solid #8885'}}>
                     <label><input type="checkbox" checked={!row.skip} onChange={e=>edit(u.id,{skip:!e.target.checked})}/> واحد {faDigits(u.number)} · {faDigits(u.areaM2)} متر</label>
-                    {!row.skip&&weighted&&<label className="field">{method==='parking'?'تعداد پارکینگ':'تعداد نفرات'}<input inputMode="numeric" value={row.count??''} onChange={e=>edit(u.id,{count:e.target.value})}/></label>}
+                    {!row.skip&&weighted&&<label className="field">{method==='parking'?'تعداد پارکینگ':'تعداد نفرات'}<input inputMode="numeric" value={countOf(u)} onChange={e=>edit(u.id,{[countKey]:e.target.value})}/></label>}
                     {!row.skip&&<details><summary>درصد اختصاصی مالک</summary>
                       <label className="field">جاری<input inputMode="numeric" placeholder={globalOwner||'بدون تفکیک'} value={row.owner??''} onChange={e=>edit(u.id,{owner:e.target.value||undefined})}/></label>
                       <label className="field">ذخیره<input inputMode="numeric" placeholder={globalReserve||'بدون تفکیک'} value={row.reserveOwner??''} onChange={e=>edit(u.id,{reserveOwner:e.target.value||undefined})}/></label>

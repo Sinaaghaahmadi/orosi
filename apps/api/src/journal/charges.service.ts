@@ -63,7 +63,7 @@ export class ChargesService {
   }
 
   chargeUnits(buildingId:string, db:Prisma.TransactionClient=this.prisma) {
-    return db.unit.findMany({where:{buildingId},orderBy:{number:'asc'},select:{id:true,number:true,areaM2:true,block:true}});
+    return db.unit.findMany({where:{buildingId},orderBy:{number:'asc'},select:{id:true,number:true,areaM2:true,block:true,_count:{select:{spots:{where:{active:true,kind:"UNIT"}}}}}});
   }
 
   async preview(buildingId:string,dto:Plan) {

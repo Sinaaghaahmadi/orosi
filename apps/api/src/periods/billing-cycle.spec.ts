@@ -68,5 +68,13 @@ it.runIf(process.env.GITHUB_ACTIONS === 'true' && process.env.DATABASE_URL === '
         expect.objectContaining({basis:'1 نفر',split:{owner:'250',tenant:'750',percent:25}}),
         expect.objectContaining({split:{owner:'200',tenant:'0',percent:100}}),
       ]));
+      await db.unit.createMany({data:Array.from({length:497},(_,i)=>({buildingId,number:String(i+4),areaM2:'100',floor:2}))});
+      const large={...plan,month:3,method:'equal' as const,shares:undefined,operatingTotalRial:'5000000'};
+      const preview=await charges.preview(buildingId,large);
+      const batch=await charges.issueMonthlyCharges(buildingId,{...large,previewId:preview.previewId},actor);
+      expect(batch.units).toHaveLength(500);
+      expect((await periods.close(buildingId,1410,3,actor)).statementsIssued).toBe(500);
+      const amounts=await db.statement.aggregate({where:{periodId:batch.periodId},_sum:{amountRial:true}});
+      expect(String(amounts._sum.amountRial)).toBe(preview.total);
     } finally { await db.$disconnect(); }
-  }, 30000);
+  }, 120000);

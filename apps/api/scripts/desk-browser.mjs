@@ -139,6 +139,16 @@ try{
      await page.locator('#due').fill('۱۵');
      await page.getByRole('button',{name:'بررسی و صدور'}).click();
      await page.getByText('جمع پیش‌نمایش',{exact:false}).waitFor();
+     await page.getByLabel('روش تقسیم هزینه‌های جاری').selectOption('mixed');
+     await page.getByLabel('تعداد مشترک برای همهٔ نتایج جست‌وجو').fill('۳');
+     await page.getByRole('button',{name:/اعمال به/}).click();
+     await page.getByText('سهم مالک و مستأجر طبق توافق').click();
+     await page.getByLabel('درصد مالک از جاری').fill('۳۰');
+     await page.getByRole('button',{name:'بررسی و صدور'}).click();
+     await page.getByText('جمع پیش‌نمایش',{exact:false}).waitFor();
+     await page.locator('summary').filter({hasText:'واحد ۱۲۰۴'}).first().click();
+     await page.getByText('جاری · مالک',{exact:false}).first().waitFor();
+     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
      await page.locator('#due').fill('۳۲');
      assert.equal(await page.getByRole('button',{name:'صدور شارژ',exact:true}).count(),0);
    }
