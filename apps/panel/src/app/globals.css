@@ -7,8 +7,8 @@
    phone-width column (430px) inside a lattice room; on phones it is the screen.
    ------------------------------------------------------------------ */
 :root{
-  --font-ui:var(--font-vazirmatn), Tahoma, system-ui, sans-serif; --font-latin:var(--font-inter), var(--font-vazirmatn), system-ui, sans-serif;
-  --font-head:var(--font-nastaliq), var(--font-vazirmatn), serif; --font-mark:var(--font-ruqaa), var(--font-nastaliq), serif;
+  --font-ui:var(--font-vazir),Tahoma,sans-serif; --font-latin:var(--font-ui);
+  --font-head:var(--font-ui); --font-mark:var(--font-ui);
   --shell-w:430px; --tabbar-h:64px; --topbar-h:72px;
   --card-bg:linear-gradient(165deg,#171b3a,var(--lac) 60%);
 }
@@ -453,3 +453,62 @@ button.row.note{font:inherit} .row.note.urgent .t{color:var(--gold2)} .row.note 
 
 /* Keep the descenders above the role description at narrow widths. */
 @media(max-width:360px){.signin{padding-inline:14px}.door b{font-size:1.15rem}}
+
+/* Vazir panel */
+:root{--bg:#091727;--lac:#15263a;--glass:#112134;--ink:#f6f7fa;--mute:#c0ccda;--gold2:#ffda99;--gold:#edc789;--line:#899cb947;--card-bg:var(--lac);--foil-btn:linear-gradient(#ffda99,#edc789)}
+body[data-theme=day]:not(:has(.desk)){
+ color-scheme:light;--bg:#f2f5f4;--bg2:#e8f1ee;--lac:white;--glass:#f4f8f7;--ink:#162738;--mute:#425565;
+ --text:var(--ink);--text2:var(--mute);--text3:#536675;--gold:#135c58;--gold2:#14564e;--goldd:#835720;
+ --line:#cfd9d7;--border:var(--line);--border-strong:#668681;--divider:var(--line);--card-bg:white;
+ --action:#135c58;--on-action:white;--accent:#14564e;--focus:#14564e;--canvas:var(--bg);--raised:white;--sunken:var(--glass);
+ --foil:linear-gradient(#14564e,#135c58);--foil-btn:linear-gradient(#135c58,#135c58);
+ --crit:#901335;--crit-bg:#ffe8eb;--ok:#125e46;--ok-bg:#dcf6ec;--warn:#794500;--warn-bg:#fff0d6;--info:#244989;--info-bg:#e7efff
+}
+body,.shell{background:var(--bg);color:var(--text);font-family:var(--font-ui)}
+.shell .card:not(.parch),.shell .tabbar{background:var(--lac);box-shadow:none}
+.shell .card{border-radius:18px;padding:17px;overflow-wrap:anywhere}
+.card.royal::before,.card.royal::after,.card>.cardh::after,.topbar::after,.signin::after{display:none}
+.shell :is(.cardh,.eyebrow b,.poll-q,.req-k,.space .glyph,.topbar .tt b,.door b){font-family:var(--font-ui);font-weight:700;line-height:1.75}
+.shell .cardh,.shell .card .lbl.cardh{font-size:1.08rem}
+.shell .btn{border-radius:13px;min-height:48px}
+.shell .field :is(input,textarea,select){border-color:var(--border-strong);font-size:1rem;color:var(--text);min-width:0}
+.shell .field input[aria-invalid=true]{border-color:var(--crit)}
+.field input[aria-invalid=true]+.hint{color:var(--crit)}
+.shell :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.signin{padding:0 16px 30px;gap:14px;align-content:start}
+.signin::before{opacity:.035}
+.window-intro{width:calc(100% + 32px);text-align:start;background:#070e20;position:relative;isolation:isolate;padding:calc(16px + env(safe-area-inset-top)) 24px 16px;color:#e4e9ef;border-bottom:1px solid #c5a16566}
+.window-intro::before,.shell .topbar::before{content:"";position:absolute;inset:0 auto 0 0;width:58%;background:url('/app/window.webp') center/auto 90% no-repeat;mask-image:linear-gradient(90deg,black 68%,transparent);pointer-events:none;z-index:-1}
+.signin .window-intro h1:not(.wordmark){line-height:1.55;font-size:1.9rem;font-weight:700;padding:0;background:none;color:#ffdc9e;-webkit-text-fill-color:currentColor}
+.window-intro p{margin:0 0 6px;font-size:.875rem}
+.theme-switch,.identity{min-height:44px;min-width:44px;background:var(--glass);color:var(--gold2);border:1px solid var(--border-strong);border-radius:14px;display:inline-grid;place-items:center;padding:0 12px;font-size:.9rem}
+.window-intro .theme-switch{background:#15263a;color:#ffda99;border-color:#96774d}
+.theme-switch span+span,body[data-theme=day] .theme-switch span:first-child{display:none}
+body[data-theme=day] .theme-switch span+span{display:inline}
+.signin .doors{gap:10px}
+.signin .door{position:relative;transform:none;box-shadow:none;min-height:94px;align-content:center;grid-template-rows:auto auto;border-radius:15px;background:var(--lac);border:1px solid var(--line);padding:16px 4px 10px}
+.signin .door[aria-selected=true]{border-color:var(--gold2);box-shadow:inset 0 0 0 1px var(--gold2);background:color-mix(in srgb,var(--gold) 9%,var(--lac))}
+.signin .door[aria-selected=true]::before{content:'✓';position:absolute;inset:3px auto auto 7px;color:var(--gold2);font-size:14px}
+.signin .door b{font-size:1.08rem;white-space:normal}
+.signin .door small{font-size:.77rem}
+.shell .topbar{isolation:isolate;background:#0b192c;gap:9px;min-height:84px;border-bottom:1px solid var(--line);--gold2:#ffda99;--text2:#dce7f1;--focus:#ffda99}
+.shell .topbar::before{width:45%;opacity:.25;background-size:auto 100%}
+.shell .topbar .tt b{font-size:1.1rem;background:none;color:#ffda99;-webkit-text-fill-color:currentColor}
+.topbar .tt{padding:4px 0;gap:4px}
+.identity{border-radius:50%;padding:0;color:#ffda99;background:#20364c;border-color:#d6b77c;text-decoration:none}
+.tabbar a{min-width:0;line-height:1.4;text-align:center}
+.metric,.quick-links{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:48px;border-bottom:1px solid var(--line);text-decoration:none}
+.metric b{color:var(--gold2)}
+.quick-links{width:100%;border:0}
+.quick-links a{flex:1;min-width:72px;display:grid;place-items:center;text-align:center;min-height:50px;border-radius:12px;border:1px solid var(--line);color:var(--gold2);font-size:.83rem;text-decoration:none}
+#expense-review{scroll-margin-top:110px}
+
+/* Keep contrasting foregrounds on decorative dark glass in both palettes. */
+body[data-theme=day] :is(.panes>div,.lattice .closed,.lattice .latest,.facade,.viewer){
+ --ink:#f6f7fa;--text:#f6f7fa;--text2:#dce7f1;--gold2:#ffda99;--gold:#edc789;color:var(--ink)
+}
+body[data-theme=day] .panes small{opacity:1}
+.shell .topbar .tt small{font-size:.8rem}
+.shell .topbar .tt{min-width:0}
+.shell .tabbar a{font-size:clamp(.68rem,3vw,.78rem)}
+@media(max-width:360px){.shell .topbar{padding-inline:10px;gap:6px}.shell .card{padding:14px}.signin{padding-inline:12px}.window-intro{width:calc(100% + 24px)}}

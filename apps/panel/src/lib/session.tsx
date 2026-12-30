@@ -14,6 +14,7 @@ interface Session {
   loading: boolean;
   buildingId: string | null;
   setBuildingId: (id: string) => void;
+  chooseUnit: (id:string)=>void;
   roles: Role[];
   isStaff: boolean;
   /** runs the lobby (LOBBY or STAFF) */
@@ -61,16 +62,17 @@ export function SessionProvider({ children, requireAuth = true }: { children: Re
     } catch { /* storage disabled */ }
     setMe(null); router.replace('/'); };
 
+  const [chosenUnit,chooseUnit]=useState('');
   const value = useMemo<Session>(() => {
     const ms = me?.memberships.filter((m) => m.building.id === buildingId) ?? [];
     const roles = [...new Set(ms.map((m) => m.role))];
     const isStaff = roles.some((r) => STAFF.includes(r));
-    const unit = ms.find((m) => m.unit)?.unit ?? null;
+    const unit = ms.find(m=>m.unit?.id===chosenUnit)?.unit ?? ms.find((m) => m.unit)?.unit ?? null;
     const atDesk = roles.some((r) => DESK.includes(r));
     const worker = roles.some((r) => WORKERS.includes(r));
-    return { me, loading, buildingId, setBuildingId, roles, isStaff, atDesk, worker, crewOnly: !isStaff && !unit && (atDesk || worker), unit, refresh, signOut };
+    return { chooseUnit, me, loading, buildingId, setBuildingId, roles, isStaff, atDesk, worker, crewOnly: !isStaff && !unit && (atDesk || worker), unit, refresh, signOut };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me, loading, buildingId, refresh]);
+  }, [me, loading, buildingId, refresh, chosenUnit]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

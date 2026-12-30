@@ -53,16 +53,20 @@ export default function HomePage() {
 
   return (
     <>
-      <TopBar title={summary?.name ?? '…'} sub={unit ? `واحد ${faDigits(unit.number)}` : me.displayName ?? undefined} />
+      <TopBar title={summary?.name ?? '…'} sub={unit ? `واحد ${faDigits(unit.number)} · ${me.displayName??""}` : me.displayName ?? undefined} />
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
 
         {unit&&<Card className="royal">
           <span className="lbl cardh">حساب امروز واحد {faDigits(unit.number)}</span>
-          <strong style={{fontSize:'1.35rem'}}>{balance==null?'مانده را در حساب واحد بررسی کنید':BigInt(balance)===0n?'تسویه':(BigInt(balance)>0n?'بدهی ':'اعتبار ')+toman(balance.replace(/^-/,''))+' تومان'}</strong>
+          <strong style={{fontSize:'1.65rem'}}>{balance==null?'مانده را در حساب واحد بررسی کنید':BigInt(balance)===0n?'تسویه':(BigInt(balance)>0n?'بدهی ':'اعتبار ')+toman(balance.replace(/^-/,''))+' تومان'}</strong>
           <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
-            <Link className="btn sec" href="/dues">گردش و گزارش واریز</Link>
-            <Link className="btn sec" href="/requests/new">درخواست تازه</Link>
+            <Link className="btn" href="/dues">گردش و گزارش واریز</Link>
+            <div className="quick-links">
+              <Link href="/requests/new">درخواست تازه</Link>
+              <Link href="/booking">رزرو تالار</Link>
+              <Link href="/statements">صورت‌حساب‌ها</Link>
+            </div>
           </div>
         </Card>}
         {/* StatementCard */}
@@ -73,7 +77,7 @@ export default function HomePage() {
               <StatusChip status={mine.status} />
             </div>
             <span className="lbl">مبلغ اولیهٔ صورت‌حساب</span>
-            <Amount rial={mine.amountRial} size="hero" />
+            <Amount rial={mine.amountRial} size="title" />
             {summary?.latestClosed && summary.latestClosed.year*12+summary.latestClosed.month > mine.period.year*12+mine.period.month && <p className="lbl">آخرین دورهٔ بسته‌شدهٔ ساختمان {periodLabel(summary.latestClosed.year, summary.latestClosed.month)} است. برای این واحد صورت‌حساب جدیدتری نمایش داده نشده است.</p>}
             <span className="lbl">مهلت پرداخت: {jalaliDate(mine.dueDate)}</span>
             {mine.status !== 'PAID' ? <Link className="btn" href={`/statements/${mine.id}`}>بررسی صورت‌حساب و پرداخت</Link> : <Link className="btn sec" href={`/statements/${mine.id}`}>مشاهده‌ی صورت‌حساب</Link>}

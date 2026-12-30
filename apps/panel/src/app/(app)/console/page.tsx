@@ -32,11 +32,13 @@ export default function ConsolePage() {
 
   useEffect(() => {
     if (!buildingId || !isStaff) return;
-    api<BuildingSummary>(`/buildings/${buildingId}`).then(setSummary).catch((e) => setError(e.message));
-    api<Expense[]>(`/buildings/${buildingId}/expenses?status=PENDING`).then(setPending).catch((e) => setError(e.message));
+    let current=true;
+    api<BuildingSummary>(`/buildings/${buildingId}`).then(x=>{if(current)setSummary(x)}).catch((e) => {if(current)setError(e.message)});
+    api<Expense[]>(`/buildings/${buildingId}/expenses?status=PENDING`).then(x=>{if(current)setPending(x)}).catch((e) => {if(current)setError(e.message)});
     // reading the summary is also what sends the «ending soon» reminders
-    api<ContractSummary>(`/buildings/${buildingId}/contracts/summary`).then(setContracts).catch(() => setContracts(null));
-    api<Lights>(`/buildings/${buildingId}/lights`).then(setLights).catch(() => setLights(null));
+    api<ContractSummary>(`/buildings/${buildingId}/contracts/summary`).then(x=>{if(current)setContracts(x)}).catch(()=>{if(current)setContracts(null)});
+    api<Lights>(`/buildings/${buildingId}/lights`).then(x=>{if(current)setLights(x)}).catch(()=>{if(current)setLights(null)});
+    return ()=>{current=false};
   }, [buildingId, isStaff]);
 
   if (loading) return <main className="screen"><Skeleton h={56} /><Skeleton h={120} n={2} /></main>;
@@ -50,14 +52,14 @@ export default function ConsolePage() {
 
   return (
     <>
-      <TopBar title="مدیریت" sub={`${me?.displayName ?? ''} · ${roles.map((r) => ROLE_FA[r]).join('، ')}`} />
+      <TopBar title="مدیریت" sub={`${summary?.name??''} · ${me?.displayName ?? ''} · ${roles.map((r) => ROLE_FA[r]).join('، ')}`} />
       <main className="screen">
         {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<FinanceReview key={buildingId} building={buildingId}/>} 
         {error ? <ErrorNote message={error} /> : null}
         {buildings.length > 1 ? (
           <div className="field">
             <label htmlFor="bld">ساختمان</label>
-            <select id="bld" value={buildingId ?? ''} onChange={(e) => { setSummary(null); setTasks(null); setPending(null); setBuildingId(e.target.value); }}>
+            <select id="bld" value={buildingId ?? ''} onChange={(e) => { setError(null); setLights(null); setContracts(null); setSummary(null); setTasks(null); setPending(null); setBuildingId(e.target.value); }}>
               {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </div>
@@ -66,10 +68,11 @@ export default function ConsolePage() {
         {tasks&&summary&&<Card className="royal">
           <span className="lbl cardh">{canClose?'میز حسابدار':has('MANAGER')?'امروز در ساختمان':'پیگیری هیئت‌مدیره'}</span>
           <b>{tasks.billed?faDigits(tasks.billed)+' واحد دارای شارژ در دورهٔ باز':'شارژی در دورهٔ باز ثبت نشده است'}</b>
-          <p>واریزهای منتظر تأیید {faDigits(tasks.payments)} · هزینه‌های باز {faDigits(tasks.expenses)}</p>
+          <div className="metric">واریزهای منتظر تأیید<b>{faDigits(tasks.payments)}</b></div>
+          <a className="metric" href="#expense-review">هزینه‌های باز<b>{faDigits(tasks.expenses)} ‹</b></a>
           <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
             {has('MANAGER')&&!tasks.billed&&<Link className="btn sec" href="/console/charges">محاسبهٔ شارژ</Link>}
-            {has('MANAGER','ACCOUNTANT')&&<Link className="btn sec" href="/console/payments">پیگیری واریزها و بدهی</Link>}
+            {has('MANAGER','ACCOUNTANT')&&<Link className="btn" href="/console/payments">پیگیری واریزها و بدهی</Link>}
             {canClose&&<Link className="btn sec" href="/console/close">کنترل پایان ماه</Link>}
             {has('BOARD')&&<Link className="btn sec" href="/building">گزارش ساختمان</Link>}
           </div>
@@ -91,7 +94,7 @@ export default function ConsolePage() {
         ) : null}
 
         <Card>
-          <span className="lbl cardh">صندوق تأیید · هیچ گره‌ای تنها نیست</span>
+          <span id="expense-review" className="lbl cardh">صندوق تأیید · هیچ گره‌ای تنها نیست</span>
           <div className="list">
             {pending === null ? <Skeleton h={56} n={2} /> : pending.length === 0 ? <Empty text="هزینه‌ای در انتظار تأیید نیست." /> : pending.map((e) => (
               <Row key={e.id} onClick={() => router.push(`/console/expenses/${e.id}`)} title={e.title} sub={`${faDigits(e.evidence.length)} سند · سطح ${e.band}${e.vendor ? ' · ' + e.vendor : ''}`} trailing={<><Amount rial={e.amountRial} size="table" /><Pips required={e.policy.required} received={e.policy.received} /></>} />

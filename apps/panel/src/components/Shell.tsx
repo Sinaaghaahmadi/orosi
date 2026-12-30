@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { faDigits } from '@/lib/format';
 import { useSession } from '@/lib/session';
-import { Mark } from './Emblem';
+
 
 /** Registers the service worker once (never caches /api). */
 export function SwRegister() {
@@ -127,9 +127,11 @@ function PushSettings(){
 }
 
 export function TopBar({ title, sub, back }: { title: string; sub?: string; back?: string }) {
+  const {me}=useSession();
+  const initials=me?.displayName?.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join(' ') || 'من';
   return (
     <><header className="topbar">
-      {back ? <Link href={back} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <Mark className="mini" />}
+      {back ? <Link href={back} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <Link href="/profile" className="identity" aria-label="پروفایل من">{initials}</Link>}
       <div className="tt"><b>{title}</b>{sub ? <small>{sub}</small> : null}</div>
       <Bell />
       <Link href="/help" className="help" aria-label="راهنما"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><line x1="12" y1="17" x2="12" y2="17.01" /></svg></Link>
