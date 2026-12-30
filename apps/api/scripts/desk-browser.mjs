@@ -251,6 +251,27 @@ try{
    assert(await page.locator('select[name=destination] option[value=PLATFORM]').count());
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    if(role==='TENANT'){
+     for(let i=0;i<4;i++){
+       await go('profile');
+       const choice=page.locator('.sizeRow button').nth(i);
+       await choice.click();
+       await page.waitForFunction(n=>document.documentElement.style.fontSize===n,['100%','112%','125%','140%'][i]);
+       for(const view of ['profile','help','home']){
+         if(view==='help'){await page.locator('.topbar .help').click();await page.waitForURL(/\/help\/?$/)}
+         if(view==='home'){await go('home');await page.locator('.walletLine').waitFor();await page.getByText('حساب امروز واحد',{exact:false}).waitFor()}
+         for(const width of [320,360,390,768,1440]){
+           await page.setViewportSize({width,height:800});
+           const bad=await page.evaluate(()=>{
+             const boxes=[...document.querySelectorAll('.topbar .help,.topbar .identity,.topbar .back,.topbar .bell,.topbar .tt b,.topbar .infoTip')].map(x=>x.getBoundingClientRect()).filter(x=>x.width);
+             return document.documentElement.scrollWidth>innerWidth||boxes.some((a,i)=>a.left<0||a.right>innerWidth||boxes.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+           });
+           assert.equal(bad,false,view+' size '+i+' width '+width);
+         }
+         if(view==='help'){await page.locator('.topbar .back').click();await page.waitForURL(/\/profile\/?$/)}
+       }
+     }
+     console.log('60 layout checks and help returns passed');
+     await page.setViewportSize({width:360,height:800});
      await go('wallet');
      await page.getByRole('button',{name:'شارژ آزمایشی کیف پول'}).click();
      await page.locator('main input').fill('۱۰۰۰۰');
@@ -345,6 +366,23 @@ try{
  assert.equal((await read(accountant.post(accRoot+'notify',{data:payload}))).count,1);
  assert.equal((await accountant.post(accRoot+'notify',{data:payload})).status(),429);
  console.log('Orosi scoped services passed');
+ {
+ const applicant=rows.find(x=>x.roles.includes('TENANT')&&sessions.has(x.phone)&&rows.some(m=>m.id===x.id&&m.roles.includes('MANAGER')&&sessions.has(m.phone)&&m.phone!==x.phone));
+ assert(applicant);
+ const user=sessions.get(applicant.phone).request,manager=sessions.get(rows.find(m=>m.id===applicant.id&&m.roles.includes('MANAGER')&&sessions.has(m.phone)&&m.phone!==applicant.phone).phone).request;
+ const rootChange='buildings/'+applicant.id+'/changes';
+ const meChange=await read(user.get('auth/me'));
+ const memberId=meChange.memberships.find(m=>m.building.id===applicant.id&&m.role==='TENANT').id;
+ const submit=async proposed=>read(user.post(rootChange,{data:{memberId,kind:'NAME',proposed}}));
+ for(const approve of [false,true]){
+   const {id}=await submit(approve?'تست دوم':'تست اول');
+   assert((await read(manager.get(rootChange+'/queue'))).some(x=>x.id===id));
+   assert(!(await user.post(rootChange+'/review',{data:{id,approve}})).ok());
+   assert((await manager.post(rootChange+'/review',{data:{id,approve,note:'بررسی شد'}})).ok());
+   assert.equal((await read(user.get(rootChange))).find(x=>x.id===id).status,approve?'APPLIED':'REJECTED');
+   assert(!(await manager.post(rootChange+'/review',{data:{id,approve:true}})).ok());
+ }
+ console.log('Profile review passed');}
  for(const session of sessions.values()){
    const req=session.request;
    assert((await req.post('auth/logout')).ok());
