@@ -596,10 +596,10 @@ body[data-theme=day] .panes small{opacity:1}
 @media(max-width:380px){.shell .hub .grid2{grid-template-columns:1fr}}
 
 /* One continuous header surface. No art beneath controls or labels. */
-.shell header.topbar{--gold2:var(--accent);background:var(--bg);color:var(--text);backdrop-filter:none;gap:4px;padding-inline:10px;min-height:72px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.shell header.topbar{background:var(--bg);color:var(--text);backdrop-filter:none;gap:4px;padding-inline:10px;min-height:72px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .shell header.topbar::before,.shell header.topbar::after{content:none;display:none;animation:none}
 .shell .topbar :is(.identity,.help,.back,.infoTip){flex:0 0 44px;display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0;border:none;background:transparent;color:var(--gold2);border-radius:50%}
-.shell .topbar .tt{display:flex;align-items:center;flex:1 1 105px;min-width:0;padding:8px 0;gap:0}
+.shell .topbar .tt{display:flex;flex-direction:row;align-items:center;flex:1 1 105px;min-width:0;padding:8px 0;gap:0}
 .shell .topbar .tt b{font-size:1.05rem;line-height:1.65;white-space:normal;overflow-wrap:anywhere;overflow:visible;color:var(--text);padding:0;min-width:0}
 .infoTip{display:inline-grid;place-items:center;min-width:44px;min-height:44px;color:var(--gold2)}
 .infoTip span{font:700 16px/19px Georgia,serif;border:1.6px solid currentColor;text-align:center;width:22px;height:22px;border-radius:50%}
@@ -629,3 +629,5 @@ body[data-theme=day] .panes small{opacity:1}
 html[style*="font-size"] .shell main.screen .grid2{grid-template-columns:minmax(0,1fr)}
 html[style*="font-size"] .shell main.screen{font-size:1rem}
 html[style*="font-size"] .shell .tabbar a{font-size:.72rem}
+
+.shell{font-size:1rem}.shell .walletLine{min-width:0;overflow-wrap:anywhere}.shell .topbar .badge{transform:none}.shell .topbar .bell svg{flex:none;width:24px;height:24px}

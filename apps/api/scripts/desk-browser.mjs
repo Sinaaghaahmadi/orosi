@@ -615,8 +615,8 @@ try{
  console.log('Platform support response passed');
  await button('واحدها').click();
  await page.locator('select[aria-label="مانده"]').selectOption('due');
- await page.locator('details summary').first().waitFor();
- await page.locator('details summary').first().click();
+ const unitDetails=page.locator('details').filter({has:page.getByText('پیش‌نمایش حساب ساکن',{exact:true})}).first();
+ await unitDetails.locator('summary').first().click();
  await page.getByText('پیش‌نمایش حساب ساکن',{exact:true}).first().click();
  await page.locator('.residentPreview').getByText('ریز گردش واحد',{exact:false}).first().waitFor();
  await page.locator('.residentPreview').getByText('افزایش بدهی',{exact:true}).first().click();

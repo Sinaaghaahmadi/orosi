@@ -1,33 +1,13 @@
 'use client';
-import { TopBar } from '@/components/Shell';
-import { Card } from '@/components/ui';
-import { useSession } from '@/lib/session';
-
-/** SY-09 Help & your Ostadkar. Help lives in the same place on every screen (WCAG 3.2.6). */
-export default function HelpPage() {
-  const { signOut } = useSession();
-  return (
-    <>
-      <TopBar title="راهنما" back="/home" />
-      <main className="screen">
-        <Card>
-          <div className="ostadkar"><div className="mono" aria-hidden="true">ک</div><div className="nm"><b>کاوه نمونه</b><small>استادکار شما · مدیر حساب ساختمان</small></div></div>
-          <span className="lbl">شنبه تا چهارشنبه، ۹ تا ۱۷ · پاسخ به هر سؤال تا یک روز کاری</span>
-        </Card>
-        <Card>
-          <b className="cardh">چطور صورت‌حساب را بخوانم؟</b>
-          <p className="lbl">هر قلم یک مبنای تقسیم دارد (متراژ، مساوی، مصوبه) و یک یا چند سند. مهر «بسته‌شده توسط حسابدار» یعنی دوره قفل شده و اعداد دیگر تغییر نمی‌کنند.</p>
-        </Card>
-        <Card>
-          <b className="cardh">چرا نمی‌توانم هزینه‌ی خودم را تأیید کنم؟</b>
-          <p className="lbl">ثبت‌کننده هرگز تأییدکننده نیست. هزینه‌های بزرگ چند امضا می‌خواهند؛ هیچ گره‌ای تنها نیست.</p>
-        </Card>
-        <Card>
-          <b className="cardh">مالک دور هستم. چطور وارد شوم؟</b>
-          <p className="lbl">ورود با کد پیامکی است. passkey، اپ احراز هویت و کد ایمیلی در نسخه‌ی بعد اضافه می‌شوند.</p>
-        </Card>
-        <button type="button" className="btn sec" onClick={() => void signOut()}>خروج از حساب</button>
-      </main>
-    </>
-  );
+import {TopBar} from '@/components/Shell';
+import {useSession} from '@/lib/session';
+export default function HelpPage(){
+ const {signOut,unit}=useSession();
+ return <><TopBar title="راهنما" back="/home"/><main className="screen">
+ {unit&&<details className="card hub"><summary>چطور شارژ را پرداخت کنم؟</summary><p>در خانه، «پرداخت شارژ و ثبت واریز» را باز کنید. شمارهٔ واحد و مبلغ را بررسی کنید. در شبیه‌ساز بانکی هیچ پولی جابه‌جا نمی‌شود.</p></details>}
+ <details className="card hub"><summary>چطور مشخصاتم را تغییر دهم؟</summary><p>در پروفایل، درخواست تغییر را باز کنید و سمت فعلی را انتخاب کنید. مدیر همان ساختمان درخواست را بررسی می‌کند. برای شمارهٔ جدید، تأیید کد هم لازم است.</p></details>
+ <details className="card hub"><summary>چطور نوشته‌ها را بزرگ کنم؟</summary><p>در پروفایل، یکی از چهار اندازهٔ نوشته را انتخاب کنید. انتخاب شما روی همین مرورگر می‌ماند.</p></details>
+ <details className="card hub"><summary>چطور از نتیجه باخبر شوم؟</summary><p>زنگ بالای صفحه را بزنید. برای دریافت اعلان روی دستگاه، از پروفایل وارد تنظیمات اعلان‌ها شوید.</p></details>
+ <details className="card hub"><summary>چطور صورت‌حساب را بخوانم؟</summary><p>هر هزینه بر اساس متراژ، سهم مساوی یا مصوبه تقسیم می‌شود. حسابدار پس از بررسی دوره را می‌بندد.</p></details>
+ <button type="button" className="btn sec" onClick={()=>void signOut()}>خروج از حساب</button></main></>
 }
