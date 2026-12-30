@@ -4,6 +4,23 @@ function connectLead(){
   name.maxLength=90;area.maxLength=80;count.max=10000
   phone.autocomplete='tel';phone.removeAttribute('pattern')
   const submit=form.querySelector('button:not([type=button])')
+  // Public Vercel previews must never forward visitor information to shared APIs.
+  if(location.hostname.endsWith('.vercel.app') && location.hostname!=='orosi-sandy.vercel.app'){
+    form.querySelector('small').textContent=t('پیش‌نمایش خصوصی · داده‌های نمونه فقط در همین صفحه می‌مانند. پیامک و درخواست واقعی ارسال نمی‌شود.','Private preview. Sample data stays on this page. No SMS or request will be sent.')
+    name.value=t('ساختمان رویال','Royal Tower');name.readOnly=true
+    area.value=t('محله نمونه','Sample');area.readOnly=true
+    phone.value='09•• ••• ••••';phone.readOnly=true
+    agree.parentElement.hidden=true;agree.required=false
+    submit.textContent=t('مشاهده نمونه پیگیری','Preview follow-up')
+    form.onsubmit=e=>{
+      e.preventDefault()
+      const result=document.createElement('p')
+      result.setAttribute('role','status')
+      result.textContent=t('نمونه درخواست راه‌اندازی · ','Example setup request · ')+fa(+count.value)+t(' واحد · کد نمایشی DEMO-64 · اطلاعاتی ارسال نشد.',' units · Sample ID DEMO-64 · Nothing was submitted.')
+      submit.replaceWith(result)
+    }
+    return
+  }
   const msg=document.createElement('p')
   msg.setAttribute('role','status')
   const digits=s=>s.replace(/[۰-۹٠-٩]/g,x=>String(x.charCodeAt(0)%16)).replace(/[ -]/g,'')
@@ -124,7 +141,8 @@ function guidePage(){
     ['Trial','Requesting setup is free. Confirm trial duration and renewal terms during setup.'],
     ['Contact data','Platform staff receive your verified contact and building information for follow-up. The SMS provider receives your number. Never share your code.']
   ])
-  return '<h1>'+t('راهنمای شروع','Getting started')+'</h1><div class="panel guide">'+answers.map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+cta+'</div>'
+  const guide=en?'':'<a href="/finance-guide.html">راهنمای مالی و گزارش نمونه ←</a>'
+  return '<h1>'+t('راهنمای شروع','Getting started')+'</h1><div class="panel guide">'+guide+answers.map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+cta+'</div>'
 }
 
 function extras(k){

@@ -46,6 +46,9 @@ export async function landingChecks(browser) {
     await submit.click();
     await page.getByText(/ABCD1234/).waitFor();
     assert.equal(sent.code,'123456');assert.equal(sent.units,64);
+    await page.goto('https://preview-example.vercel.app/#register');
+    await el('form button:not([type=button])').click();
+    await page.getByText(/DEMO-64/).waitFor();
     assert.deepEqual(errors,[]);
     console.log('Landing passed',width,locale||'fa');
     await page.close();

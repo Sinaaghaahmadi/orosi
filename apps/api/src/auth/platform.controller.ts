@@ -124,6 +124,7 @@ export class PlatformController {
   @Get('leads')
   @Header('Cache-Control','private, no-store')
   async leads(){
+    if(process.env.VERCEL_ENV==='preview' && !qa) throw new UnauthorizedException();
     const where = {closed:false};
     const [total,rows] = await this.db.$transaction([
       this.db.siteLead.count({where}),
@@ -134,6 +135,7 @@ export class PlatformController {
 
   @Post('leads/close')
   async closeLead(@Body() data:{id?:string}){
+    if(process.env.VERCEL_ENV==='preview' && !qa) throw new UnauthorizedException();
     if(typeof data?.id !== 'string' || data.id.length!==36) throw new BadRequestException();
     return this.db.siteLead.updateMany({where:{id:data.id,closed:false},data:{closed:true}});
   }

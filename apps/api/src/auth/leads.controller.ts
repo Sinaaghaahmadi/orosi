@@ -20,6 +20,8 @@ class Application extends Contact {
 }
 
 function digest(input: string) {
+  if (process.env.VERCEL_ENV === 'preview' && process.env.PLATFORM_QA !== 'isolated')
+    throw new ServiceUnavailableException();
   const key = process.env.LEAD_OTP_SECRET;
   if (!key || key.length < 32) throw new ServiceUnavailableException();
   return createHmac('sha256', key).update(input).digest('hex');
