@@ -76,6 +76,7 @@ enum Role {
 }
 
 model Building {
+  sector String?
   city String?
   latitude Float?
   longitude Float?
@@ -1314,15 +1315,15 @@ model ServiceLead {
   phone String
   district String
   sector String
-  count:int String
+  count Int
   party String
   company String
   representative String
   nationalId String
   status String
   note String
-  createdAt:date String
-  updatedAt:date String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@index([status, createdAt])
   @@index([phone, createdAt])
 }
@@ -1334,8 +1335,8 @@ model SupportCase {
   destination String
   subject String
   status String
-  createdAt:date String
-  updatedAt:date String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@index([buildingId, destination, updatedAt])
   @@index([userId, updatedAt])
 }
@@ -1346,7 +1347,7 @@ model SupportLine {
   actor String
   label String
   body String
-  createdAt:date String
+  createdAt DateTime @default(now())
   @@index([ticketId, createdAt])
 }
 
@@ -1357,12 +1358,12 @@ model TrialOrder {
   unitId String
   clientKey String
   kind String
-  amount:big String
-  reward:big String
-  spent:big String
+  amount BigInt
+  reward BigInt
+  spent BigInt
   status String
-  createdAt:date String
-  updatedAt:date String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@unique([userId, clientKey])
   @@index([buildingId, userId, createdAt])
 }
@@ -1377,7 +1378,7 @@ model UnitParty {
   name String
   nationalId String
   representative String
-  updatedAt:date String
+  updatedAt DateTime @updatedAt
   @@unique([unitId, userId])
 }
 
@@ -1386,6 +1387,6 @@ model DispatchLog {
   buildingId String
   userId String
   template String
-  createdAt:date String
+  createdAt DateTime @default(now())
   @@index([buildingId, userId, createdAt])
 }

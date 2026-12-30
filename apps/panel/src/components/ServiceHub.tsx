@@ -74,15 +74,15 @@ function Notify({root}:{root:string}){
 }
 type Party={unitId:string;name:string;party:string;sector:string;representative:string;nationalId:string};
 function Identity({root,id,number}:{root:string;id:string;number:string}){
- const {data,error}=useLoad<Party[]>(root+'/party');
- const old=data?.find(x=>x.unitId===id);
+ const {data,error}=useLoad<{sector:string|null;items:Party[]}>(root+'/party');
+ const old=data?.items.find(x=>x.unitId===id);
  const [sector,route]=useState(''),[party,type]=useState(''),[message,say]=useState('');
  if(!data)return <p>{error||'در حال دریافت…'}</p>;
- const business=(sector||old?.sector)==='BUSINESS',legal=(party||old?.party)==='COMPANY';
+ const business=(data.sector||sector||old?.sector)==='BUSINESS',legal=(party||old?.party)==='COMPANY';
  return <form className="card" onSubmit={async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));try{await api(root+'/party',{json:{...body,unitId:id,representative:legal?body.representative:body.name}});say('ثبت شد. این اطلاعات به‌تنهایی حق نمایندگی ایجاد نمی‌کند.')}catch(x){say(msg(x))}}}>
  <b>واحد {faDigits(number)}</b>
- <label>نوع ساختمان<select required value={sector||old?.sector||''} name="sector" onChange={e=>route(e.target.value)}><option value="">انتخاب کنید</option><option value="RESIDENTIAL">مسکونی</option><option value="BUSINESS">تجاری و اداری</option></select></label>
- {(sector||old?.sector)&&<label>{business?'بهره‌بردار دفتر یا فروشگاه':'مالک یا مستأجر واحد مسکونی'}<select name="party" required value={party||old?.party||''} onChange={e=>type(e.target.value)}><option value="">انتخاب کنید</option><option value="PERSON">شخص حقیقی</option><option value="COMPANY">شخص حقوقی</option></select></label>}
+ {data.sector?<><input type="hidden" name="sector" value={data.sector}/><p>{business?"ساختمان تجاری و اداری":"ساختمان مسکونی"}</p></>:<label>نوع ساختمان<select required value={data.sector||sector||old?.sector||''} name="sector" onChange={e=>route(e.target.value)}><option value="">انتخاب کنید</option><option value="RESIDENTIAL">مسکونی</option><option value="BUSINESS">تجاری و اداری</option></select></label>}
+ {(data.sector||sector||old?.sector)&&<label>{business?'بهره‌بردار دفتر یا فروشگاه':'مالک یا مستأجر واحد مسکونی'}<select name="party" required value={party||old?.party||''} onChange={e=>type(e.target.value)}><option value="">انتخاب کنید</option><option value="PERSON">شخص حقیقی</option><option value="COMPANY">شخص حقوقی</option></select></label>}
  {(party||old?.party)&&<><label>{legal?'نام ثبتی شرکت':'نام و نام خانوادگی'}<input key={String(legal)} name="name" defaultValue={old?.party===(party||old?.party)?old?.name:''} required maxLength={120}/></label>
  {legal&&<><label>شناسهٔ ملی شرکت<input name="nationalId" inputMode="numeric" minLength={11} maxLength={11} defaultValue={old?.nationalId} required/></label><label>نمایندهٔ مجاز<input name="representative" defaultValue={old?.representative} required/></label></>}
  <button className="btn">ثبت مشخصات</button></>}

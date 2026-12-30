@@ -103,7 +103,7 @@ try{
      const permit=(...rs)=>row.roles.some(x=>x==='ADMIN'||rs.includes(x));
      const root='buildings/'+row.id;
      await check('auth/me');
-     for(const suffix of ['','/periods','/inbox','/inbox/count','/requests'])await check(root+suffix);
+     for(const suffix of ['/services/tickets','/services/party','/services/wallet','','/periods','/inbox','/inbox/count','/requests'])await check(root+suffix);
      for(const suffix of ['/units','/lights','/dues/debtors'])await check(root+suffix,permit('MANAGER','ACCOUNTANT','BOARD'));
      await check(root+'/lobby/desk',permit('LOBBY','STAFF','MANAGER','BOARD'));
      await check(root+'/requests/stats',permit('MANAGER','BOARD','STAFF','TECHNICIAN','ACCOUNTANT'));
@@ -221,6 +221,43 @@ try{
    console.log('Mobile regression passed',role,titles.length);
    await page.close();
  }
+ const tenant=rows.find(x=>x.slug==='demo-emarat-almas'&&x.roles.includes('TENANT')&&sessions.has(x.phone));
+ const member=sessions.get(tenant.phone).request;
+ const srv='buildings/'+tenant.id+'/services/';
+ const read=async r=>{const res=await r;assert(res.ok(),res.url()+' '+res.status()+' '+(res.ok()?'':(await res.text()).slice(0,150)));return res.json()};
+ const submit=(p,data)=>read(member.post(srv+p,{data}));
+ const unitId=(await read(member.get('auth/me'))).memberships.find(m=>m.building.id===tenant.id&&m.unit).unit.id;
+ const topup={amount:'1000000',unitId,kind:'TOPUP',clientKey:randomBytes(12).toString('hex')};
+ const [first,again]=await Promise.all([submit('wallet',topup),submit('wallet',topup)]);
+ assert.equal(first.id,again.id);
+ const result=outcome=>submit('wallet',{orderId:first.id,outcome});
+ await Promise.all([result('SUCCESS'),result('SUCCESS')]);
+ assert.equal((await result('FAILED')).status,'SUCCESS');
+ for(const outcome of ['FAILED','CANCELLED']){
+  const order=await submit('wallet',{...topup,clientKey:randomBytes(12).toString('hex')});
+  assert.equal((await submit('wallet',{orderId:order.id,outcome})).status,outcome);
+  assert.equal((await submit('wallet',{orderId:order.id,outcome:'SUCCESS'})).status,outcome);
+ }
+ const bal=await read(member.get(srv+'wallet'));
+ assert.equal(bal.cash,'1000000');assert.equal(bal.bonus,'10000');
+ const party={name:'نمونه',sector:'BUSINESS',party:'COMPANY',representative:'نماینده',nationalId:'۱۲۳۴۵۶۷۸۹۰۱',unitId};
+ assert.equal((await submit('party',party)).nationalId,'12345678901');
+ assert.equal((await member.post(srv+'party',{data:{...party,unitId:'unknown'}})).status(),403);
+ const lead={...party,count:8,company:'شرکت نمونه',phone:'09123456789',consent:true};
+ const entry=()=>read(member.post('service-interest',{data:lead}));
+ assert.equal((await entry()).code,(await entry()).code);
+ assert.equal((await member.get('platform/services')).status(),401);
+ const ticket=await submit('tickets',{destination:'PLATFORM',subject:'پیگیری نمونه',body:'پیام آزمایشی'});
+ const other=rows.find(x=>x.id===tenant.id&&x.phone!==tenant.phone&&sessions.has(x.phone));
+ assert.equal((await sessions.get(other.phone).request.get(srv+'tickets/'+ticket.id)).status(),403);
+ const acc=rows.find(x=>x.roles.includes('ACCOUNTANT')&&sessions.has(x.phone));
+ const accountant=sessions.get(acc.phone).request,accRoot='buildings/'+acc.id+'/services/';
+ const people=(await read(accountant.get(accRoot+'audience'))).units.flatMap(u=>u.people);
+ assert(people.length);
+ const payload={template:'check',people:[people[0].id,people[0].id]};
+ assert.equal((await read(accountant.post(accRoot+'notify',{data:payload}))).count,1);
+ assert.equal((await accountant.post(accRoot+'notify',{data:payload})).status(),429);
+ console.log('Orosi scoped services passed');
  for(const session of sessions.values()){
    const req=session.request;
    assert((await req.post('auth/logout')).ok());
@@ -242,6 +279,14 @@ try{
  await page.locator('[name=password]').fill(password);
  await button('ورود به داشبورد').click();
  await button('نمای کلی').waitFor();
+ await page.getByRole('button',{name:/درخواست‌های سایت/}).first().click();
+ await page.locator('summary').filter({hasText:'نمونه'}).first().waitFor();
+ await page.getByRole('button',{name:/تیکت‌های پشتیبانی/}).first().click();
+ await page.getByRole('button',{name:/پیگیری نمونه/}).click();
+ await page.locator('.hub textarea').fill('پاسخ تیم');
+ await button('ارسال پاسخ').click();
+ await page.getByRole('button',{name:/پاسخ داده شد.*پیگیری نمونه/}).waitFor();
+ await page.getByRole('button',{name:/تیکت‌های پشتیبانی/}).first().click();
  const checkQueues=async()=>{
    const buttons=page.locator('.summaryBand button');
    assert.equal(await buttons.count(),4);

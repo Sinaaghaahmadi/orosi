@@ -137,13 +137,15 @@ export class MemberServices{
    return answer(this.db,x,{buildingId},u,roles);
  }
  @Get('party')
- parties(@Param('buildingId') buildingId:string,@CurrentUser() u:SessionUser){
-   return this.db.unitParty.findMany({where:{buildingId,userId:u.id}});
+ async parties(@Param('buildingId') buildingId:string,@CurrentUser() u:SessionUser){
+   return {sector:(await this.db.building.findUnique({where:{id:buildingId},select:{sector:true}}))?.sector,items:await this.db.unitParty.findMany({where:{buildingId,userId:u.id}})};
  }
  @Post('party')
  async register(@Param('buildingId') buildingId:string,@CurrentUser() u:SessionUser,@Body() x:Input){
    const data=partyData(x),unitId=str(x.unitId);
    if(!await this.db.membership.findFirst({where:{buildingId,userId:u.id,unitId}}))throw new ForbiddenException();
+   const b=await this.db.building.findUnique({where:{id:buildingId},select:{sector:true}});
+   if(b?.sector&&b.sector!==data.sector)throw new BadRequestException('نوع ساختمان با ثبت مدیر سازگار نیست');
    return this.db.unitParty.upsert({where:{unitId_userId:{unitId,userId:u.id}},create:{buildingId,userId:u.id,unitId,...data},update:data});
  }
  @Roles('ACCOUNTANT','MANAGER')
