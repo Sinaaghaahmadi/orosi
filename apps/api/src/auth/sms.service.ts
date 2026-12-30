@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 
 /**
  * SMS gateway seam. Replace `send` with the chosen provider (Kavenegar, SMS.ir, …).
@@ -8,12 +8,23 @@ import { Injectable, Logger } from '@nestjs/common';
 export class SmsService {
   private readonly logger = new Logger(SmsService.name);
 
-  async sendOtp(_phone: string, _code: string): Promise<void> {
-    if (process.env.NODE_ENV === 'production' && !process.env.SMS_PROVIDER && process.env.DEMO_MODE !== 'true') {
-      throw new Error('SMS_PROVIDER is not configured');
+  async sendOtp(phone: string, code: string): Promise<void> {
+    if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') return;
+    const key = process.env.KAVENEGAR_API_KEY;
+    const template = process.env.KAVENEGAR_OTP_TEMPLATE;
+    if (process.env.SMS_PROVIDER === 'kavenegar' && process.env.KAVENEGAR_ENABLED === 'true' && key && template) {
+      try {
+        const response = await fetch('https://api.kavenegar.com/v1/' + encodeURIComponent(key) + '/verify/lookup.json', {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+          body: new URLSearchParams({ receptor: phone.replace(/^\+98/, '0'), token: code, template }),
+        });
+        if (response.ok && (await response.json() as { return?: { status: number } }).return?.status === 200) return;
+      } catch {
+        // Never log provider URLs, response bodies, phone numbers or codes.
+      }
     }
-    // Development: the code goes to the server log only.
-    if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') this.logger.debug('OTP generated');
+    this.logger.error('OTP delivery unavailable or rejected');
+    throw new ServiceUnavailableException('ارسال پیامک ورود ممکن نشد. لطفاً کمی بعد دوباره تلاش کنید.');
   }
 
   /**

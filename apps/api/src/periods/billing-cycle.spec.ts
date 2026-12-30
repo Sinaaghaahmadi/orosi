@@ -1,0 +1,56 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import { it, expect } from 'vitest';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from '../common/audit.service.js';
+import { allocateByWeight } from '../common/money.js';
+import { JournalService } from '../journal/journal.service.js';
+import { refreshUnitStatements } from '../statements/statement-status.js';
+import { PeriodsService } from './periods.service.js';
+
+it.runIf(process.env.GITHUB_ACTIONS === 'true' && process.env.DATABASE_URL === 'postgresql://orosi:orosi@localhost:5432/orosi?schema=public')(
+  'reconciles bulk bills, voids, partial payment, settlement and reversal in disposable PostgreSQL', async () => {
+    const db = new PrismaService();
+    const audit = new AuditService(db);
+    const journal = new JournalService(db, audit);
+    const periods = new PeriodsService(db, audit);
+    try {
+      const {id: buildingId} = await db.building.create({data:{name:'Billing QA',slug:'qa-'+randomUUID()}});
+      const {id: actor} = await db.user.create({data:{phone:'+989999000731'}});
+      const {id: periodId} = await db.fiscalPeriod.create({data:{buildingId,year:1410,month:1}});
+      const areas = [80,100,120];
+      const units = await Promise.all(areas.map((areaM2,i) => db.unit.create({data:{buildingId,areaM2,number:String(i+1),floor:1}})));
+      const fund = 'OPERATING' as const;
+      const charge = (amount: bigint) => journal.post({
+        buildingId,periodId,kind:'CHARGE',createdById:actor,memo:'QA',
+        lines:[...allocateByWeight(amount, areas.map(BigInt)).map((debitRial,i) =>
+          ({fund,account:'receivable',unitId:units[i].id,debitRial})),{fund,account:'charges',creditRial:amount}],
+      });
+      const voided = await charge(6000n);
+      await journal.reverse(buildingId,voided.id,periodId,'QA cancellation',actor);
+      await charge(3000n);
+      expect((await periods.close(buildingId,1410,1,actor)).statementsIssued).toBe(3);
+      await expect(periods.close(buildingId,1410,1,actor)).rejects.toMatchObject({status:409});
+      await periods.publish(buildingId,1410,1,actor);
+      const bills = await db.statement.findMany({where:{buildingId},orderBy:{amountRial:'asc'}});
+      expect(bills.map(b=>String(b.amountRial))).toEqual(['800','1000','1200']);
+      const next = await db.fiscalPeriod.findFirstOrThrow({where:{buildingId,month:2}});
+      const unitId = units[0].id;
+      const status = async () => (await db.statement.findFirstOrThrow({where:{unitId}})).status;
+      const pay = (amount:bigint) => db.$transaction(async tx => {
+        const payment = await journal.post({buildingId,periodId:next.id,createdById:actor,kind:'PAYMENT',memo:'QA',
+          lines:[{fund,account:'bank',debitRial:amount},{fund,account:'receivable',unitId,creditRial:amount}]},tx);
+        await refreshUnitStatements(tx,unitId);
+        return payment;
+      });
+      expect(await status()).toBe('DUE');
+      await pay(300n);
+      expect(await status()).toBe('PARTIAL');
+      const final = await pay(500n);
+      expect(await status()).toBe('PAID');
+      expect((await journal.fundBalances(buildingId)).OPERATING).toBe('800');
+      await journal.reverse(buildingId,final.id,next.id,'QA reversal',actor);
+      expect(await status()).toBe('PARTIAL');
+      expect((await journal.fundBalances(buildingId)).OPERATING).toBe('300');
+    } finally { await db.$disconnect(); }
+  }, 30000);

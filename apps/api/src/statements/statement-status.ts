@@ -27,7 +27,9 @@ export function allocateStatuses(statementsOldestFirst: StatementSlot[], paidRia
 
 /** A statement is due through the whole of its due day; it is overdue from the day after. */
 export const DUE_DAY_MS = 24 * 60 * 60 * 1000;
-export const isPastDue = (dueDate: Date, now: Date) => dueDate.getTime() + DUE_DAY_MS <= now.getTime();
+// Date-only deadlines are encoded at UTC midnight. Modern Tehran is UTC+03:30.
+const deadlineOffset = DUE_DAY_MS - 210 * 60_000;
+export const isPastDue = (dueDate: Date, now: Date) => dueDate.getTime() + deadlineOffset <= now.getTime();
 
 const sumOf = (v: { toString(): string } | null | undefined) => parseRial(v?.toString() ?? '0');
 
@@ -49,7 +51,7 @@ export async function refreshUnitStatements(db: Db, unitIds: string | string[], 
 
   const unbilled = await db.journalLine.groupBy({
     by: ['unitId'],
-    where: { unitId: { in: ids }, account: 'receivable', entry: { kind: 'CHARGE', period: { status: { not: 'CLOSED' } } } },
+    where: { unitId: { in: ids }, account: 'receivable', entry: { kind: 'CHARGE', reversedBy: null, period: { status: { not: 'CLOSED' } } } },
     _sum: { debitRial: true },
   });
   const ledger = await db.journalLine.groupBy({ by: ['unitId'], where: { unitId: { in: ids }, account: 'receivable' }, _sum: { debitRial: true, creditRial: true } });
@@ -90,7 +92,7 @@ export async function sweepOverdue(db: Db, scope: { buildingId?: string; unitIds
   const r = await db.statement.updateMany({
     where: {
       status: { in: ['DUE', 'PARTIAL'] },
-      dueDate: { lte: new Date(now.getTime() - DUE_DAY_MS) },
+      dueDate: { lte: new Date(now.getTime() - deadlineOffset) },
       ...(scope.buildingId ? { buildingId: scope.buildingId } : {}),
       ...(scope.unitIds ? { unitId: { in: scope.unitIds } } : {}),
       ...(scope.statementId ? { id: scope.statementId } : {}),

@@ -66,7 +66,7 @@ export class PeriodsService {
       const earlierOpen = await tx.fiscalPeriod.findFirst({ where: { buildingId, status: { not: 'CLOSED' }, OR: [{ year: { lt: year } }, { year, month: { lt: month } }] } });
       if (earlierOpen) throw new ConflictException(`ابتدا ${periodLabel(earlierOpen.year, earlierOpen.month)} باید بسته شود`);
 
-      const entries = await tx.journalEntry.findMany({ where: { periodId: p.id }, orderBy: { seq: 'asc' }, include: { lines: true } });
+      const entries = await tx.journalEntry.findMany({ where: { periodId: p.id }, orderBy: { seq: 'asc' }, include: { lines: true, reversedBy: { select: { id: true } } } });
       // Recheck stored entries after acquiring the period lock, before issuing statements.
       for (const entry of entries) assertBalanced(entry.lines.map(l=>({
         fund:l.fund,account:l.account,unitId:l.unitId,debitRial:l.debitRial.toString(),creditRial:l.creditRial.toString()
@@ -80,8 +80,19 @@ export class PeriodsService {
       const dueDate = statementDueDate(year, month, dueDayOverride ?? p.dueDay ?? 15);
       const issuedUnits: string[] = [];
       const issuedStatements: { unitId: string; id: string; total: bigint }[] = [];
+      // Keep reversals in the hash, but never invoice a cancelled charge.
+      const byUnit = new Map<string, (typeof entries)[number]['lines']>();
+      for (const entry of entries) {
+        if (entry.kind !== 'CHARGE' || entry.reversedBy) continue;
+        for (const line of entry.lines) {
+          if (!line.unitId || line.account !== 'receivable') continue;
+          const lines = byUnit.get(line.unitId) ?? [];
+          lines.push(line);
+          byUnit.set(line.unitId, lines);
+        }
+      }
       for (const u of units) {
-        const charge = entries.filter((e) => e.kind === 'CHARGE').flatMap((e) => e.lines).filter((l) => l.unitId === u.id && l.account === 'receivable');
+        const charge = byUnit.get(u.id) ?? [];
         if (charge.length === 0) continue;
         const byFund = new Map<string, bigint>();
         for (const l of charge) byFund.set(l.fund, (byFund.get(l.fund) ?? 0n) + parseRial(l.debitRial.toString()));

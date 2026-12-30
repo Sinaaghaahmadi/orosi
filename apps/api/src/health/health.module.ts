@@ -1,4 +1,4 @@
-import { Controller, Get, Module } from '@nestjs/common';
+import { Controller, Get, Module, Header, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -10,14 +10,16 @@ class HealthController {
 
   @Public()
   @Get()
+  @Header('Cache-Control', 'no-store')
   async health() {
-    let db = 'ok';
+    const db = 'ok';
     try {
       await this.prisma.$queryRaw`SELECT 1`;
     } catch {
-      db = 'down';
+      Logger.error('Database health check failed', 'HealthController');
+      throw new ServiceUnavailableException({ status: 'degraded', db: 'down', time: new Date().toISOString() });
     }
-    return { status: db === 'ok' ? 'ok' : 'degraded', db, version: '0.3.0', time: new Date().toISOString() };
+    return { status: 'ok', db, version: '0.3.0', time: new Date().toISOString() };
   }
 }
 

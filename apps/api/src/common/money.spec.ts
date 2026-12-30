@@ -68,3 +68,15 @@ describe('whole-toman allocation', () => {
     expect(shares.reduce((a, b) => a + b, 0n)).toBe(365_000_000n);
   });
 });
+
+it('reverses weighted bulk bills exactly, including residual rials', () => {
+  for (const n of [3, 10, 1000]) {
+    const weights = Array.from({length:n}, (_, i) => BigInt(i % 7 + 1));
+    const total = 123456789012345678901n;
+    const shares = allocateByWeight(total, weights);
+    expect(shares.reduce((a,b) => a+b, 0n)).toBe(total);
+    expect(allocateByWeight(-total, weights)).toEqual(shares.map(x => -x));
+  }
+  expect(() => allocateByWeight(10n, [-1n, 2n])).toThrow();
+  expect(() => parseRial(Number.MAX_SAFE_INTEGER + 1)).toThrow();
+});

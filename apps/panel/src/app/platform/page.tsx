@@ -306,11 +306,11 @@ function Team({b,d,unit,detail,save,inspect}:{b:Building;d:Data;unit?:string;det
  <div className="tools">{!list.length&&<small>{unit?'عضوی ثبت نشده':'کسی در این گروه پیدا نشد'}</small>}
  {list.slice(0,max).map(({u,role,m})=>{
  const open=assigned(u.id).length,checks=approvals(u.id,role).length;
- return <button type="button" className="identity" style={{borderColor:hats[role],background:'linear-gradient(120deg,'+hats[role]+'22,#0d2439)'}} key={m.id} aria-expanded={chosen===m.id} onClick={()=>select(chosen===m.id?'':m.id)}>
+ return <button type="button" className="identity" style={{borderColor:hats[role],background:'linear-gradient(120deg,'+hats[role]+'22,#0d2439)'}} key={m.id} aria-expanded={chosen===m.id} aria-controls={chosen===m.id?'member-'+m.id:undefined} onClick={()=>select(previous=>previous===m.id?'':m.id)}>
  <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="#143951" stroke={hats[role]}/><circle cx="18" cy="13" r="5" fill={hats[role]}/><path d="M7 28Q18 10 29 28Q18 36 7 28" fill={hats[role]}/></svg>
  <span><b style={{color:hats[role]}}>{label(role)} {m.unit?.number}</b><br/>{u.displayName||'بدون نام'}{open+checks>0&&<small> • {fmt(open)} پرونده، {fmt(checks)} هزینه</small>}</span></button>})}</div>
  {list.length>max&&<button onClick={()=>more(max+20)}>افراد بیشتر</button>}
- {p&&active&&<article key={active.m.id} className="card dossier"><strong>{p.displayName} • {label(active.role)}</strong><a href={'tel:'+p.contact}><bdi>{p.contact}</bdi></a>
+ {p&&active&&<article key={active.m.id} id={'member-'+active.m.id} className="card dossier"><strong>{p.displayName} • {label(active.role)}</strong> <a className="memberCall" href={'tel:'+(p.contact || p.phone)} dir="ltr"><bdi>{p.contact || p.phone}</bdi></a>
  <p>عضویت حساب {date(p.createdAt)} • آخرین فعالیت حساب {date(p.lastSeenAt)}</p>
  {p.memberships.filter(m=>m.buildingId===b.id).map(m=><span key={m.id} style={{color:hats[duty(m)]}}> {label(duty(m))} {m.unit&&[b.units.find(x=>x.id===m.unit?.id)?.block,'واحد '+m.unit.number].join(' ')} </span>)}
  {detail&&<>
