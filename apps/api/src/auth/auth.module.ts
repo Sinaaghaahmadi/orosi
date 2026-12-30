@@ -1,3 +1,4 @@
+import { LeadsController } from './leads.controller.js';
 import { LoginController, PlatformController, PlatformGuard, DeviceController } from './platform.controller.js';
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
@@ -14,8 +15,9 @@ import { SmsService } from './sms.service.js';
       }),
     }),
   ],
-  controllers: [AuthController, LoginController, PlatformController, DeviceController],
+  controllers: [LeadsController, AuthController, LoginController, PlatformController, DeviceController],
   providers: [PlatformGuard, AuthService, SmsService],
   exports: [AuthService, JwtModule, SmsService],
 })
 export class AuthModule {}
+

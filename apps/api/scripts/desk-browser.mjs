@@ -1,13 +1,14 @@
+import {landingChecks} from './landing-browser.mjs';
 // Runs against disposable CI PostgreSQL and locally built Next and Nest processes only.
 import pg from 'pg';
 import {spawn,execFileSync} from 'node:child_process';
-import {randomBytes,scryptSync} from 'node:crypto';
+import {randomBytes,scryptSync,createHmac,randomUUID} from 'node:crypto';
 import {strict as assert} from 'node:assert';
 import {createRequire} from 'node:module';
 if(!process.env.CI||new URL(process.env.DATABASE_URL).hostname!=='localhost')throw Error('Requires disposable local CI');
 const {chromium}=createRequire(process.env.RUNNER_TEMP+'/ui/package.json')('playwright-core');
 const user=randomBytes(16).toString('hex'),password=randomBytes(24).toString('hex');
-const env={...process.env,FINANCE_V2:'true',PLATFORM_ANALYTICS:'true',DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
+const env={...process.env,JWT_SECRET:process.env.JWT_SECRET||randomBytes(32).toString("hex"),LEAD_OTP_SECRET:randomBytes(32).toString("hex"),FINANCE_V2:'true',PLATFORM_ANALYTICS:'true',DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
 for(const script of ['prisma/seed.ts','prisma/seed-samples.ts'])execFileSync('pnpm',['exec','tsx',script],{stdio:'inherit',env});
 const api=spawn('node',['dist/main.js'],{env,stdio:'inherit'});
 const panel=spawn('pnpm',['--filter','panel','exec','next','start','-p','3002'],{env,stdio:'inherit'});
@@ -21,6 +22,33 @@ try{
    }
  }
  browser=await chromium.launch({channel:'chrome',headless:true});
+ await landingChecks(browser);
+ // Seed a challenge only in disposable CI Postgres. No phone gateway is involved.
+ const leadFixture=new pg.Client({connectionString:env.DATABASE_URL});
+ await leadFixture.connect();
+ const challenge=randomUUID();
+ const code=String(100000+Math.floor(Math.random()*900000));
+ const digest=createHmac('sha256',env.LEAD_OTP_SECRET).update(challenge+code).digest('hex');
+ try{
+   await leadFixture.query('INSERT INTO "LeadChallenge" ("id","phone","network","digest") VALUES ($1,$2,$3,$4)',[challenge,'+989121234567','CI',digest]);
+ }finally{await leadFixture.end()}
+ const requestCall=()=>fetch('http://localhost:3001/api/leads/callback',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:'۰۹۱۲۱۲۳۴۵۶۷',name:'رویال آزمایشی',units:64,area:'',consent:true})});
+ assert.equal((await requestCall()).status,201);
+ assert.equal((await requestCall()).status,201);
+ const callbacks=new pg.Client({connectionString:env.DATABASE_URL});
+ await callbacks.connect();
+ try{
+   const stored=await callbacks.query('SELECT verified FROM "SiteLead" WHERE name=$1',['رویال آزمایشی']);
+   assert.deepEqual(stored.rows,[{verified:false}]);
+ }finally{await callbacks.end()}
+ console.log('Callback accepted once and marked unverified');
+ const sendLead=()=>fetch('http://localhost:3001/api/leads',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:'۰۹۱۲۱۲۳۴۵۶۷',code,challenge,name:'رویال آزمایشی',units:64,area:'',consent:true})});
+ const leadResult=await sendLead();
+ assert.equal(leadResult.status,201);
+ assert.match((await leadResult.json()).tracking,/^[A-F0-9]{8}$/);
+ assert.equal((await sendLead()).status,400);
+ assert.equal((await fetch('http://localhost:3001/api/platform/leads',{headers:{'x-orosi-platform':'1'}})).status,401);
+ console.log('Lead saved, replay and unauthenticated inbox request rejected');
  // Verify the rendered glyphs in Chromium, including all four sign-in tiles.
  const typography=await browser.newPage();
  await typography.goto('http://localhost:3002/app/');
@@ -242,6 +270,30 @@ try{
  await page.locator('[name=password]').fill(password);
  await button('ورود به داشبورد').click();
  await button('نمای کلی').waitFor();
+ const inbox=page.locator('#site-inbox');
+ await page.evaluate(()=>document.fonts.ready.then(()=>true));
+ const fontSession=await page.context().newCDPSession(page);
+ await fontSession.send('DOM.enable');await fontSession.send('CSS.enable');
+ const rootDesk=await fontSession.send('DOM.getDocument');
+ for(const selector of ['#site-inbox h2','aside .groupLabel','main.desk h1']){
+   const {nodeId}=await fontSession.send('DOM.querySelector',{nodeId:rootDesk.root.nodeId,selector});
+   const {fonts}=await fontSession.send('CSS.getPlatformFontsForNode',{nodeId});
+   assert(fonts.some(f=>f.isCustomFont&&/Vazir/i.test(f.familyName)&&f.glyphCount>0),JSON.stringify(fonts));
+ }
+ await fontSession.detach();
+ assert.equal(await page.locator('.shareDial').count(),3);
+ await button('پیگیری و عملیات').click();
+ assert.equal(await button('درخواست‌های سایت').count(),0);
+ await button('پیگیری و عملیات').click();
+ await button('درخواست‌های سایت').click();
+
+ await inbox.getByText(/رویال آزمایشی/).waitFor();
+ await inbox.getByText('شماره تأییدشده',{exact:true}).waitFor();
+ page.once('dialog',dialog=>dialog.accept());
+ await inbox.getByRole('button',{name:'پایان پیگیری'}).click();
+ await inbox.getByText(/رویال آزمایشی/).waitFor({state:'detached'});
+
+ console.log('Platform inbox follow-up passed');
  const checkQueues=async()=>{
    const buttons=page.locator('.summaryBand button');
    assert.equal(await buttons.count(),4);
@@ -472,3 +524,5 @@ try{
  assert.equal(tested.size,expected);assert.equal(problems.length,0);
  console.log('Desk UI: finance, timeline, membership, Persian edit, mobile width and logout passed');
 }finally{await browser?.close();panel.kill();api.kill()}
+
+

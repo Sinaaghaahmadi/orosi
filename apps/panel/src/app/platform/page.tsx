@@ -45,15 +45,23 @@ function Records({rows,extra,technical}:{rows:{key:string;title:string;body:Reac
  {list.slice(0,limit).map(x=><details className="person" key={x.key} style={{paddingBlock:12,borderBottom:'1px solid var(--line)'}}><summary style={{cursor:'pointer'}}>{x.title}</summary>{x.body}</details>)}
  {list.length>limit&&<button onClick={()=>more(limit+25)}>نمایش بیشتر</button>}</>}</section>
 }
-function Plot({values,title,days,details}:{details:(index:number)=>React.ReactNode;values:bigint[];title:string;days:string[]}){
+function Plot({values,title,days,details,metric}:{metric:number;details:(index:number)=>React.ReactNode;values:bigint[];title:string;days:string[]}){
  const [pos,choose]=useState(-1);
  const max=values.reduce((a,b)=>a>b?a:b,BigInt(0)),min=values.reduce((a,b)=>a<b?a:b,BigInt(0));
  const span=max-min||BigInt(1);
  const last=pos<0?values.length-1:pos;
  const y=(n:bigint)=>Number((max-n)*BigInt(92)/span)+4;
+ const line=[2,3,5].includes(metric);
+ const x=(i:number)=>(i+.5)*100/values.length;
+ const path=values.map((n,i)=>[x(i),y(n)].join(',')).join(' ');
+ if(!values.length)return <p>هنوز داده‌ای ثبت نشده است.</p>;
  return <div className="plot"><b>{title}</b><p aria-live="polite">{days[last]} • {fmt(values[last])}</p>
- <div className="series" dir="ltr">{values.map((n,i)=><button type="button" key={i} title={days[i]+' • '+fmt(n)} aria-label={days[i]+' • '+fmt(n)} aria-pressed={i===last} onClick={()=>choose(i)}><span style={{top:Math.min(y(n),y(BigInt(0)))+'%',height:Math.max(1,Math.abs(y(n)-y(BigInt(0))))+'%'}}/></button>)}</div>
- <div className="ends" dir="ltr"><small>{days[0]}</small><small>{days.at(-1)}</small></div>{pos>=0?details(pos):<small>برای دیدن جزئیات، یک ستون را انتخاب کنید.</small>}</div>
+ <div className={line?'series timeline':'series'} dir="ltr">
+ {line&&<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+ <line x1="0" x2="100" y1={y(BigInt(0))} y2={y(BigInt(0))} stroke="#ffffff66" vectorEffect="non-scaling-stroke"/>
+ <polyline points={path} fill="none" stroke="#61ddca" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>
+ </svg>}{values.map((n,i)=><button type="button" key={i} title={days[i]+' • '+fmt(n)} aria-label={days[i]+' • '+fmt(n)} aria-pressed={i===last} onClick={()=>choose(i)}><span style={line?{top:y(n)+"%"}:{top:Math.min(y(n),y(BigInt(0)))+'%',height:Math.max(1,Math.abs(y(n)-y(BigInt(0))))+'%'}}/></button>)}</div>
+ <div className="ends" dir="ltr"><small>{days[0]}</small><small>{days.at(-1)}</small></div>{pos>=0?details(pos):<small>برای دیدن جزئیات، تاریخ مورد نظر را انتخاب کنید.</small>}</div>
 }
 type Journey={facility?:string;ends?:string;people?:number;id:string;unit:string|null;group:string;title:string;state:string;latest:string;due?:string;owner?:string;trail:{at:string;title:string;actor:string|null;note?:string;state?:string}[]};
 function Journeys({b,d,unit,select,respond}:{b:Building;d:Data;unit:string;select:(id:string)=>void;respond:(id:string)=>void}){
@@ -499,12 +507,20 @@ export default function Desk(){
     return <Records key={[id,k,index,range].join('/')} rows={rows} extra={extra} technical={k===3}/>;
   }
   return <main className="desk"><style>{`.desk .paneMini{display:block;width:21px;height:26px;margin:auto}.desk .windows button:hover,.desk .windows button:focus-visible{outline:2px solid #7be9ce}.desk .team button{font-size:.82rem}.desk .compose select{max-width:100%}`}</style>
-    <aside><Mark className="seal"/><h2>اُرُسی • مدیریت کل</h2>{menu(0)}<button aria-pressed={tab===7} onClick={()=>nav(7)}>نبض ارسی</button>{tabs.map((_,i)=>i?menu(i):null)}
-    <button aria-pressed={tab===6} onClick={()=>nav(6)}>تغییر اطلاعات ورود</button>
+    <aside><Mark className="seal"/><h2>اُرُسی • مدیریت کل</h2>{menu(0)}
+    <MenuGroup title="پیگیری و عملیات">
+      <button onClick={()=>{nav(0);requestAnimationFrame(()=>document.getElementById('site-inbox')?.focus())}}>درخواست‌های سایت</button>
+      <button aria-pressed={tab===7} onClick={()=>nav(7)}>نبض ارسی</button>{menu(4)}
+    </MenuGroup>
+    <MenuGroup title="ساختمان و اعضا">{menu(1)}{menu(3)}{menu(2)}</MenuGroup>
+    <MenuGroup title="سامانه و امنیت">{menu(5)}
+      <button aria-pressed={tab===6} onClick={()=>nav(6)}>تغییر اطلاعات ورود</button>
+    </MenuGroup>
     <button onClick={()=>run(refresh)}>تازه‌سازی</button><button onClick={()=>run(async()=>{await call('logout',{});set(null);nav(0)})}>خروج امن</button></aside>
     <section><small>مرکز مدیریت  /  {(tabs[tab]||(tab===7?'نبض ارسی':'امنیت حساب'))}  {building&&' / '+building.name}</small>
     <h1>{building?.name||(tabs[tab]||(tab===7?'نبض ارسی':'امنیت حساب'))} <Info text={['برای مشاهده روند، مقدار شاخص را انتخاب کنید.','روی ساختمان بزنید و اطلاعات واحدها، اسناد و سابقه را ببینید.','نام، تلفن، نقش یا ساختمان را محدود کنید. تغییر تماس شماره ورود را عوض نمی‌کند.','موقعیت ساختمان را روی نقشه ثبت کنید. آمار ورود از استان شبکه جداگانه محاسبه می‌شود.','اعلان در صندوق ثبت می‌شود. پوش به اجازه دستگاه نیاز دارد.','زمان پاسخ مربوط به خواندن داده است و تأخیر شبکه را شامل نمی‌شود.','پس از ذخیره دوباره وارد شوید.','صف فعالیت‌ها و وضعیت واحدها بر اساس آخرین اطلاعات ثبت‌شده.'][tab]}/></h1><output role="status">{busy?'در حال پردازش…':note}</output>
     {building&&<div className="tools"><button onClick={()=>nav(1)}>همه ساختمان‌ها</button>{[1,2,3,4].map(i=><button key={i} onClick={()=>nav(i,id)}>{i===1?'جزئیات':tabs[i]}</button>)}<button onClick={()=>edit(building)}><Motif edit/>ویرایش نام</button></div>}
+    {tab===0&&!building&&<LeadInbox key={d.asOf}/>}
     {tab===7&&<Pulse d={d} open={(bid,uid)=>{nav(1,bid);aim(uid);window.scrollTo(0,0)}}/>}
  {tab===6&&<form className="card" onSubmit={e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
@@ -523,6 +539,15 @@ export default function Desk(){
     <label>تکرار گذرواژه جدید<input dir="ltr" name="confirm" required type="password" autoComplete="new-password" minLength={12}/></label>
     <button className="btn" disabled={busy}>ذخیره و خروج از همه دستگاه‌ها</button></form>}
     {(tab===0||building&&tab===1)&&<>
+    <div className="overviewRatios">
+      {([['فعالیت اعضا',scoped.filter(active).length,scoped.length],['پذیرش دعوت',accepted.length,invites.length],['رسیدگی گذشته از مهلت',overdue.length,activeCases.length]] as const).map(([name,n,count],index)=>{
+        const percent=count?Math.round(n*100/count):0;
+        return <div key={name}>
+          <div className="shareDial" style={{background:count?'conic-gradient('+(index===2?'#ffad85':'#64d6c6')+' '+percent+'%,#314263 0)':'#314263'}}><b>{count?fmt(percent)+'٪':'—'}</b></div>
+          <div>{name}<small>{count?fmt(n)+' از '+fmt(count):'بدون داده'}</small></div>
+        </div>
+      })}
+    </div>
     <div className="summaryBand">{queues.map((title,i)=>{
       const k=[6,10,11,8][i];
       return <button key={k} type="button" aria-expanded={queue===k} style={{textAlign:'right',background:queue===k?'#ffffff22':'transparent',color:'white',padding:10,borderRadius:14,cursor:'pointer'}} onClick={()=>{plot(-1);show(queue===k?-1:k)}}>{title}<strong>{values[i]}</strong><small>{queue===k?'بستن جزئیات ↑':'نمایش جزئیات ‹'}</small></button>
@@ -547,7 +572,7 @@ export default function Desk(){
     return <article className="card stat" key={i}><Info text={descriptions[i]}/><button disabled={i===4&&!d.analytics} aria-pressed={metric===i} onClick={()=>{show(-1);plot(metric===i?-1:i)}}>{title}<strong>{value}</strong></button>
     {i>=6?<button className="link" onClick={()=>{plot(-1);show(i);document.querySelector(".summaryBand")?.scrollIntoView()}}>مشاهده جزئیات ‹</button>:<button className="link" onClick={()=>{nav(Number(to),i===5?'':id);if(to===2)group(i===0?'new':'active')}}>مشاهده جزئیات ‹</button>}</article>
     })}</div>
-    {[[2,6,5],[1,4,7],[0,8,9],[3]][g].includes(metric)&&<article className="card"><div className="tools">{metric!==3&&[7,14,30].map(n=><button key={n} aria-pressed={n===range} onClick={()=>period(n)}>{fmt(n)} روز</button>)}<button onClick={()=>plot(-1)}>بستن نمودار</button></div><Plot details={index=>records(metric,index)} key={metric+'-'+range+'-'+now} title={descriptions[metric]} values={history} days={metric===3?samples.map((_,i)=>'سنجش '+fmt(i+1)):dateLabels}/></article>}
+    {[[2,6,5],[1,4,7],[0,8,9],[3]][g].includes(metric)&&<article className="card"><div className="tools">{metric!==3&&[7,14,30].map(n=><button key={n} aria-pressed={n===range} onClick={()=>period(n)}>{fmt(n)} روز</button>)}<button onClick={()=>plot(-1)}>بستن نمودار</button></div><Plot metric={metric} details={index=>records(metric,index)} key={metric+'-'+range+'-'+now} title={descriptions[metric]} values={history} days={metric===3?samples.map((_,i)=>'سنجش '+fmt(i+1)):dateLabels}/></article>}
     </div>)}</>}
     {(tab===0||tab===1)&&!building&&<><Heading title="ساختمان‌ها" help="برای دیدن نقش‌ها، وضعیت مالی و واحدها روی ساختمان بزنید. تعداد طبقات از طبقات دارای واحد در هر بلوک به دست می‌آید."/><select aria-label="عضویت" value={membership} onChange={e=>restrict(e.target.value)}><option value="">همه وضعیت‌های عضویت</option>{['trial','active','paused','expired','unknown'].map(x=><option key={x} value={x}>{label(x)}</option>)}</select> <input placeholder="جست‌وجوی ساختمان" value={q} onChange={e=>search(e.target.value)}/>
     <div className="tiles buildingDirectory">{buildings.filter(b=>b.name.includes(q)&&(!membership||stateOf(d.plans.find(p=>p.buildingId===b.id),now)===membership)).map(b=><BuildingPortrait key={b.id} building={b} enter={()=>nav(1,b.id)}/>)}</div></>}
@@ -591,4 +616,44 @@ export default function Desk(){
       })}</article>}
     {tab===5&&<div className="tiles"><article className="card">خواندن داده از سرور<strong>{fmt(d.ms)} میلی‌ثانیه</strong></article><article className="card">دستگاه‌های ثبت‌شده<strong>{fmt(d.devices)}</strong>پوش {d.push?'پیکربندی شده':'پیکربندی نشده'}</article><article className="card">ثبت استان ورود<strong>{d.analytics?'فعال':'خاموش'}</strong>کاوه‌نگار خاموش</article></div>}
     </section></main>
+}
+
+
+type Inbox = {total:number;rows:{verified:boolean;id:string;phone:string;name:string;area:string;units:number;createdAt:string}[]};
+function MenuGroup({title,children}:{title:string;children:React.ReactNode}){
+ const [open,toggle]=useState(true);
+ return <div className="navGroup"><button className="groupLabel" aria-expanded={open} onClick={()=>toggle(!open)}>{title}<span aria-hidden="true">{open?'−':'+'}</span></button>
+ <div hidden={!open}>{children}</div></div>;
+}
+
+function LeadInbox(){
+  const [data,setData] = useState<Inbox>();
+  const [error,setError] = useState(false);
+  const [version,reload] = useState(0);
+  useEffect(()=>{
+    let live=true;
+    call<Inbox>('leads').then(x=>{if(live){setData(x);setError(false)}}).catch(()=>{if(live)setError(true)});
+    const timer=setTimeout(()=>reload(n=>n+1),60000);
+    return ()=>{live=false;clearTimeout(timer)};
+  },[version]);
+  const [all,expand]=useState(false);
+  return <article className="card siteInbox" tabIndex={-1} id="site-inbox">
+    <div className="inboxHead"><h2>درخواست‌های ثبت ساختمان از سایت</h2>
+    <b role="status">{data?fmt(data.total)+' باز':error?'خطا':'در حال دریافت'}</b></div>
+    <button onClick={()=>reload(n=>n+1)}>به‌روزرسانی</button>
+    {error&&<p role="alert">دریافت یا تغییر وضعیت انجام نشد.</p>}
+    {data?.total===0&&!error&&<p>همهٔ درخواست‌ها پیگیری شده‌اند.</p>}
+    {data?.rows.slice(0,all?50:3).map(r=><article key={r.id} style={{paddingBlock:16,borderBottom:'1px solid #8886'}}>
+      <strong>{r.name} · {fmt(r.units)} واحد</strong> {r.area}
+      <p>{new Date(r.createdAt).toLocaleString('fa-IR')} · {r.id.slice(0,8).toUpperCase()}</p>
+      <span style={{color:r.verified?'#92eadc':'#ffda93'}}>{r.verified?'شماره تأییدشده':'نیازمند تأیید تلفنی'}</span>
+      <a dir="ltr" href={'tel:'+r.phone}>{r.phone}</a>{' '}
+      <button onClick={async()=>{
+        if(!confirm('پیگیری این درخواست تمام شده است؟'))return;
+        try{await call('leads/close',{id:r.id});reload(n=>n+1)}catch{setError(true)}
+      }}>پایان پیگیری</button>
+    </article>)}
+    {data&&data.rows.length>3&&<button aria-expanded={all} onClick={()=>expand(!all)}>{all?'فقط سه درخواست اول':'مشاهده صف پیگیری'}</button>}
+    {data&&data.total>50&&<p>۵۰ درخواست قدیمی‌تر نمایش داده شده‌اند. با پایان پیگیری، موارد بعدی ظاهر می‌شوند.</p>}
+  </article>;
 }

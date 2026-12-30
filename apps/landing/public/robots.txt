@@ -1,2 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /app/
+Sitemap: https://orosi-sandy.vercel.app/sitemap.xml
