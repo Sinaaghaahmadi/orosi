@@ -256,6 +256,12 @@ try{
    })));
    throw error;
  }
+ for(let i=1;i<await leaders.count();i++){
+   await leaders.nth(i).click();
+   await page.locator('.buildingDesk .team .dossier .memberCall').waitFor();
+   assert.equal(await leaders.nth(i).getAttribute('aria-expanded'),'true');
+ }
+ console.log('All Almas leadership profiles opened');
  const windowUnit=page.locator('.windows button').first();
  const number=await windowUnit.innerText();
  await windowUnit.click();
