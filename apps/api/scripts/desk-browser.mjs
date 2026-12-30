@@ -181,8 +181,24 @@ try{
  assert.deepEqual(await portrait.locator('.buildingNumbers span').allTextContents(),['۳ بلوک','۱۸ تا ۲۰ طبقه','۵۰۰ واحد']);
  await portrait.click();
  const leaders=page.locator('.buildingDesk .team .identity');
- await leaders.first().click();
- await page.locator('.buildingDesk .team a[href^="tel:"]').first().waitFor();
+ const leader=leaders.first();
+ await leader.scrollIntoViewIfNeeded();
+ await leader.click();
+ try {
+   await page.locator('.buildingDesk .team .identity[aria-expanded=true]').waitFor();
+   const callLink=page.locator('.buildingDesk .team a[href^="tel:"]').first();
+   await callLink.waitFor();
+   assert.match(await callLink.getAttribute('href'),/^tel:\+?\d{10,15}$/);
+ } catch(error) {
+   console.log('Profile state',await page.evaluate(()=>({
+     expanded:document.querySelectorAll('.team [aria-expanded=true]').length,
+     profiles:document.querySelectorAll('.dossier').length,
+     links:document.querySelectorAll('.dossier a').length,
+     buttons:document.querySelectorAll('.team .identity').length,
+     selected:document.activeElement?.className
+   })));
+   throw error;
+ }
  const windowUnit=page.locator('.windows button').first();
  const number=await windowUnit.innerText();
  await windowUnit.click();

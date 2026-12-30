@@ -132,3 +132,5 @@
 .desk .buildingNumbers span+span{border-inline-start:1px solid #8199a660}
 .desk .reservationSlot{font-size:.9rem;color:#ace2da}
 @media(prefers-reduced-motion:reduce){.desk .buildingLink:hover>svg{transform:none}}
+
+.desk .team .memberCall{display:inline-flex;align-items:center;min-height:44px;padding-inline:12px;text-decoration:underline;color:var(--gold2)}
