@@ -276,12 +276,28 @@ try{
  await site.getByText(/کد پیگیری|Reference/).first().waitFor();
  console.log('Site intake passed');
  await site.close();
- const tenant=rows.find(x=>x.slug==='demo-emarat-almas'&&x.roles.includes('TENANT')&&sessions.has(x.phone));
+ const lobbyRole=rows.find(x=>x.roles.includes('LOBBY')&&sessions.has(x.phone));
+ assert(lobbyRole);
+ const deskMobile=await sessions.get(lobbyRole.phone).newPage();
+ await deskMobile.setViewportSize({width:360,height:800});
+ await deskMobile.goto('http://localhost:3002/app/lobby');
+ await deskMobile.getByRole('button',{name:'مرسوله رسید',exact:true}).click({timeout:12000});
+ await deskMobile.locator('#pd').fill('پاکت آزمایشی',{timeout:12000});
+ await deskMobile.locator('#ps').fill('A3');
+ assert(await deskMobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await deskMobile.close();
+ console.log('Lobby mobile package form passed');
+ let tenant,unitId;
+ for(const x of rows.filter(x=>sessions.has(x.phone)&&x.roles.some(r=>['OWNER','TENANT','PROXY'].includes(r)))){
+  const balances=await (await sessions.get(x.phone).request.get('buildings/'+x.id+'/dues/mine')).json();
+  const debtor=balances.units.find(u=>BigInt(u.owedRial)>20000n);
+  if(debtor){tenant=x;unitId=debtor.id;break}
+ }
+ assert(tenant&&unitId,'An indebted fixture is required for wallet checks');
  const member=sessions.get(tenant.phone).request;
  const srv='buildings/'+tenant.id+'/services/';
  const read=async r=>{const res=await r;assert(res.ok(),res.url()+' '+res.status()+' '+(res.ok()?'':(await res.text()).slice(0,150)));return res.json()};
  const submit=(p,data)=>read(member.post(srv+p,{data}));
- const unitId=(await read(member.get('auth/me'))).memberships.find(m=>m.building.id===tenant.id&&m.unit).unit.id;
  const topup={amount:'1000000',unitId,kind:'TOPUP',clientKey:randomBytes(12).toString('hex')};
  const [first,again]=await Promise.all([submit('wallet',topup),submit('wallet',topup)]);
  assert.equal(first.id,again.id);
@@ -302,7 +318,7 @@ try{
  const owed=payments.units.find(u=>u.id===unitId).owedRial;
  const debit={...topup,kind:'PAY',clientKey:randomBytes(12).toString('hex'),amount:'99999999999'};
  assert.equal((await member.post(srv+'wallet',{data:debit})).status(),400);
- if(BigInt(owed)>=20000n){
+ assert(BigInt(owed)>20000n);{
    debit.amount='20000';
    await Promise.all([submit('wallet',debit),submit('wallet',debit)]);
    const after=await read(member.get(srv+'wallet'));
