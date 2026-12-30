@@ -6,7 +6,7 @@ export const DOORS: { key: Door; fa: string; who: string; tag: string; hint: str
   { key: 'home', fa: 'ساکنان', who: 'مالک، مستأجر یا نماینده', tag: 'صورت‌حساب، مهمان و مرسوله، رزرو و رسیدگی.', hint: 'با شماره‌ای که مدیر ساختمان برای واحد شما ثبت کرده.', roles: ['OWNER', 'TENANT', 'PROXY'], to: '/home' },
   { key: 'office', fa: 'دفتر مدیریت', who: 'مدیر، هیئت‌مدیره یا حسابدار', tag: 'شارژ، تأیید هزینه، بستن ماه و چراغ‌های ساختمان.', hint: 'نقش‌های مدیریتی را فقط ادمین اُرُسی می‌دهد.', roles: ['MANAGER', 'BOARD', 'ACCOUNTANT', 'ADMIN'], to: '/console' },
   { key: 'desk', fa: 'میز لابی', who: 'لابی‌من و نگهبانی', tag: 'مهمان، مرسوله، کلید امانتی و دفتر شیفت.', hint: 'روی تبلت لابی، این در به خاطر سپرده می‌شود.', roles: ['LOBBY', 'STAFF'], to: '/lobby' },
-  { key: 'crew', fa: 'اکیپ فنی', who: 'تکنسین و سرویس‌کار', tag: 'کارهای سپرده‌شده به شما، با آدرس و مهلت.', hint: 'فقط کارهایی را می‌بینید که به شما سپرده شده.', roles: ['TECHNICIAN', 'STAFF'], to: '/requests' },
+  { key: 'crew', fa: 'اکیپ فنی', who: 'تکنسین و سرویس‌کار', tag: 'کارهای سپرده‌شده به شما، با آدرس و مهلت.', hint: 'مأموریت‌های ارجاع‌شده را در «کارهای من» ببینید.', roles: ['TECHNICIAN', 'STAFF'], to: '/console/requests' },
 ];
 export const doorOf = (k: string | null): Door => (DOORS.some((d) => d.key === k) ? (k as Door) : 'home');
 

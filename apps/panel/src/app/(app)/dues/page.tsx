@@ -113,9 +113,9 @@ function AccountPage() {
         ) : null}
 
         <Card>
-          <span className="lbl cardh">پرداخت‌ها</span>
+          <span className="lbl cardh">سوابق واریز بانکی</span>
           <div className="list">
-            {!data ? <Skeleton h={56} n={2} /> : data.payments.filter((p) => p.unit === unit?.number).length === 0 ? <p className="lbl" style={{ margin: 0 }}>هنوز پرداختی ثبت نشده است.</p> : data.payments.filter((p) => p.unit === unit?.number).map((p) => (
+            {!data ? <Skeleton h={56} n={2} /> : data.payments.filter((p) => p.unit === unit?.number).length === 0 ? <p className="lbl" style={{ margin: 0 }}>گزارش واریز بانکی جداگانه‌ای برای این واحد ثبت نشده است. وضعیت تسویه از ماندهٔ دفتر در بالای صفحه محاسبه می‌شود.</p> : data.payments.filter((p) => p.unit === unit?.number).map((p) => (
               <div key={p.id} className="row">
                 <div className="grow">
                   <span className="t"><Amount rial={p.amountRial} size="table" /></span>

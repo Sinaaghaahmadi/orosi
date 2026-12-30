@@ -5,6 +5,7 @@ import { StaffGate } from '@/components/StaffGate';
 import { Amount, Card, ErrorNote, Row, Skeleton } from '@/components/ui';
 import { api, ApiError, type BuildingSummary, type LatticeMonth } from '@/lib/api';
 import { faDigits, monthName, periodLabel, toman } from '@/lib/format';
+import { jalaliMonthLength } from '@/lib/month-length';
 import { asciiDigits, tomanToRial } from '@/lib/input';
 import { useSession } from '@/lib/session';
 
@@ -47,14 +48,15 @@ function IssueCharges() {
 
   const operatingRial = tomanToRial(operating);
   const reserveRial = tomanToRial(reserve, { allowZero: true });
-  const day = Number(asciiDigits(dueDay));
-  const dayOk = Number.isInteger(day) && day >= 1 && day <= 31;
+  const maxDay = target ? jalaliMonthLength(target.year + Number(target.month === 12), target.month % 12 + 1) : 31;
+  const day = /^[0-9۰-۹٠-٩]{1,2}$/.test(dueDay.trim()) ? Number(asciiDigits(dueDay)) : NaN;
+  const dayOk = Number.isInteger(day) && day >= 1 && day <= maxDay;
   const reserveTotal = useMemo(() => (reserveRial && summary ? (BigInt(reserveRial) * BigInt(summary.unitCount)).toString() : null), [reserveRial, summary]);
   const valid = !!operatingRial && !!reserveRial && dayOk && !!target && (summary?.unitCount ?? 0) > 0;
   const nextMonth = target ? (target.month === 12 ? 1 : target.month + 1) : null;
 
   const issue = async () => {
-    if (!buildingId || !target || !operatingRial || !reserveRial) return;
+    if (!valid || busy || !buildingId || !target || !operatingRial || !reserveRial) return;
     setBusy(true); setError(null);
     try {
       const r = await api<IssueResult>(`/buildings/${buildingId}/charges`, { json: { year: target.year, month: target.month, operatingTotalRial: operatingRial, reservePerUnitRial: reserveRial, dueDay: day } });
@@ -88,21 +90,21 @@ function IssueCharges() {
             {summary.unitCount === 0 ? <div className="banner info">ساختمان هنوز واحدی ندارد. ابتدا از «واحدها و افراد» واحد اضافه کنید.</div> : null}
             <div className="field num">
               <label htmlFor="op">جمع هزینه‌های جاری این ماه (تومان)</label>
-              <input id="op" inputMode="numeric" value={operating} onChange={(e) => setOperating(e.target.value)} placeholder="مثلاً ۲۵۰۰۰۰۰۰۰" />
+              <input id="op" inputMode="numeric" value={operating} disabled={busy} onChange={(e) => { setConfirm(false); setOperating(e.target.value); }} placeholder="مثلاً ۲۵۰۰۰۰۰۰۰" />
               <span className="hint">به نسبت متراژ بین واحدها تقسیم می‌شود.{operatingRial ? ` ${toman(operatingRial)} تومان` : ''}</span>
             </div>
             <div className="field num">
               <label htmlFor="rs">سهم صندوق ذخیره برای هر واحد (تومان)</label>
-              <input id="rs" inputMode="numeric" value={reserve} onChange={(e) => setReserve(e.target.value)} />
+              <input id="rs" inputMode="numeric" value={reserve} disabled={busy} onChange={(e) => { setConfirm(false); setReserve(e.target.value); }} />
               <span className="hint">برای همه‌ی واحدها برابر است.{reserveTotal && reserveTotal !== '0' ? ` جمع: ${toman(reserveTotal)} تومان` : ''}</span>
             </div>
             <div className="field num">
               <label htmlFor="due">مهلت پرداخت: روز چندم {nextMonth ? monthName(nextMonth) : 'ماه بعد'}</label>
-              <input id="due" inputMode="numeric" value={dueDay} onChange={(e) => setDueDay(e.target.value)} />
+              <input id="due" inputMode="numeric" value={dueDay} disabled={busy} onChange={(e) => { setConfirm(false); setDueDay(e.target.value); }} />
               <span className="hint">صورت‌حساب هنگام بستن ماه صادر می‌شود و تا پایان این روز در مهلت است.</span>
             </div>
             {operating && !operatingRial ? <div className="banner crit">مبلغ را به تومان و فقط با رقم وارد کنید.</div> : null}
-            {!dayOk ? <div className="banner crit">روز مهلت باید عددی از ۱ تا ۳۱ باشد.</div> : null}
+            {!dayOk ? <div className="banner crit">روز مهلت باید عددی از ۱ تا {faDigits(maxDay)} باشد.</div> : null}
             {!confirm ? (
               <button className="btn" type="button" disabled={!valid} onClick={() => setConfirm(true)}>بررسی و صدور</button>
             ) : (
@@ -110,7 +112,7 @@ function IssueCharges() {
                 <b>صدور شارژ {periodLabel(target.year, target.month)} برگشت‌پذیر نیست.</b>
                 <span className="lbl">برای هر واحد یک سند شارژ در دفتر ثبت می‌شود. اصلاح بعدی فقط با سند معکوس ممکن است و هر ماه فقط یک بار شارژ صادر می‌شود.</span>
                 <button className="btn sec" type="button" autoFocus onClick={() => setConfirm(false)}>انصراف</button>
-                <button className="btn" type="button" disabled={busy} onClick={() => void issue()}>{busy ? '…' : 'صدور شارژ'}</button>
+                <button className="btn" type="button" disabled={busy || !valid} onClick={() => void issue()}>{busy ? '…' : 'صدور شارژ'}</button>
               </Card>
             )}
           </Card>

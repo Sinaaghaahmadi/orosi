@@ -10,13 +10,13 @@ const DEMO = process.env.NEXT_PUBLIC_DEMO === 'true';
 const DEMO_CODE = process.env.NEXT_PUBLIC_DEMO_CODE ?? '123456';
 const DEMO_PHONES: { door: Door; role: string; phone: string }[] = [
   { door: 'home', role: 'مالک واحد ۱۲۰۴', phone: '09120000001' },
-  { door: 'home', role: 'مستأجر واحد ۰۸۰۲', phone: '09120000008' },
+  { door: 'home', role: 'مستأجر الماس · A-۰۱۰۴', phone: '09994210104' },
   { door: 'office', role: 'مدیر ساختمان', phone: '09120000002' },
   { door: 'office', role: 'حسابدار', phone: '09120000003' },
   { door: 'office', role: 'هیئت‌مدیره', phone: '09120000004' },
-  { door: 'office', role: 'ادمین ارسی', phone: '09120000009' },
-  { door: 'desk', role: 'لابی‌من', phone: '09120000010' },
-  { door: 'crew', role: 'تکنسین', phone: '09120000011' },
+  { door: 'office', role: 'ادمین ساختمان‌های نمونه', phone: '09990000001' },
+  { door: 'desk', role: 'لابی‌من الماس', phone: '09994000010' },
+  { door: 'crew', role: 'تکنسین الماس', phone: '09994000018' },
 ];
 const KEY = 'orosi:door';
 

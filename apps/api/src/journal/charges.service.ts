@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { faDigits as faDigitsLocal, periodLabel, statementDueDate } from '../common/jalali.js';
+import { faDigits as faDigitsLocal, jalaliMonthLength, periodLabel, statementDueDate } from '../common/jalali.js';
 import { lockBuildingLedger } from '../common/locks.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { allocateByWeight, parseRial, rialToString } from '../common/money.js';
@@ -56,6 +56,9 @@ export class ChargesService {
     dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number },
     actorId: string,
   ) {
+    const maxDay = jalaliMonthLength(dto.year + Number(dto.month === 12), dto.month % 12 + 1);
+    if (!Number.isInteger(dto.dueDay) || dto.dueDay < 1 || dto.dueDay > maxDay)
+      throw new BadRequestException(`مهلت این ماه باید بین ۱ و ${faDigitsLocal(maxDay)} باشد`);
     const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
     if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
     const weights = units.map((u) => BigInt(Math.round(Number(u.areaM2) * 100)));

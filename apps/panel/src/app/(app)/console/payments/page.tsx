@@ -6,7 +6,7 @@ import { StaffGate } from '@/components/StaffGate';
 import { Amount, Card, Empty, ErrorNote, Row, Skeleton } from '@/components/ui';
 import { api, ApiError, apiUrl, type Debtor, type Payment, type UnitRow } from '@/lib/api';
 import { faDigits, jalaliDate, jalaliDateTime, toman } from '@/lib/format';
-import { tomanToRial } from '@/lib/input';
+import { asciiDigits, tomanToRial } from '@/lib/input';
 import { useSession } from '@/lib/session';
 
 const states:Record<string,string>={review:'نیازمند تأیید',posted:'مطابق دفتر',excluded:'رد یا برگشت',difference:'اختلاف مبلغ',unknown:'نامشخص',duplicate:'تکراری',ambiguous:'چند دریافت مشابه'};
@@ -48,6 +48,7 @@ function Payments() {
   const checker = roles.includes('ACCOUNTANT') || roles.includes('ADMIN');
   const [units, setUnits] = useState<UnitRow[] | null>(null);
   const [list, setList] = useState<Payment[] | null>(null);
+  const [search, setSearch] = useState('');
   const [unitId, setUnitId] = useState('');
   const [amount, setAmount] = useState('');
   const [ref, setRef] = useState('');
@@ -59,10 +60,15 @@ function Payments() {
   const [reason, setReason] = useState('');
   const [debtors, setDebtors] = useState<Debtor[] | null>(null);
 
+  const [balanceError, setBalanceError] = useState(false);
+  const balance = new Map(debtors?.map(d => [d.unitId, d.owedRial] as const));
+  const selected = units?.find(u => u.id === unitId);
+  const normalize = (value: string) => asciiDigits(value).toLowerCase().replace(/-/g, '');
+  const matches = units?.filter(u => normalize(u.number).includes(normalize(search)));
   const load = useCallback(() => {
     if (!buildingId) return;
     api<Payment[]>(`/buildings/${buildingId}/payments`).then(setList).catch((e) => setError(e.message));
-    api<Debtor[]>(`/buildings/${buildingId}/dues/debtors`).then(setDebtors).catch(() => setDebtors([]));
+    api<Debtor[]>(`/buildings/${buildingId}/dues/debtors`).then(rows => { setDebtors(rows); setBalanceError(false); }).catch(() => { setDebtors(null); setBalanceError(true); });
   }, [buildingId]);
   useEffect(() => {
     if (!buildingId) return;
@@ -71,15 +77,15 @@ function Payments() {
   }, [buildingId, load]);
 
   const amountRial = tomanToRial(amount);
-  const valid = !!unitId && !!amountRial && ref.trim().length >= 2;
+  const valid = !!selected && !!debtors && !!unitId && !!amountRial && ref.trim().length >= 2;
 
   const record = async () => {
-    if (!buildingId || !amountRial) return;
+    if (!valid || busy || !buildingId || !amountRial) return;
     setBusy(true); setError(null); setOk(null);
     try {
       const p = await api<Payment>(`/buildings/${buildingId}/payments`, { json: { unitId, amountRial, bankReference: ref.trim(), ...(memo.trim() ? { memo: memo.trim() } : {}) } });
       setOk(p.status === 'POSTED' ? `پرداخت ${toman(p.amountRial)} تومان واحد ${faDigits(p.unit.number)} در دفتر ثبت شد.` : `پرداخت واحد ${faDigits(p.unit.number)} ثبت شد و پس از تأیید حسابدار در دفتر می‌نشیند.`);
-      setAmount(''); setRef(''); setMemo(''); setUnitId('');
+      setAmount(''); setRef(''); setMemo(''); setUnitId(''); setSearch('');
       load();
     } catch (e) { setError(e instanceof ApiError ? e.message : 'خطا'); }
     finally { setBusy(false); }
@@ -124,11 +130,17 @@ function Payments() {
         <Card className="form">
           <span className="lbl cardh">ثبت پرداخت بانکی</span>
           <div className="field">
-            <label htmlFor="unit">واحد</label>
+            <label htmlFor="unit-search">جست‌وجوی شماره واحد یا بلوک</label>
+            <input id="unit-search" value={search} placeholder="مثلاً ۱۲۰۴ یا A-۱۲۰۴" onChange={e => { setSearch(e.target.value); setUnitId(''); }} />
+            {matches?.length === 0 && <span role="status">واحدی پیدا نشد.</span>}
+            <label htmlFor="unit">واحد و ماندهٔ بدهی</label>
             <select id="unit" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
               <option value="">انتخاب واحد…</option>
-              {units?.map((u) => <option key={u.id} value={u.id}>واحد {faDigits(u.number)}{u.latestStatement ? ` · ${toman(u.latestStatement.amountRial)} تومان` : ''}</option>)}
+              {matches?.map(u => <option key={u.id} value={u.id}>واحد {faDigits(u.number)} · {!debtors ? 'مانده نامشخص' : balance.has(u.id) ? `بدهی ${toman(balance.get(u.id)!)} تومان` : 'بدون بدهی'}</option>)}
             </select>
+            {selected?.latestStatement && <span className="hint">مبلغ اولیهٔ آخرین صورت‌حساب {toman(selected.latestStatement.amountRial)} تومان</span>}
+            {selected && debtors && !balance.has(selected.id) && <span role="status">این واحد بدهی ندارد. مبلغ واریز و شمارهٔ واحد را دوباره بررسی کنید.</span>}
+            {balanceError && <button type="button" className="btn sec" onClick={load}>مانده دریافت نشد، تلاش دوباره</button>}
           </div>
           <div className="field num">
             <label htmlFor="amt">مبلغ واریزی (تومان)</label>
@@ -176,7 +188,7 @@ function Payments() {
           <span className="lbl cardh">واحدهای بدهکار</span>
           {debtors && debtors.length ? <span className="lbl">{faDigits(debtors.length)} واحد · جمع مانده {toman(owedTotal.toString())} تومان</span> : null}
           <div className="list">
-            {debtors === null ? <Skeleton h={48} n={2} /> : debtors.length === 0 ? <Empty text="هیچ واحدی بدهکار نیست." /> : debtors.slice(0, 30).map((d) => (
+            {balanceError ? <p>مانده‌ها در دسترس نیستند.</p> : debtors === null ? <Skeleton h={48} n={2} /> : debtors.length === 0 ? <Empty text="هیچ واحدی بدهکار نیست." /> : debtors.map((d) => (
               <Row key={d.unitId} title={`واحد ${faDigits(d.number)}`} sub={`${d.overdue ? `${faDigits(d.overdue)} صورت‌حساب سررسیدگذشته${d.overdueSince ? ` از ${jalaliDate(d.overdueSince)}` : ''}` : 'هنوز سررسید نشده'}${d.remindedAt ? ` · یادآوری ${jalaliDate(d.remindedAt)}` : !d.reachable ? ' · هنوز ساکنی در اُرُسی ندارد' : ''}`} trailing={<Amount rial={d.owedRial} size="table" />} />
             ))}
           </div>

@@ -11,7 +11,7 @@ import { useSession } from '@/lib/session';
 
 /** OA-01 Home: my statement, the building's funds, recent spend, the named account manager. */
 export default function HomePage() {
-  const { me, loading, buildingId, unit, isStaff, crewOnly, atDesk } = useSession();
+  const { me, loading, buildingId, unit, isStaff, crewOnly, atDesk, signOut } = useSession();
   const router = useRouter();
   const [lobby, setLobby] = useState<LobbyMine | null>(null);
   const [polls, setPolls] = useState<Poll[]>([]);
@@ -41,7 +41,7 @@ export default function HomePage() {
   }, [buildingId, crewOnly]);
 
   if (loading || !me) return <main className="screen"><Skeleton h={56} /><Skeleton h={180} /><Skeleton h={140} /></main>;
-  const mine = statements?.find((s) => s.unit.id === unit?.id) ?? statements?.[0] ?? null;
+  const mine = statements?.find((s) => s.unit.id === unit?.id) ?? null;
 
   return (
     <>
@@ -53,12 +53,14 @@ export default function HomePage() {
         {statements === null ? <Skeleton h={190} /> : mine ? (
           <Card className="royal">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="lbl cardh">صورت‌حساب {mine.period.label}</span>
+              <span className="lbl cardh">آخرین صورت‌حساب واحد {mine.period.label}</span>
               <StatusChip status={mine.status} />
             </div>
+            <span className="lbl">مبلغ اولیهٔ صورت‌حساب</span>
             <Amount rial={mine.amountRial} size="hero" />
+            {summary?.latestClosed && summary.latestClosed.year*12+summary.latestClosed.month > mine.period.year*12+mine.period.month && <p className="lbl">آخرین دورهٔ بسته‌شدهٔ ساختمان {periodLabel(summary.latestClosed.year, summary.latestClosed.month)} است. برای این واحد صورت‌حساب جدیدتری نمایش داده نشده است.</p>}
             <span className="lbl">مهلت پرداخت: {jalaliDate(mine.dueDate)}</span>
-            {mine.status !== 'PAID' ? <Link className="btn" href={`/statements/${mine.id}`}>پرداخت <Amount rial={mine.amountRial} /></Link> : <Link className="btn sec" href={`/statements/${mine.id}`}>مشاهده‌ی صورت‌حساب</Link>}
+            {mine.status !== 'PAID' ? <Link className="btn" href={`/statements/${mine.id}`}>بررسی صورت‌حساب و پرداخت</Link> : <Link className="btn sec" href={`/statements/${mine.id}`}>مشاهده‌ی صورت‌حساب</Link>}
             <Link className="lbl" href="/dues">حساب واحد: گزارش واریز و گواهی عدم بدهی ←</Link>
             <Seal color={mine.status === 'PAID' ? 'emerald' : 'ruby'} label={mine.status === 'PAID' ? 'پرداخت شد' : 'بسته شد'} text={`بسته‌شده توسط حسابدار${mine.period.closedAt ? ' · ' + jalaliDate(mine.period.closedAt) : ''}`} />
           </Card>
@@ -149,6 +151,7 @@ export default function HomePage() {
           </div>
           <span className="lbl">شنبه تا چهارشنبه، ۹ تا ۱۷ · پاسخ به سؤال درباره‌ی هر قلم تا یک روز کاری</span>
         </Card>
+        <button className="btn sec" type="button" onClick={() => void signOut()}>خروج از حساب</button>
       </main>
     </>
   );
