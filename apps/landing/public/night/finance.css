@@ -1,0 +1,27 @@
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #67dfdd;outline-offset:4px}
+.simulation,.guide,.links{position:relative;isolation:isolate;overflow:hidden}
+.simulation:before,.guide:before,.links:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:url("/night/lattice.svg") repeat;opacity:.09;mask-image:linear-gradient(110deg,#000,transparent 42%)}
+.simulation{background:#f9f6ef;color:#10243e;border-radius:28px;padding:clamp(18px,4vw,60px);text-align:start;box-shadow:0 24px 55px #0002;margin:0 auto 4rem;max-width:1280px}
+.simulation h2,#lower .simulation h2{color:#112845;font-size:clamp(25px,3vw,40px);margin:8px 0}
+.demoHead,.roles,.figures,.demoLine,.action,.demoLinks,.links,.comparison{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.demoHead,.links{justify-content:space-between}
+.roles,.comparison,.demoLine,.demoLinks{margin-block:22px}
+.roles button,.simulation button,.comparison a,.demoLinks a,#lower .demoLinks a{border-radius:14px;border:1px solid #8796a8;padding:10px 16px;min-height:46px;font:inherit;cursor:pointer;color:inherit;transition:transform .18s}
+.simulation button,.demoLinks a,#lower .demoLinks a{background:#fff;color:#10243e}
+.simulation button:hover,.roles button:hover{transform:translateY(-2px)}
+.simulation .action button,.simulation [aria-pressed=true],#lower .simulation [aria-pressed=true]{background:#103052;color:white}
+.figures{gap:2px;background:#d9dfe3;border:1px solid #d9dfe3;border-radius:16px;overflow:hidden}
+.figures div{background:white;flex:1 1 155px;padding:18px 12px;font-size:14px}
+.figures b{display:block;font-size:clamp(19px,1.6vw,26px);margin-block:8px;font-variant-numeric:tabular-nums}
+.progress{flex:1;background:#d1d9dd;border-radius:10px;overflow:hidden}
+.progress div{height:10px;background:#14745e;transition:width .4s}
+.simulation .action p,#lower .simulation p,.simulation label{font:inherit;color:inherit;margin:0;line-height:2}
+.simulation .action p{width:100%}
+.simulation .action input{background:white;color:#10243e;border:1px solid #8995a0;padding:10px;border-radius:10px;font:inherit;max-width:100%;width:170px;margin-inline:6px}
+.links{margin-top:48px;padding:40px 10px;border-top:1px solid #eed59b55}
+.guide summary{cursor:pointer;padding-block:17px;border-bottom:1px solid #ffffff30}
+.guide .pill{margin-top:25px}
+@media(max-width:650px){.simulation{border-radius:18px}.figures div{flex-basis:118px}.roles{gap:6px}.roles button{padding:9px}.simulation .action input{display:block;margin:6px 0}.demoLinks a,#lower .demoLinks a{padding:10px}.simulation .action button{width:100%}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{body:has(.simulation) *{visibility:hidden}.simulation,.simulation *{visibility:visible!important}.simulation{position:absolute;inset:0;overflow:visible}.simulation button,.demoLinks,.roles{display:none!important}}

@@ -505,6 +505,7 @@ export default function Desk(){
     <section><small>مرکز مدیریت  /  {(tabs[tab]||(tab===7?'نبض ارسی':'امنیت حساب'))}  {building&&' / '+building.name}</small>
     <h1>{building?.name||(tabs[tab]||(tab===7?'نبض ارسی':'امنیت حساب'))} <Info text={['برای مشاهده روند، مقدار شاخص را انتخاب کنید.','روی ساختمان بزنید و اطلاعات واحدها، اسناد و سابقه را ببینید.','نام، تلفن، نقش یا ساختمان را محدود کنید. تغییر تماس شماره ورود را عوض نمی‌کند.','موقعیت ساختمان را روی نقشه ثبت کنید. آمار ورود از استان شبکه جداگانه محاسبه می‌شود.','اعلان در صندوق ثبت می‌شود. پوش به اجازه دستگاه نیاز دارد.','زمان پاسخ مربوط به خواندن داده است و تأخیر شبکه را شامل نمی‌شود.','پس از ذخیره دوباره وارد شوید.','صف فعالیت‌ها و وضعیت واحدها بر اساس آخرین اطلاعات ثبت‌شده.'][tab]}/></h1><output role="status">{busy?'در حال پردازش…':note}</output>
     {building&&<div className="tools"><button onClick={()=>nav(1)}>همه ساختمان‌ها</button>{[1,2,3,4].map(i=><button key={i} onClick={()=>nav(i,id)}>{i===1?'جزئیات':tabs[i]}</button>)}<button onClick={()=>edit(building)}><Motif edit/>ویرایش نام</button></div>}
+    {tab===0&&!building&&<LeadInbox/>}
     {tab===7&&<Pulse d={d} open={(bid,uid)=>{nav(1,bid);aim(uid);window.scrollTo(0,0)}}/>}
  {tab===6&&<form className="card" onSubmit={e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
@@ -591,4 +592,32 @@ export default function Desk(){
       })}</article>}
     {tab===5&&<div className="tiles"><article className="card">خواندن داده از سرور<strong>{fmt(d.ms)} میلی‌ثانیه</strong></article><article className="card">دستگاه‌های ثبت‌شده<strong>{fmt(d.devices)}</strong>پوش {d.push?'پیکربندی شده':'پیکربندی نشده'}</article><article className="card">ثبت استان ورود<strong>{d.analytics?'فعال':'خاموش'}</strong>کاوه‌نگار خاموش</article></div>}
     </section></main>
+}
+
+
+type Inbox = {total:number;rows:{id:string;phone:string;name:string;area:string;units:number;createdAt:string}[]};
+function LeadInbox(){
+  const [data,setData] = useState<Inbox>();
+  const [error,setError] = useState(false);
+  const [version,reload] = useState(0);
+  useEffect(()=>{
+    let live=true;
+    call<Inbox>('leads').then(x=>{if(live){setData(x);setError(false)}}).catch(()=>{if(live)setError(true)});
+    return ()=>{live=false};
+  },[version]);
+  return <details className="card">
+    <summary style={{cursor:'pointer'}}>درخواست‌های ثبت ساختمان از سایت · {data?fmt(data.total)+' باز':error?'خطا':'در حال دریافت'}</summary>
+    <button onClick={()=>reload(n=>n+1)}>به‌روزرسانی</button>
+    {error&&<p role="alert">دریافت یا تغییر وضعیت انجام نشد.</p>}
+    {data?.rows.map(r=><article key={r.id} style={{paddingBlock:16,borderBottom:'1px solid #8886'}}>
+      <strong>{r.name} · {fmt(r.units)} واحد</strong> {r.area}
+      <p>{new Date(r.createdAt).toLocaleString('fa-IR')} · {r.id.slice(0,8).toUpperCase()}</p>
+      <a dir="ltr" href={'tel:'+r.phone}>{r.phone}</a>{' '}
+      <button onClick={async()=>{
+        if(!confirm('پیگیری این درخواست تمام شده است؟'))return;
+        try{await call('leads/close',{id:r.id});reload(n=>n+1)}catch{setError(true)}
+      }}>پایان پیگیری</button>
+    </article>)}
+    {data&&data.total>50&&<p>۵۰ درخواست قدیمی‌تر نمایش داده شده‌اند. با پایان پیگیری، موارد بعدی ظاهر می‌شوند.</p>}
+  </details>;
 }

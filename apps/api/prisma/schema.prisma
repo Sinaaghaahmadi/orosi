@@ -1307,3 +1307,26 @@ model PlatformCredential {
   digest String
   changedAt DateTime @updatedAt
 }
+
+
+model SiteLead {
+  id String @id
+  phone String
+  name String
+  area String
+  units Int
+  createdAt DateTime @default(now())
+  closed Boolean @default(false)
+  @@index([closed, createdAt])
+}
+
+model LeadChallenge {
+  id String @id
+  phone String
+  network String
+  digest String
+  tries Int @default(0)
+  createdAt DateTime @default(now())
+  @@index([phone, createdAt])
+  @@index([network, createdAt])
+}

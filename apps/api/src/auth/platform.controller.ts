@@ -121,6 +121,23 @@ export class PlatformController {
     res.clearCookie(cookie,options);
     return {ok:true};
   }
+  @Get('leads')
+  @Header('Cache-Control','private, no-store')
+  async leads(){
+    const where = {closed:false};
+    const [total,rows] = await this.db.$transaction([
+      this.db.siteLead.count({where}),
+      this.db.siteLead.findMany({where,orderBy:{createdAt:'asc'},take:50}),
+    ]);
+    return {total,rows};
+  }
+
+  @Post('leads/close')
+  async closeLead(@Body() data:{id?:string}){
+    if(typeof data?.id !== 'string' || data.id.length!==36) throw new BadRequestException();
+    return this.db.siteLead.updateMany({where:{id:data.id,closed:false},data:{closed:true}});
+  }
+
   @Get('overview')
   @Header('Cache-Control','private, no-store')
   async overview(){
@@ -436,3 +453,4 @@ export class DeviceController {
     return {ok:true};
   }
 }
+

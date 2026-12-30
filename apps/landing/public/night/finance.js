@@ -1,0 +1,157 @@
+function connectLead(){
+  const form=document.querySelector('main form')
+  const [name,count,area,phone,agree]=form.querySelectorAll('input')
+  name.maxLength=90;area.maxLength=80;count.max=10000
+  phone.autocomplete='tel';phone.removeAttribute('pattern')
+  const submit=form.querySelector('button:not([type=button])')
+  const msg=document.createElement('p')
+  msg.setAttribute('role','status')
+  const digits=s=>s.replace(/[۰-۹٠-٩]/g,x=>String(x.charCodeAt(0)%16)).replace(/[ -]/g,'')
+  const label=document.createElement('label')
+  label.innerHTML=t('کد پیامکی شش‌رقمی','Six-digit SMS code')+'<input inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr">'
+  const code=label.querySelector('input')
+  const edit=document.createElement('button')
+  edit.type='button';edit.textContent=t('تغییر شماره یا ارسال مجدد','Change number or resend')
+  submit.before(label,msg);submit.after(edit)
+  let challenge
+  function reset(){
+    challenge=null;code.value='';msg.textContent=''
+    edit.hidden=label.hidden=true;code.required=phone.readOnly=false
+    submit.textContent=t('دریافت کد تأیید','Send verification code')
+  }
+  reset();edit.onclick=()=>{reset();phone.focus()}
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    if(submit.disabled)return
+    const mobile=digits(phone.value)
+    if(!/^(?:0|\+98|0098)?9\d{9}$/.test(mobile)){
+      msg.textContent=t('شماره همراه را مانند ۰۹۱۲۱۲۳۴۵۶۷ وارد کنید.','Enter a valid Iranian mobile number.');return
+    }
+    const payload={phone:mobile,consent:agree.checked}
+    if(challenge)Object.assign(payload,{challenge,name:name.value.trim(),area:area.value.trim(),units:Number(count.value),code:digits(code.value)})
+    submit.disabled=edit.disabled=true
+    msg.textContent=t('در حال بررسی…','Checking…')
+    try{
+      const res=await fetch(challenge?'/api/leads':'/api/leads/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
+      if(!res.ok){
+        msg.textContent=res.status===429?t('لطفاً یک دقیقه صبر کنید.','Wait a minute before retrying.'):res.status===400?t('اطلاعات یا کد را بررسی کنید. کد دو دقیقه معتبر است.','Check details and code. Codes expire after two minutes.'):t('سرویس در دسترس نیست. دوباره تلاش کنید.','Service unavailable. Please retry.')
+        return
+      }
+      const data=await res.json()
+      if(!challenge&&data.challenge){
+        challenge=data.challenge;edit.hidden=label.hidden=false;code.required=phone.readOnly=true
+        submit.textContent=t('تأیید و ثبت درخواست','Verify and submit')
+        msg.textContent=t('کد تا دو دقیقه معتبر است.','Code valid for two minutes.')
+        code.focus();return
+      }
+      if(!data.tracking)throw Error()
+      form.replaceChildren(msg)
+      msg.textContent=(data.duplicate?t('درخواست باز دارید. ','Already received. '):t('درخواست ثبت شد. ','Request received. '))+t('کد پیگیری ','Tracking ID ')+data.tracking+t(' · تیم اُرُسی برای هماهنگی راه‌اندازی تماس می‌گیرد.',' · Our team will contact you for setup.')
+    }catch{msg.textContent=t('پاسخ دریافت نشد. دوباره تلاش کنید.','No confirmation received. Retry.')}
+    finally{submit.disabled=edit.disabled=false}
+  }
+}
+
+function financeDemo(root){
+  root.innerHTML=`
+    <div class="demoHead"><div><small>${t('ساختمان رویال  /  ۶۴ واحد  /  داده‌های آزمایشی','Royal  /  64 units  /  Sample data')}</small>
+    <h2>${t('حساب این ماه ساختمان','This month at a glance')}</h2></div>
+    <button id="restart">${t('از ابتدا','Reset')}</button></div>
+    <div class="roles"></div><div class="figures" aria-live="polite"></div>
+    <div class="demoLine"><div class="progress"><div></div></div><strong></strong></div>
+    <div class="action"></div><div class="demoLinks"><a href="#report">${t('گزارش ماهانه','Monthly report')}</a><a href="#price">${t('تعرفه‌ها','Pricing')}</a><a href="#lobby">${t('تور ساختمان','Building tour')}</a></div>`
+  const q=s=>root.querySelector(s)
+  let role=0,stage=0,amount=0
+  function draw(){
+    const resident=role>=2
+    const paid=resident?1500000:112000000
+    const bill=resident?2000000:128000000
+    const spent=86000000+(stage===2?amount:0)
+    const tiles=[[t('شارژ ماه','Billed'),bill],[t('پرداخت‌شده','Paid'),paid],[t('مانده بدهی','Outstanding'),bill-paid]]
+    if(!resident)tiles.push([t('هزینه تأییدشده','Expenses'),spent],[t('خالص جریان نقدی','Net cash flow'),paid-spent])
+    q('.figures').innerHTML=tiles.map(([label,value])=>'<div>'+label+'<b>'+fa(value)+'</b>'+t('تومان','tomans')+'</div>').join('')
+    q('.progress div').style.width=paid/bill*100+'%'
+    q('.demoLine strong').textContent=fa(paid/bill*100)+t('٪ وصول شده','% collected')
+    const a=q('.action')
+    a.replaceChildren()
+    const say=document.createElement('p')
+    a.append(say)
+    if(resident){
+      say.textContent=role===2?t('واحد ۱۲ · جزئیات پرداخت و مانده حساب شما','Unit 12 · Your payments and balance'):t('واحد ۱۲ · برای بررسی هزینه‌های مشترک گزارش ماه را ببینید.','Unit 12 · Review common expenses in the monthly report.')
+      return
+    }
+    const b=document.createElement('button')
+    if(!stage){
+      say.textContent=t('هزینه سرویس آسانسور را برای تأیید ارسال کنید.','Submit an elevator service expense for approval.')
+      const field=document.createElement('input')
+      field.type='number';field.min=1;field.max=1000000000;field.required=true;field.value=2400000
+      const label=document.createElement('label')
+      label.textContent=t('مبلغ آزمایشی (تومان)','Sample expense (tomans)')
+      label.append(field);a.append(label)
+      b.textContent=t('ارسال برای تأیید','Submit for approval')
+      b.onclick=()=>{if(field.reportValidity()){amount=+field.value;stage=1;draw()}}
+    }else if(stage===1){
+      say.textContent=fa(amount)+t(' تومان در انتظار تأیید مدیر است. موجودی تغییری نکرده است.',' tomans pending manager approval. Balance unchanged.')
+      b.textContent=role?t('مشاهده از دید مدیر','View as manager'):t('تأیید هزینه نمونه','Approve sample expense')
+      b.onclick=()=>{if(role)q('.roles button').click();else{stage=2;draw()}}
+    }else{
+      say.textContent=t('هزینه تأیید شد. خالص جریان نقدی به همین مبلغ کاهش یافت.','Expense approved. Net cash flow decreased by the same amount.')
+      b.textContent=t('چاپ گزارش نمونه','Print sample report');b.onclick=()=>window.print()
+    }
+    a.append(b)
+  }
+  t(['مدیر','حسابدار','ساکن','مالک'],['Manager','Accountant','Resident','Owner']).forEach((title,i)=>{
+    const b=document.createElement('button');b.textContent=title
+    q('.roles').append(b)
+    b.onclick=()=>{role=i;for(const btn of q('.roles').children)btn.setAttribute('aria-pressed',btn===b);draw()}
+  })
+  q('#restart').onclick=()=>{stage=amount=0;q('.roles button').click()}
+  q('#restart').click()
+}
+
+function guidePage(){
+  const answers=t([
+    ['چگونه شروع کنیم؟','نام ساختمان، تعداد واحدها و شماره همراه را وارد کنید. پس از تأیید شماره، کد پیگیری را نگه دارید. تیم راه‌اندازی برای بررسی نیازها، ورود واحدها و تعیین نقش‌ها با شما تماس می‌گیرد.'],
+    ['چه کسی اطلاعات مالی را می‌بیند؟','گزارش مشترک ساختمان از صورت‌حساب خصوصی واحد جداست. پیش از دعوت ساکنان، نقش و واحد هر شخص را بررسی کنید.'],
+    ['تقسیم هزینه چگونه است؟','محاسبه شارژ محصول بر پایه متراژ است. روش‌های مساوی و نفری در ماشین‌حساب سایت برای مقایسه‌اند.'],
+    ['ثبت درخواست چه تعهدی دارد؟','ثبت درخواست رایگان است و پرداختی انجام نمی‌شود. زمان پایان دوره آزمایشی، پلن و شرایط تمدید را هنگام راه‌اندازی تأیید کنید.'],
+    ['اطلاعات درخواست کجا می‌رود؟','نام ساختمان، تعداد واحد، محله و شماره تأییدشده برای پیگیری به مدیریت کل اُرُسی می‌رسد. شماره برای ارسال کد به سرویس پیامک فرستاده می‌شود. کد را در اختیار دیگران نگذارید.'],
+    ['برای بررسی مدیریت مالی از کجا شروع کنم؟','هزینه‌ها را با رسید تطبیق دهید، سقف تأیید هیئت‌مدیره را مشخص کنید و پیش از بستن ماه، مانده هر سه صندوق را بررسی کنید.']
+  ],[
+    ['Getting started','Submit your building details and verify your phone. Keep the tracking ID for your setup call.'],
+    ['Privacy','Unit statements are separate from shared reports. Check roles before sending invitations.'],
+    ['Charges','Billing uses floor area. Equal and per-person splits are illustrative.'],
+    ['Trial','Requesting setup is free. Confirm trial duration and renewal terms during setup.'],
+    ['Contact data','Platform staff receive your verified contact and building information for follow-up. The SMS provider receives your number. Never share your code.']
+  ])
+  return '<h1>'+t('راهنمای شروع','Getting started')+'</h1><div class="panel guide">'+answers.map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')+cta+'</div>'
+}
+
+function extras(k){
+  if(k==='register')connectLead()
+  if(k==='demo')financeDemo(document.querySelector('#simulation'))
+  if(k==='window'){
+    const lower=document.querySelector('#lower')
+    const demo=document.createElement('div');demo.className='simulation'
+    lower.prepend(demo);financeDemo(demo)
+    lower.append(lower.querySelector('.amen'),lower.querySelector('.end'))
+    lower.insertAdjacentHTML('beforeend','<footer class="links"><b>'+t('اُرُسی · مدیریت مالی ساختمان','Orosi · Building finance')+'</b><a href="#guide">'+t('راهنما و حریم خصوصی','Guide and privacy')+'</a><a href="#story">'+t('داستان اُرُسی','Our story')+'</a><a href="#register">'+t('درخواست تماس','Request a call')+'</a><a href="/app/">'+t('ورود','Sign in')+'</a></footer>')
+  }
+  if(Object.hasOwn(plans,k)){
+    const picker=document.createElement('div');picker.className='roles'
+    const input=document.querySelector('#count');input.max=10000
+    input.after(picker)
+    for(const n of [8,16,24,32,64,100]){
+      const b=document.createElement('button');b.textContent=fa(n)
+      b.onclick=()=>{input.value=n;input.oninput()};picker.append(b)
+    }
+    const table=document.createElement('div');table.className='comparison'
+    picker.after(table)
+    const calc=input.oninput
+    input.oninput=()=>{
+      calc()
+      table.innerHTML=input.validity.valid&&input.value?Object.entries(plans).map(([key,[name,rate]])=>'<a href="#'+key+'">'+name+' · '+fa(rate*units)+t(' تومان در ماه',' tomans/month')+'</a>').join(''):''
+    }
+    input.oninput()
+  }
+}

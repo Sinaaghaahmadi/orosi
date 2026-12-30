@@ -13,6 +13,13 @@ const nextConfig: NextConfig = {
   // One domain, path based (same layout as infra/nginx): / landing · /app panel · /api API.
   // On Vercel the panel and the API are separate projects; PANEL_ORIGIN / API_ORIGIN are their URLs.
   // Pages the redesign folded into the main page and the story. Temporary, so they can come back.
+  async headers() {
+    return [{ source: '/:path*', headers: [
+      {key:'X-Content-Type-Options',value:'nosniff'},
+      {key:'Referrer-Policy',value:'strict-origin-when-cross-origin'},
+      {key:'Content-Security-Policy',value:"frame-ancestors 'self'; object-src 'none'; base-uri 'self'"},
+    ] }];
+  },
   async redirects() {
     return ['', '/en'].flatMap((l) => [
       { source: `${l}/name`, destination: `${l}/story`, permanent: false },
@@ -38,3 +45,4 @@ const nextConfig: NextConfig = {
 };
 
 export default withNextIntl(nextConfig);
+
