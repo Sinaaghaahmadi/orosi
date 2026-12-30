@@ -26,8 +26,8 @@ export class TrialWallet{
   return {cash,earned,bonus:earned-used,rows,paid};
  }
  async view(){
-  const {cash,earned,bonus,rows}=await this.db.$transaction(tx=>this.state(tx));
-  return {cash:String(cash),bonus:String(bonus),earned:String(earned),rows:rows.slice(0,30).map(r=>({...r,amount:String(r.amount),spent:String(r.spent),reward:String(r.reward)}))};
+  const {cash,earned,bonus,rows,paid}=await this.db.$transaction(tx=>this.state(tx));
+  return {paid:Object.fromEntries([...paid].map(([k,v])=>[k,String(v)])),cash:String(cash),bonus:String(bonus),earned:String(earned),rows:rows.slice(0,30).map(r=>({...r,amount:String(r.amount),spent:String(r.spent),reward:String(r.reward)}))};
  }
  async act(x:Record<string,unknown>){
   const buildingId=this.buildingId,userId=this.userId;

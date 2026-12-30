@@ -13,16 +13,18 @@ const plans=en?english.plans:{price:['پنجره',13500,'برای وقتی که 
 let units=24
 const fa=n=>n.toLocaleString(t('fa-IR','en-US')),list=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>'
 const form=`<h1>${t('درخواست راه‌اندازی ارسی','Request setup')}</h1><div class="panel">
-<form id="interest"><label>${t('کاربری ساختمان','Building use')}<select name="sector" required><option value="">${t('انتخاب کنید','Choose')}</option><option value="RESIDENTIAL">${t('مسکونی','Residential')}</option><option value="BUSINESS">${t('تجاری یا اداری','Commercial or office')}</option></select></label>
+<form id="interest"><p id="stage" tabindex="-1" aria-live="polite"></p><div id="property"><label>${t('کاربری ساختمان','Building use')}<select name="sector" required><option value="">${t('انتخاب کنید','Choose')}</option><option value="RESIDENTIAL">${t('مسکونی','Residential')}</option><option value="BUSINESS">${t('تجاری یا اداری','Commercial or office')}</option></select></label>
 <label>${t('نام ساختمان','Building name')}<input name="site" required maxlength="120"></label>
 <label><span id="countLabel">${t('تعداد واحدها','Units')}</span><input name="count" type="number" required min="1" max="50000"></label>
 <label>${t('شهر و محله','City and district')}<input name="district" maxlength="100"></label>
+<button type="button" class="pill primary" id="nextStep">${t('ادامه · اطلاعات متقاضی','Next · contact')}</button></div>
+<div id="contact" hidden><button type="button" class="pill" id="prevStep">${t('ویرایش ساختمان','Edit building')}</button>
 <label>${t('نوع متقاضی','Applicant')}<select name="party" required><option value="PERSON">${t('حقیقی','Individual')}</option><option value="COMPANY">${t('حقوقی','Company')}</option></select></label>
 <div id="corporate" hidden><label>${t('نام ثبتی شرکت','Registered name')}<input name="company" maxlength="120"></label><label>${t('شناسه ملی شرکت','Company ID')}<input name="nationalId" inputmode="numeric" maxlength="11" minlength="11"></label></div>
 <label>${t('نام مسئول پیگیری یا نماینده','Contact person')}<input name="representative" required maxlength="120"></label>
 <label>${t('شماره همراه','Mobile')}<input name="phone" type="tel" required dir="ltr" maxlength="25" placeholder="09xx xxx xxxx"></label>
 <label><input type="checkbox" required> ${t('برای ثبت این درخواست اختیار دارم و با تماس تیم ارسی موافقم.','I am authorised and agree to a follow-up call.')}</label>
-<p role="alert"></p><button type="submit" class="pill primary">${t('ارسال درخواست','Send request')}</button></form><section role="status" tabindex="-1" hidden></section></div>`
+<p role="alert"></p><button type="submit" class="pill primary">${t('ارسال درخواست','Send request')}</button></div></form><section role="status" tabindex="-1" hidden></section></div>`
 function render(){
 let k=location.hash.slice(1)||'window', group=[features,roles,plans].find(g=>Object.hasOwn(g,k)),d=group?.[k]
 const reading=/^book-(?:[1-9]|10)$/.test(k)
@@ -40,23 +42,37 @@ setupInside(k)
 if(reading)bindBook();if(group==plans){const input=$('#count');input.oninput=()=>{$('.price').textContent=input.value&&input.validity.valid?fa((units=+input.value)*d[1])+''+t(' تومان در ماه',' tomans a month')+'':t('از ۲ واحد به بالا','Enter at least 2 units')};input.oninput()}
 if(k==='register'){
  const f=$('#interest'),corp=$('#corporate'),msg=f.querySelector('[role=alert]'),done=f.nextElementSibling
+ const first=$('#property'),second=$('#contact'),stage=$('#stage')
+ const step=next=>{
+   first.hidden=next;second.hidden=!next
+   stage.textContent=next?t('۲ از ۲ · درخواست برای ','2 of 2 · ')+f.elements.site.value:t('۱ از ۲ · مشخصات ساختمان','1 of 2 · building')
+   if(next)stage.focus()
+ }
+ step(false)
+ $('#prevStep').onclick=()=>{step(false);stage.focus()}
+ $('#nextStep').onclick=()=>{
+   for(const field of first.querySelectorAll('input,select'))if(!field.reportValidity())return
+   step(true)
+ }
  const update=()=>{
    corp.hidden=f.elements.party.value!=='COMPANY'
    corp.querySelectorAll('input').forEach(el=>{el.disabled=corp.hidden;el.required=!corp.hidden})
    $('#countLabel').textContent=f.elements.sector.value==='BUSINESS'?t('تعداد دفترها و مغازه‌ها','Offices and shops'):t('تعداد واحدها','Units')
  }
  f.onchange=update;update()
+ f.addEventListener('keydown',e=>{if(e.key==='Enter'&&!first.hidden&&e.target.tagName==='INPUT'){e.preventDefault();$('#nextStep').click()}})
  f.onsubmit=async e=>{
    e.preventDefault()
+   if(!first.hidden){$('#nextStep').click();return}
    const btn=f.querySelector('[type=submit]');if(btn.disabled)return
-   const x=Object.fromEntries(new FormData(f));btn.disabled=true;msg.textContent=t('در حال ثبت…','Sending…')
+   const x=Object.fromEntries(new FormData(f));btn.disabled=true;$('#prevStep').disabled=true;msg.textContent=t('در حال ثبت…','Sending…')
    try{
     const r=await fetch('/api/service-interest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...x,name:x.site,count:Number(x.count),consent:true})})
     const data=await r.json()
     if(!r.ok||!data.code){msg.textContent=!en&&typeof data.message==='string'?data.message:t('اطلاعات را بررسی و دوباره تلاش کنید.','Check details and retry.');return}
     f.hidden=true;done.hidden=false;done.textContent=t('درخواست برای تیم ارسی ثبت شد. کد پیگیری ','Request received. Reference ')+data.code;done.focus()
    }catch{msg.textContent=t('ثبت تأیید نشد. اتصال را بررسی و دوباره تلاش کنید.','Not confirmed. Check connection and retry.')}
-   finally{btn.disabled=false}
+   finally{btn.disabled=false;f.querySelector('#prevStep').disabled=false}
  }
 }
 window.scrollTo(0,0)

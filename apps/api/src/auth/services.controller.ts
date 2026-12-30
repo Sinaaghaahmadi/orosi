@@ -75,6 +75,11 @@ async function answer(db:PrismaService,x:Input,scope:{buildingId?:string;destina
    const updated=await tx.supportCase.updateMany({where:{id:ticket.id,status:{not:'CLOSED'}},data:{status:close?'CLOSED':mine?'OPEN':'ANSWERED'}});
    if(!updated.count)throw new BadRequestException('تیکت بسته است');
    await tx.supportLine.create({data:{ticketId:ticket.id,actor:u?.id??'platform',label:mine?'درخواست‌کننده':u?'پاسخ واحد مسئول':'پشتیبانی ارسی',body}});
+   if(mine&&!close&&ticket.destination!=='PLATFORM'){
+    const members=await tx.membership.findMany({where:{buildingId:ticket.buildingId,userId:{not:ticket.userId}},select:{userId:true,role:true}});
+    const ids=[...new Set(members.filter(m=>routes([m.role]).includes(ticket.destination)).map(m=>m.userId))];
+    if(ids.length)await tx.notification.createMany({data:ids.map(userId=>({buildingId:ticket.buildingId,userId,kind:'notice',title:'ادامهٔ تیکت',body:ticket.subject,link:'/support'}))});
+   }
    if(!mine)await tx.notification.create({data:{buildingId:ticket.buildingId,userId:ticket.userId,title:close?'تیکت بسته شد':'پاسخ تیکت',body:ticket.subject,kind:'notice',link:'/support'}});
    return {ok:true};
  });
@@ -91,7 +96,7 @@ export class Operations{
  async queue(){
    const leads=await this.db.serviceLead.findMany({where:{status:{not:'DONE'}},orderBy:{createdAt:'asc'},take:100});
    const closed=await this.db.serviceLead.findMany({where:{status:'DONE'},orderBy:{updatedAt:'desc'},take:20});
-   const tickets=await this.db.supportCase.findMany({where:{destination:'PLATFORM',status:{not:'CLOSED'}},orderBy:{updatedAt:'desc'},take:100});
+   const tickets=await this.db.supportCase.findMany({where:{destination:'PLATFORM',status:{not:'CLOSED'}},orderBy:[{status:'desc'},{updatedAt:'desc'}],take:100});
    const buildings=await this.db.building.findMany({where:{id:{in:tickets.map(t=>t.buildingId)}},select:{id:true,name:true}});
    return {leads:[...leads,...closed],tickets:tickets.map(t=>({...t,building:buildings.find(b=>b.id===t.buildingId)?.name}))};
  }
@@ -123,7 +128,7 @@ export class MemberServices{
     const recipients=destination==='PLATFORM'?[]:[...new Set((await tx.membership.findMany({where:{buildingId,userId:{not:u.id}},select:{userId:true,role:true}})).filter(m=>routes([m.role]).includes(destination)).map(m=>m.userId))];
     if(!recipients.length&&destination!=='PLATFORM')throw new BadRequestException('در این ساختمان گیرنده‌ای برای این مقصد نیست');
     const t=await tx.supportCase.create({data:{buildingId,userId:u.id,destination,subject,status:'OPEN'}});
-    await tx.supportLine.create({data:{ticketId:t.id,actor:u.id,label:'درخواست‌کننده',body}});
+    await tx.supportLine.create({data:{ticketId:t.id,actor:u.id,label:'درخواست‌کننده · '+(u.displayName||'عضو ساختمان'),body}});
     if(recipients.length)await tx.notification.createMany({data:recipients.map(userId=>({buildingId,userId,kind:'notice',title:'تیکت جدید',body:subject,link:'/support'}))});
     return {id:t.id};
    });

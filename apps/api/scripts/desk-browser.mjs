@@ -218,6 +218,30 @@ try{
    assert(await page.locator('main select').first().inputValue());
    assert(await page.evaluate(()=>getComputedStyle(document.body).colorScheme==='light'));
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await go('support');
+   await page.getByRole('button',{name:'تیکت جدید'}).click();
+   assert(await page.locator('select[name=destination] option[value=PLATFORM]').count());
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(role==='TENANT'){
+     await go('wallet');
+     await page.getByRole('button',{name:'شارژ آزمایشی کیف پول'}).click();
+     await page.locator('main input').fill('۱۰۰۰۰');
+     await page.getByRole('button',{name:'ورود به شبیه‌ساز بانک'}).click();
+     await page.getByRole('button',{name:'آزمایش · ناموفق',exact:true}).click();
+     await page.getByText(/نتیجهٔ آزمایشی · ناموفق/).waitFor();
+     await go('dues');
+     await page.getByRole('button',{name:/واریز کرده‌ام/}).click();
+     await page.locator('#amt').fill('۱۰۰۰۰');
+     await page.locator('#ref').fill('123456');
+     await page.getByRole('button',{name:'بازبینی',exact:true}).click();
+     await page.getByRole('button',{name:'اصلاح اطلاعات'}).waitFor();
+   }
+   if(role==='ACCOUNTANT'){
+    await go('notify');
+    await page.locator('main input[type=checkbox]').first().check();
+    await page.getByRole('button',{name:'بازبینی قبل از ارسال'}).click();
+    await page.getByRole('button',{name:'ویرایش گیرندگان'}).waitFor();
+   }
    console.log('Mobile regression passed',role,titles.length);
    await page.close();
  }
@@ -232,8 +256,21 @@ try{
  await site.goto('http://localhost:3001/night/index.html#register');
  await site.locator('#interest select[name=sector]').selectOption('RESIDENTIAL');
  await site.locator('#interest input[name=site]').fill('سایت آزمایشی');
+ await site.locator('#nextStep').click();
  await site.locator('#interest input[name=representative]').fill('مدیر آزمایشی');
  await site.locator('#interest input[name=phone]').fill('09124444444');
+ await site.locator('#interest input[type=checkbox]').check();
+ await site.locator('#interest button[type=submit]').click();
+ await site.getByText(/کد پیگیری|Reference/).first().waitFor();
+ await site.reload();
+ await site.locator('#interest select[name=sector]').selectOption('BUSINESS');
+ await site.locator('#interest input[name=site]').fill('مجتمع تجاری');
+ await site.locator('#nextStep').click();
+ await site.locator('#interest select[name=party]').selectOption('COMPANY');
+ await site.locator('#interest input[name=company]').fill('شرکت آزمایشی');
+ await site.locator('#interest input[name=nationalId]').fill('۱۲۳۴۵۶۷۸۹۰۱');
+ await site.locator('#interest input[name=representative]').fill('نماینده');
+ await site.locator('#interest input[name=phone]').fill('۰۹۱۲۴۴۴۴۴۴۴');
  await site.locator('#interest input[type=checkbox]').check();
  await site.locator('#interest button[type=submit]').click();
  await site.getByText(/کد پیگیری|Reference/).first().waitFor();
@@ -261,6 +298,19 @@ try{
  const bal=await read(member.get(srv+'wallet'));
  assert.equal(bal.cash,'1000000');assert.equal(bal.bonus,'10000');
  assert.equal((await member.post(srv+'wallet',{data:{...topup,amount:'2000000'}})).status(),400);
+ const payments=await read(member.get('buildings/'+tenant.id+'/dues/mine'));
+ const owed=payments.units.find(u=>u.id===unitId).owedRial;
+ const debit={...topup,kind:'PAY',clientKey:randomBytes(12).toString('hex'),amount:'99999999999'};
+ assert.equal((await member.post(srv+'wallet',{data:debit})).status(),400);
+ if(BigInt(owed)>=20000n){
+   debit.amount='20000';
+   await Promise.all([submit('wallet',debit),submit('wallet',debit)]);
+   const after=await read(member.get(srv+'wallet'));
+   assert.equal(after.cash,'990000');assert.equal(after.paid[unitId],'20000');
+   const actual=await read(member.get('buildings/'+tenant.id+'/dues/mine'));
+   assert.equal(actual.units.find(u=>u.id===unitId).owedRial,owed);
+   console.log('Wallet debit and unchanged real ledger passed');
+ }
  const start=Date.now();
  await Promise.all(Array.from({length:24},()=>read(member.get(srv+'tickets'))));
  console.log('24 concurrent member inbox reads (ms)',Date.now()-start);
