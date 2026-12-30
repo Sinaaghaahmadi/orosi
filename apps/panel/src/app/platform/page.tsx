@@ -1,4 +1,5 @@
 'use client';
+import {Thread,useLoad,date,msg,type Ticket} from '@/components/ServiceHub';
 import {UnitHistory} from '@/components/UnitHistory';
 import {FinanceReview} from '@/components/FinanceReview';
 import {useState,useEffect} from 'react';
@@ -505,6 +506,7 @@ export default function Desk(){
     <section><small>مرکز مدیریت  /  {(tabs[tab]||(tab===7?'نبض ارسی':'امنیت حساب'))}  {building&&' / '+building.name}</small>
     <h1>{building?.name||(tabs[tab]||(tab===7?'نبض ارسی':'امنیت حساب'))} <Info text={['برای مشاهده روند، مقدار شاخص را انتخاب کنید.','روی ساختمان بزنید و اطلاعات واحدها، اسناد و سابقه را ببینید.','نام، تلفن، نقش یا ساختمان را محدود کنید. تغییر تماس شماره ورود را عوض نمی‌کند.','موقعیت ساختمان را روی نقشه ثبت کنید. آمار ورود از استان شبکه جداگانه محاسبه می‌شود.','اعلان در صندوق ثبت می‌شود. پوش به اجازه دستگاه نیاز دارد.','زمان پاسخ مربوط به خواندن داده است و تأخیر شبکه را شامل نمی‌شود.','پس از ذخیره دوباره وارد شوید.','صف فعالیت‌ها و وضعیت واحدها بر اساس آخرین اطلاعات ثبت‌شده.'][tab]}/></h1><output role="status">{busy?'در حال پردازش…':note}</output>
     {building&&<div className="tools"><button onClick={()=>nav(1)}>همه ساختمان‌ها</button>{[1,2,3,4].map(i=><button key={i} onClick={()=>nav(i,id)}>{i===1?'جزئیات':tabs[i]}</button>)}<button onClick={()=>edit(building)}><Motif edit/>ویرایش نام</button></div>}
+    {tab===0&&<ServiceDesk/>}
     {tab===7&&<Pulse d={d} open={(bid,uid)=>{nav(1,bid);aim(uid);window.scrollTo(0,0)}}/>}
  {tab===6&&<form className="card" onSubmit={e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
@@ -591,4 +593,25 @@ export default function Desk(){
       })}</article>}
     {tab===5&&<div className="tiles"><article className="card">خواندن داده از سرور<strong>{fmt(d.ms)} میلی‌ثانیه</strong></article><article className="card">دستگاه‌های ثبت‌شده<strong>{fmt(d.devices)}</strong>پوش {d.push?'پیکربندی شده':'پیکربندی نشده'}</article><article className="card">ثبت استان ورود<strong>{d.analytics?'فعال':'خاموش'}</strong>کاوه‌نگار خاموش</article></div>}
     </section></main>
+}
+
+type Interest={id:string;createdAt:string;name:string;district:string;phone:string;count:number;party:string;sector:string;company:string;representative:string;nationalId:string;note:string;status:string};
+function ServiceDesk(){
+ const root='/platform/services';
+ const {data,error,refresh}=useLoad<{leads:Interest[];tickets:Ticket[]}>(root,true);
+ const [active,select]=useState<Ticket>(),[message,say]=useState(''),[view,open]=useState('');
+ if(!data)return <article className="card">{error||'دریافت درخواست‌های سایت…'}<button onClick={refresh}>تلاش مجدد</button></article>;
+ if(active)return <Thread root={root} admin ticket={active} done={()=>{select(undefined);refresh()}}/>;
+ return <article className="card hub"><b>پیگیری تیم ارسی</b>
+ <div className="grid2"><button className="btn" onClick={()=>{refresh();open(view==='leads'?'':'leads')}}>درخواست‌های سایت · {fmt(data.leads.filter(l=>l.status==='NEW').length)} جدید</button>
+ <button className="btn sec" onClick={()=>{refresh();open(view==='tickets'?'':'tickets')}}>تیکت‌های پشتیبانی · {fmt(data.tickets.filter(t=>t.status==='OPEN').length)} باز</button></div>
+ {message&&<p role="status">{message}</p>}
+ {view==='leads'&&(data.leads.length?data.leads.map(l=><details key={l.id}><summary>{l.status==='NEW'?'جدید':l.status==='CONTACT'?'در حال پیگیری':'پایان‌یافته'} · {l.name} · {fmt(l.count)} واحد</summary>
+ <p>{date(l.createdAt)} · {l.id.slice(-10).toUpperCase()}</p><p>{l.sector==='BUSINESS'?'تجاری و اداری':'مسکونی'} · {l.district} · {l.company||'شخص حقیقی'} {l.nationalId}</p>
+ <p>{l.representative} <a href={'tel:'+l.phone}><bdi>{l.phone}</bdi></a></p>
+ <form onSubmit={async e=>{e.preventDefault();try{await call('services/lead',{id:l.id,...Object.fromEntries(new FormData(e.currentTarget))});say('پیگیری ذخیره شد');refresh()}catch(x){say(msg(x))}}}>
+ <label>وضعیت<select name="status" defaultValue={l.status}><option value="NEW">جدید</option><option value="CONTACT">در حال پیگیری</option><option value="DONE">پایان‌یافته</option></select></label>
+ <label>مسئول و یادداشت پیگیری<textarea name="note" maxLength={600} defaultValue={l.note}/></label><button>ذخیره پیگیری</button></form></details>):<p>درخواستی ثبت نشده است.</p>)}
+ {view==='tickets'&&(data.tickets.length?data.tickets.map(t=><button key={t.id} onClick={()=>select(t)}>{t.status==='OPEN'?'نیاز به پاسخ':'پاسخ داده شد'} · {t.building} · {t.subject}</button>):<p>تیکت بازی ندارید.</p>)}
+ </article>
 }

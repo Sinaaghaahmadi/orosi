@@ -26,8 +26,9 @@ export default function DuesPage() {
 import {UnitHistory,type HistoryData} from '@/components/UnitHistory';
 function Dues(){const {buildingId}=useSession();return <AccountPage key={buildingId}/>}
 function AccountPage() {
-  const { buildingId, roles } = useSession();
-  const prefill = useSearchParams().get('amount');
+  const { buildingId, roles, unit:activeUnit } = useSession();
+  const raw = useSearchParams().get('amount');
+  const prefill=raw&&/^\d{1,22}$/.test(raw)?raw:null;
   const [data, setData] = useState<DuesMine | null>(null);
   const [unitPick, setUnitPick] = useState('');
   const [open, setOpen] = useState(!!prefill);
@@ -48,7 +49,7 @@ function AccountPage() {
     if (buildingId) api<DuesMine>(`/buildings/${buildingId}/dues/mine`).then(setData).catch((e) => setError(e.message));
   }, [buildingId, tick]);
 
-  const unit = data?.units.find((u) => u.id === unitPick) ?? data?.units[0];
+  const unit = data?.units.find((u) => u.id === (unitPick||activeUnit?.id)) ?? data?.units[0];
   const owed = unit ? BigInt(unit.owedRial) : 0n;
   const amountRial = tomanToRial(amount);
   const report = () => {

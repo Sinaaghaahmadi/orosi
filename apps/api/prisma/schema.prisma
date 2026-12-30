@@ -1307,3 +1307,85 @@ model PlatformCredential {
   digest String
   changedAt DateTime @updatedAt
 }
+
+model ServiceLead {
+  id String @id @default(cuid())
+  name String
+  phone String
+  district String
+  sector String
+  count:int String
+  party String
+  company String
+  representative String
+  nationalId String
+  status String
+  note String
+  createdAt:date String
+  updatedAt:date String
+  @@index([status, createdAt])
+  @@index([phone, createdAt])
+}
+
+model SupportCase {
+  id String @id @default(cuid())
+  buildingId String
+  userId String
+  destination String
+  subject String
+  status String
+  createdAt:date String
+  updatedAt:date String
+  @@index([buildingId, destination, updatedAt])
+  @@index([userId, updatedAt])
+}
+
+model SupportLine {
+  id String @id @default(cuid())
+  ticketId String
+  actor String
+  label String
+  body String
+  createdAt:date String
+  @@index([ticketId, createdAt])
+}
+
+model TrialOrder {
+  id String @id @default(cuid())
+  buildingId String
+  userId String
+  unitId String
+  clientKey String
+  kind String
+  amount:big String
+  reward:big String
+  spent:big String
+  status String
+  createdAt:date String
+  updatedAt:date String
+  @@unique([userId, clientKey])
+  @@index([buildingId, userId, createdAt])
+}
+
+model UnitParty {
+  id String @id @default(cuid())
+  buildingId String
+  unitId String
+  userId String
+  sector String
+  party String
+  name String
+  nationalId String
+  representative String
+  updatedAt:date String
+  @@unique([unitId, userId])
+}
+
+model DispatchLog {
+  id String @id @default(cuid())
+  buildingId String
+  userId String
+  template String
+  createdAt:date String
+  @@index([buildingId, userId, createdAt])
+}

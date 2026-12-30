@@ -54,6 +54,11 @@ export default function ConsolePage() {
     <>
       <TopBar title="مدیریت" sub={`${summary?.name??''} · ${me?.displayName ?? ''} · ${roles.map((r) => ROLE_FA[r]).join('، ')}`} />
       <main className="screen">
+        <div className="card hub">
+          {has('MANAGER','BOARD')&&<><Link className="btn" href="/building">گزارش مالی ساختمان</Link><Link className="btn sec" href="/console/requests">رسیدگی به درخواست‌ها</Link></>}
+          {has('ACCOUNTANT')&&<><Link className="btn" href="/console/payments">ثبت و بررسی واریزها</Link><Link className="btn sec" href="/notify">اعلان آماده برای واحدها</Link></>}
+          <Link className="metric" href="/support">تیکت‌ها و پاسخ‌ها ‹</Link>
+        </div>
         {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<FinanceReview key={buildingId} building={buildingId}/>} 
         {error ? <ErrorNote message={error} /> : null}
         {buildings.length > 1 ? (
@@ -85,6 +90,7 @@ export default function ConsolePage() {
           </div>
         ) : <Skeleton h={80} />}
 
+        <details className="hub"><summary>وضعیت واحدها و وصول شارژ</summary>
         {lights && lights.units.length ? (
           <Link href="/console/lights" className="card lightstrip" aria-label="چراغ‌های ساختمان">
             <span className="lbl cardh">چراغ‌های ساختمان</span>
@@ -93,6 +99,7 @@ export default function ConsolePage() {
           </Link>
         ) : null}
 
+        </details>
         <Card>
           <span id="expense-review" className="lbl cardh">صندوق تأیید · هیچ گره‌ای تنها نیست</span>
           <div className="list">

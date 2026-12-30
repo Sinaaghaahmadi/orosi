@@ -59,12 +59,22 @@ function Desk() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
+        <div className="grid2">
+          <button type="button" className={`btn ${sheet === 'visitor' ? '' : 'sec'}`} aria-expanded={sheet === 'visitor'} onClick={() => setSheet(sheet === 'visitor' ? '' : 'visitor')}>مراجعه‌کننده آمد</button>
+          <button type="button" className={`btn ${sheet === 'package' ? '' : 'sec'}`} aria-expanded={sheet === 'package'} onClick={() => setSheet(sheet === 'package' ? '' : 'package')}>مرسوله رسید</button>
+        </div>
+        {d && sheet === 'visitor' ? <AnnounceForm d={d} busy={busy} onSend={(body, msg) => run('/visits', body, msg, () => setSheet(''))} /> : null}
+        {d && sheet === 'package' ? <PackageForm d={d} busy={busy} onSend={(body, msg) => run('/packages', body, msg, () => setSheet(''))} /> : null}
+
+        <Link href="/support" className="btn sec">تیکت‌های لابی و پشتیبانی</Link>
+        <details className="hub"><summary>پارکینگ، کلید و بازسازی</summary>
         <Link className="btn sec" href="/parking">پارکینگ: پلاک و جای مهمان</Link>
         <div className="grid2">
           <Link className="btn sec" href="/keys">کلید امانتی</Link>
           <Link className="btn sec" href="/renovation">بازسازی: اکیپ‌ها</Link>
         </div>
 
+        </details>
         {d ? (
           <div className="tiles four">
             <button type="button" className={`tile ${d.stats.asking ? 'warn' : ''}`} onClick={() => setView('now')}><b>{faDigits(d.stats.asking)}</b><span>منتظر جواب</span></button>
@@ -73,13 +83,6 @@ function Desk() {
             <button type="button" className={`tile ${d.stats.stale || d.stats.perishable ? 'crit' : ''}`} onClick={() => setView('packages')}><b>{faDigits(d.stats.packages)}</b><span>مرسوله</span>{d.stats.perishable ? <span>{faDigits(d.stats.perishable)} فاسدشدنی</span> : null}</button>
           </div>
         ) : <Skeleton h={80} />}
-
-        <div className="grid2">
-          <button type="button" className={`btn ${sheet === 'visitor' ? '' : 'sec'}`} aria-expanded={sheet === 'visitor'} onClick={() => setSheet(sheet === 'visitor' ? '' : 'visitor')}>مراجعه‌کننده آمد</button>
-          <button type="button" className={`btn ${sheet === 'package' ? '' : 'sec'}`} aria-expanded={sheet === 'package'} onClick={() => setSheet(sheet === 'package' ? '' : 'package')}>مرسوله رسید</button>
-        </div>
-        {d && sheet === 'visitor' ? <AnnounceForm d={d} busy={busy} onSend={(body, msg) => run('/visits', body, msg, () => setSheet(''))} /> : null}
-        {d && sheet === 'package' ? <PackageForm d={d} busy={busy} onSend={(body, msg) => run('/packages', body, msg, () => setSheet(''))} /> : null}
 
         <div className="filters" role="group" aria-label="بخش">
           <button type="button" aria-pressed={view === 'now'} onClick={() => setView('now')}>درِ ورودی</button>

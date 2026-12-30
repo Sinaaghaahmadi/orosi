@@ -21,7 +21,8 @@ export default function CareDeskPage() {
 function Desk() {
   const { buildingId, me, roles, worker, crewOnly, loading, isStaff, atDesk } = useSession();
   // the person on the job opens on their own jobs
-  const [view, setView] = useState<View>(worker && !roles.some((r) => r === 'MANAGER' || r === 'BOARD') ? 'me' : 'open');
+  const [picked,setView]=useState<View>();
+  const view=picked??(worker&&!roles.some(r=>r==='MANAGER'||r==='BOARD'||r==='ADMIN')?'me':'open');
   const [open, setOpen] = useState<ServiceRequest[] | null>(null);
   const [done, setDone] = useState<ServiceRequest[] | null>(null);
   const [stats, setStats] = useState<RequestStats | null>(null);
@@ -55,7 +56,7 @@ function Desk() {
       <TopBar title={crewOnly ? "کارها" : "میز رسیدگی"} sub="خرابی، تعمیر، نظافت" back={loading ? undefined : isStaff ? "/console" : atDesk ? "/lobby" : undefined} />
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
-        {stats ? (
+        {!crewOnly && (stats ? (
           <div className="tiles">
             <div className="tile"><b>{faDigits(stats.open)}</b><span>باز</span></div>
             <div className={`tile ${stats.overdue ? 'crit' : ''}`}><b>{faDigits(stats.overdue)}</b><span>از مهلت گذشته</span></div>
@@ -64,11 +65,12 @@ function Desk() {
             <div className="tile"><b>{stats.rating === null ? '—' : `${faDigits(String(stats.rating).replace('.', '٫'))} از ۵`}</b><span>رضایت ساکنان{stats.ratingCount ? ` (${faDigits(stats.ratingCount)})` : ''}</span></div>
             <div className="tile"><b>{faDigits(stats.urgent)}</b><span>فوری باز</span></div>
           </div>
-        ) : <Skeleton h={120} />}
-        {top.length ? <span className="lbl">بیشترین گزارش باز: {top.map(([k, n]) => { const [kind, cat] = k.split(':') as [RequestKind, string]; return `${categoryFa(kind, cat).fa} (${KIND_FA[kind]}) ${faDigits(n)}`; }).join('، ')}</span> : null}
+        ) : <Skeleton h={120} />)}
+        {!crewOnly&&top.length ? <span className="lbl">بیشترین گزارش باز: {top.map(([k, n]) => { const [kind, cat] = k.split(':') as [RequestKind, string]; return `${categoryFa(kind, cat).fa} (${KIND_FA[kind]}) ${faDigits(n)}`; }).join('، ')}</span> : null}
 
         <div className="grid2">
           <Link className="btn" href="/requests/new">ثبت درخواست</Link>
+          <Link href="/support" className="btn sec">تیکت‌ها</Link>
           {manager ? <Link className="btn sec" href="/console/requests/plans">برنامهٔ دوره‌ای</Link> : null}
         </div>
 
