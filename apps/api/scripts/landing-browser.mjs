@@ -10,6 +10,8 @@ export async function landingChecks(browser) {
     let sent;
     await page.route('**/*',async route=>{
       const path=new URL(route.request().url()).pathname;
+      if(path==='/api/leads/options')return route.fulfill({json:{sms:width!==320}});
+      if(path==='/api/leads/callback'){sent=route.request().postDataJSON();return route.fulfill({json:{received:true}})}
       if(path==='/api/leads/code')return route.fulfill({json:{challenge:'test'}});
       if(path==='/api/leads'){
         sent=route.request().postDataJSON();
@@ -42,10 +44,15 @@ export async function landingChecks(browser) {
     await el('form [type=checkbox]').check();
     const submit=el('form button:not([type=button])');
     await submit.click();
+    if(width===320){
+      await page.getByText(/درخواست تماس دریافت شد/).waitFor();
+      assert.equal(sent.units,64);assert.equal(sent.code,undefined);
+    }else{
     await el('[autocomplete=one-time-code]').fill('۱۲۳۴۵۶');
     await submit.click();
     await page.getByText(/ABCD1234/).waitFor();
     assert.equal(sent.code,'123456');assert.equal(sent.units,64);
+    }
     await page.goto('https://preview-example.vercel.app/#register');
     await el('form button:not([type=button])').click();
     await page.getByText(/DEMO-64/).waitFor();
@@ -54,3 +61,4 @@ export async function landingChecks(browser) {
     await page.close();
   }
 }
+

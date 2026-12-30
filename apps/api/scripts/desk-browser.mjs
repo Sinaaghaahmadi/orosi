@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 if(!process.env.CI||new URL(process.env.DATABASE_URL).hostname!=='localhost')throw Error('Requires disposable local CI');
 const {chromium}=createRequire(process.env.RUNNER_TEMP+'/ui/package.json')('playwright-core');
 const user=randomBytes(16).toString('hex'),password=randomBytes(24).toString('hex');
-const env={...process.env,LEAD_OTP_SECRET:randomBytes(32).toString("hex"),FINANCE_V2:'true',PLATFORM_ANALYTICS:'true',DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
+const env={...process.env,JWT_SECRET:process.env.JWT_SECRET||randomBytes(32).toString("hex"),LEAD_OTP_SECRET:randomBytes(32).toString("hex"),FINANCE_V2:'true',PLATFORM_ANALYTICS:'true',DEMO_MODE:'true',OTP_DEV_CODE:String(100000+Math.floor(Math.random()*900000)),OTP_IP_MAX_PER_15MIN:'100',PLATFORM_USER:user,PLATFORM_HASH:user+':'+scryptSync(password,user,32).toString('hex'),CORS_ORIGIN:'http://localhost:3002'};
 for(const script of ['prisma/seed.ts','prisma/seed-samples.ts'])execFileSync('pnpm',['exec','tsx',script],{stdio:'inherit',env});
 const api=spawn('node',['dist/main.js'],{env,stdio:'inherit'});
 const panel=spawn('pnpm',['--filter','panel','exec','next','start','-p','3002'],{env,stdio:'inherit'});
@@ -32,10 +32,20 @@ try{
  try{
    await leadFixture.query('INSERT INTO "LeadChallenge" ("id","phone","network","digest") VALUES ($1,$2,$3,$4)',[challenge,'+989121234567','CI',digest]);
  }finally{await leadFixture.end()}
+ const requestCall=()=>fetch('http://localhost:3001/api/leads/callback',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:'۰۹۱۲۱۲۳۴۵۶۷',name:'رویال آزمایشی',units:64,area:'',consent:true})});
+ assert.equal((await requestCall()).status,201);
+ assert.equal((await requestCall()).status,201);
+ const callbacks=new pg.Client({connectionString:env.DATABASE_URL});
+ await callbacks.connect();
+ try{
+   const stored=await callbacks.query('SELECT verified FROM "SiteLead" WHERE name=$1',['رویال آزمایشی']);
+   assert.deepEqual(stored.rows,[{verified:false}]);
+ }finally{await callbacks.end()}
+ console.log('Callback accepted once and marked unverified');
  const sendLead=()=>fetch('http://localhost:3001/api/leads',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:'۰۹۱۲۱۲۳۴۵۶۷',code,challenge,name:'رویال آزمایشی',units:64,area:'',consent:true})});
  const leadResult=await sendLead();
  assert.equal(leadResult.status,201);
- assert.equal((await leadResult.json()).tracking,challenge.slice(0,8).toUpperCase());
+ assert.match((await leadResult.json()).tracking,/^[A-F0-9]{8}$/);
  assert.equal((await sendLead()).status,400);
  assert.equal((await fetch('http://localhost:3001/api/platform/leads',{headers:{'x-orosi-platform':'1'}})).status,401);
  console.log('Lead saved, replay and unauthenticated inbox request rejected');
@@ -278,6 +288,7 @@ try{
  await button('درخواست‌های سایت').click();
 
  await inbox.getByText(/رویال آزمایشی/).waitFor();
+ await inbox.getByText('شماره تأییدشده',{exact:true}).waitFor();
  page.once('dialog',dialog=>dialog.accept());
  await inbox.getByRole('button',{name:'پایان پیگیری'}).click();
  await inbox.getByText(/رویال آزمایشی/).waitFor({state:'detached'});

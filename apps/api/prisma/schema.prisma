@@ -1310,6 +1310,7 @@ model PlatformCredential {
 
 
 model SiteLead {
+  verified Boolean @default(false)
   id String @id
   phone String
   name String
@@ -1330,3 +1331,4 @@ model LeadChallenge {
   @@index([phone, createdAt])
   @@index([network, createdAt])
 }
+

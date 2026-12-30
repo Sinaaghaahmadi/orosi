@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Header, HttpException, Ip, Post, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, HttpException, Ip, Post, ServiceUnavailableException } from '@nestjs/common';
 import { Equals, IsInt, Length, Matches, Max, Min } from 'class-validator';
 import { randomUUID, createHmac } from 'node:crypto';
 import { otpCode } from '../common/hash.js';
@@ -11,12 +11,15 @@ class Contact {
   @Length(10, 16) phone!: string;
   @Equals(true) consent!: boolean;
 }
-class Application extends Contact {
-  @Matches(/^[a-f0-9-]{36}$/) challenge!: string;
-  @Matches(/^[0-9]{6}$/) code!: string;
+class BuildingContact extends Contact {
   @Length(1, 90) @Matches(/\S/) name!: string;
   @Length(0, 80) area!: string;
   @IsInt() @Min(2) @Max(10000) units!: number;
+}
+
+class Application extends BuildingContact {
+  @Matches(/^[a-f0-9-]{36}$/) challenge!: string;
+  @Matches(/^[0-9]{6}$/) code!: string;
 }
 
 function digest(input: string) {
@@ -31,6 +34,38 @@ function digest(input: string) {
 @Controller('leads')
 export class LeadsController {
   constructor(private db: PrismaService, private sms: SmsService) {}
+
+  @Get('options')
+  @Header('Cache-Control', 'no-store')
+  options() {
+    const env=process.env;
+    return { sms: Boolean(env.LEAD_OTP_SECRET && env.LEAD_OTP_SECRET.length>=32 &&
+      env.KAVENEGAR_API_KEY && env.KAVENEGAR_OTP_TEMPLATE &&
+      env.SMS_PROVIDER==='kavenegar' && env.KAVENEGAR_ENABLED==='true') };
+  }
+
+  // Follow-up only. This endpoint cannot verify a phone, create a user or grant access.
+  @Post('callback')
+  @Header('Cache-Control','no-store')
+  async callback(@Body() body: BuildingContact, @Ip() ip:string) {
+    if (process.env.VERCEL_ENV==='preview' && process.env.PLATFORM_QA!=='isolated')
+      throw new ServiceUnavailableException();
+    const key=process.env.JWT_SECRET;
+    if (!key || this.options().sms) throw new ServiceUnavailableException();
+    const phone=normalizePhone(body.phone);
+    const name=body.name.trim().normalize('NFC');
+    const network=createHmac('sha256',key).update('site-callback:'+ip).digest('hex');
+    const since=new Date(Date.now()-3600000);
+    await this.db.$transaction(async tx=>{
+      const table=tx.leadChallenge;
+      await table.deleteMany({where:{createdAt:{lt:since}}});
+      if(await table.count({where:{network}})>=12)throw new HttpException('بعداً تلاش کنید',429);
+      await table.create({data:{id:randomUUID(),phone,network,tries:5,digest:'callback'}});
+      if(await tx.siteLead.count({where:{phone,createdAt:{gt:since}}})>=3)return;
+      await tx.siteLead.createMany({data:[{id:randomUUID(),phone,name,area:body.area.trim(),units:body.units,verified:false}],skipDuplicates:true});
+    },{isolationLevel:'Serializable'});
+    return {received:true};
+  }
 
   @Post('code')
   @Header('Cache-Control', 'no-store')
@@ -69,8 +104,11 @@ export class LeadsController {
       if (row.digest !== digest(id+body.code)) return null;
       await tx.leadChallenge.delete({where:{id}});
       const existing = await tx.siteLead.findFirst({where:{phone,name,closed:false}});
-      if (existing) return { id:existing.id, duplicate:true };
-      await tx.siteLead.create({data:{id,phone,name,area:body.area.trim(),units:body.units}});
+      if(existing){
+        if(!existing.verified)await tx.siteLead.update({where:{id:existing.id},data:{verified:true,units:body.units,area:body.area.trim()}});
+        return {id:existing.id,duplicate:existing.verified};
+      }
+      await tx.siteLead.create({data:{verified:true,id,phone,name,area:body.area.trim(),units:body.units}});
       return { id, duplicate:false };
     });
     if (!lead) throw new BadRequestException();
@@ -79,3 +117,4 @@ export class LeadsController {
     return { tracking, duplicate:lead.duplicate };
   }
 }
+

@@ -30,13 +30,22 @@ function connectLead(){
   const edit=document.createElement('button')
   edit.type='button';edit.textContent=t('تغییر شماره یا ارسال مجدد','Change number or resend')
   submit.before(label,msg);submit.after(edit)
-  let challenge
+  let challenge,callback=false
   function reset(){
     challenge=null;code.value='';msg.textContent=''
     edit.hidden=label.hidden=true;code.required=phone.readOnly=false
     submit.textContent=t('دریافت کد تأیید','Send verification code')
   }
-  reset();edit.onclick=()=>{reset();phone.focus()}
+  reset()
+  submit.disabled=true
+  fetch('/api/leads/options',{cache:'no-store',signal:AbortSignal.timeout(6000)})
+    .then(r=>r.ok?r.json():null).then(data=>{
+      if(data?.sms!==false)return
+      callback=true
+      submit.textContent=t('ثبت درخواست تماس','Request a call')
+      form.querySelector('small').prepend(t('شماره شما در تماس تیم اُرُسی بررسی می‌شود. حساب کاربری ایجاد نمی‌شود. ','Our team will verify your number by phone. No account is created. '))
+    }).catch(()=>{}).finally(()=>{submit.disabled=false})
+  edit.onclick=()=>{reset();phone.focus()}
   form.onsubmit=async event=>{
     event.preventDefault()
     if(submit.disabled)return
@@ -45,16 +54,22 @@ function connectLead(){
       msg.textContent=t('شماره همراه را مانند ۰۹۱۲۱۲۳۴۵۶۷ وارد کنید.','Enter a valid Iranian mobile number.');return
     }
     const payload={phone:mobile,consent:agree.checked}
+    if(callback)Object.assign(payload,{name:name.value.trim(),area:area.value.trim(),units:Number(count.value)})
     if(challenge)Object.assign(payload,{challenge,name:name.value.trim(),area:area.value.trim(),units:Number(count.value),code:digits(code.value)})
     submit.disabled=edit.disabled=true
     msg.textContent=t('در حال بررسی…','Checking…')
     try{
-      const res=await fetch(challenge?'/api/leads':'/api/leads/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
+      const res=await fetch(callback?'/api/leads/callback':challenge?'/api/leads':'/api/leads/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)})
       if(!res.ok){
         msg.textContent=res.status===429?t('لطفاً یک دقیقه صبر کنید.','Wait a minute before retrying.'):res.status===400?t('اطلاعات یا کد را بررسی کنید. کد دو دقیقه معتبر است.','Check details and code. Codes expire after two minutes.'):t('سرویس در دسترس نیست. دوباره تلاش کنید.','Service unavailable. Please retry.')
         return
       }
       const data=await res.json()
+      if(callback&&data.received){
+        form.replaceChildren(msg)
+        msg.textContent=t('درخواست تماس دریافت شد. درخواست‌های تکراری فقط یک بار پیگیری می‌شوند. شماره در تماس تیم اُرُسی بررسی می‌شود.','Request received. Duplicate requests are handled once. Our team will verify your phone on the call.')
+        return
+      }
       if(!challenge&&data.challenge){
         challenge=data.challenge;edit.hidden=label.hidden=false;code.required=phone.readOnly=true
         submit.textContent=t('تأیید و ثبت درخواست','Verify and submit')
@@ -128,11 +143,11 @@ function financeDemo(root){
 
 function guidePage(){
   const answers=t([
-    ['چگونه شروع کنیم؟','نام ساختمان، تعداد واحدها و شماره همراه را وارد کنید. پس از تأیید شماره، کد پیگیری را نگه دارید. تیم راه‌اندازی برای بررسی نیازها، ورود واحدها و تعیین نقش‌ها با شما تماس می‌گیرد.'],
+    ['چگونه شروع کنیم؟','نام ساختمان، تعداد واحدها و شماره همراه را وارد کنید. در صورت دریافت کد پیگیری، آن را نگه دارید. تیم راه‌اندازی برای بررسی نیازها، ورود واحدها و تعیین نقش‌ها با شما تماس می‌گیرد.'],
     ['چه کسی اطلاعات مالی را می‌بیند؟','گزارش مشترک ساختمان از صورت‌حساب خصوصی واحد جداست. پیش از دعوت ساکنان، نقش و واحد هر شخص را بررسی کنید.'],
     ['تقسیم هزینه چگونه است؟','محاسبه شارژ محصول بر پایه متراژ است. روش‌های مساوی و نفری در ماشین‌حساب سایت برای مقایسه‌اند.'],
     ['ثبت درخواست چه تعهدی دارد؟','ثبت درخواست رایگان است و پرداختی انجام نمی‌شود. زمان پایان دوره آزمایشی، پلن و شرایط تمدید را هنگام راه‌اندازی تأیید کنید.'],
-    ['اطلاعات درخواست کجا می‌رود؟','نام ساختمان، تعداد واحد، محله و شماره تأییدشده برای پیگیری به مدیریت کل اُرُسی می‌رسد. شماره برای ارسال کد به سرویس پیامک فرستاده می‌شود. کد را در اختیار دیگران نگذارید.'],
+    ['اطلاعات درخواست کجا می‌رود؟','نام ساختمان، تعداد واحد، محله و شماره همراه برای پیگیری به مدیریت کل اُرُسی می‌رسد. شماره برای ارسال کد به سرویس پیامک فرستاده می‌شود. کد را در اختیار دیگران نگذارید.'],
     ['برای بررسی مدیریت مالی از کجا شروع کنم؟','هزینه‌ها را با رسید تطبیق دهید، سقف تأیید هیئت‌مدیره را مشخص کنید و پیش از بستن ماه، مانده هر سه صندوق را بررسی کنید.']
   ],[
     ['Getting started','Submit your building details and verify your phone. Keep the tracking ID for your setup call.'],
@@ -188,3 +203,4 @@ function extras(k){
     input.oninput()
   }
 }
+
