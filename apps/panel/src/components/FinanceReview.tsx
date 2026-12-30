@@ -1,8 +1,9 @@
 'use client';
 import {useState} from 'react';
+import {toman} from '@/lib/format';
 import {api} from '@/lib/api';
 type Report={trial:{fund:string;account:string;debit:string;credit:string}[];ages:string[];credit:string;commitments:{fund:string;category:string;status:string;amount:string}[]};
-const rial=(v:bigint|string)=>BigInt(v).toLocaleString('fa-IR')+' ریال';
+const rial=(v:bigint|string)=>toman(String(v))+' تومان';
 const title=(k:string)=>({OPERATING:'جاری',RESERVE:'اندوخته',bank:'بانک',receivable:'دریافتنی',charges:'شارژ'} as Record<string,string>)[k]||k;
 export function FinanceReview({building,platform=false}:{building:string;platform?:boolean}){
  const [report,set]=useState<Report|null>(null),[msg,say]=useState(''),[rate,tune]=useState(70),[cost,edit]=useState('0'),[fund,pick]=useState('');
@@ -28,8 +29,8 @@ export function FinanceReview({building,platform=false}:{building:string;platfor
  <details><summary>درخواست هزینه و تعهدات باز</summary>{report.commitments.map(x=><p key={x.fund+x.category+x.status}>{title(x.fund)} • {x.category} • {x.status==='APPROVED'?'مصوب':'منتظر بررسی'} • {rial(x.amount)}</p>)}{!report.commitments.length&&'موردی ثبت نشده است.'}</details>
  <details><summary>سناریوی نقدینگی • ۳۰ روز آینده</summary><p>موجودی امروز {rial(bank)} • تعهدات مصوب {rial(known)}</p>
  <label className="field">درصد وصول فرضی {rate.toLocaleString('fa-IR')}٪<input type="range" min="0" max="100" value={rate} onChange={e=>tune(Number(e.target.value))}/></label>
- <label className="field">سایر هزینه‌های پیش‌بینی‌شده به ریال<input dir="ltr" inputMode="numeric" value={cost} onChange={e=>{const s=e.target.value.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)));if(/^\d{0,24}$/.test(s))edit(s)}}/></label>
- <strong>مانده فرضی {rial(bank+debt*BigInt(rate)/100n-known-BigInt(cost||'0'))}</strong>
+ <label className="field">سایر هزینه‌های پیش‌بینی‌شده به تومان<input dir="ltr" inputMode="numeric" value={cost} onChange={e=>{const s=e.target.value.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)));if(/^\d{0,24}$/.test(s))edit(s)}}/></label>
+ <strong>مانده فرضی {rial(bank+debt*BigInt(rate)/100n-known-10n*BigInt(cost||'0'))}</strong>
  <p className="lbl">با فرض پرداخت همه تعهدات مصوب و وصول درصد انتخابی از بدهی امروز. زمان وصول و هزینه‌های پیش‌بینی‌نشده قطعی نیستند. هیچ سندی ثبت نمی‌شود.</p></details>
  </>}</article>
 }

@@ -17,6 +17,7 @@ export interface LineInput {
 }
 
 export interface PostEntryInput {
+  allocation?: import('./allocation.js').AllocationRow;
   buildingId: string;
   periodId: string;
   kind: EntryKind;
@@ -96,7 +97,7 @@ export class JournalService {
         action: `journal.${input.kind.toLowerCase()}`,
         targetType: 'JournalEntry',
         targetId: entry.id,
-        payload: { seq, hash },
+        payload: { seq, hash, ...(input.allocation ? { allocation: input.allocation } : {}) },
       });
       return entry;
     };

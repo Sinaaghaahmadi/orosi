@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, ParseEnumPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { methods } from './allocation.js';
+import { ArrayMaxSize, IsArray, ValidateNested, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CurrentRoles, CurrentUser, Roles } from '../auth/decorators.js';
 import { PaymentStatus, type Role } from '../generated/prisma/enums.js';
@@ -8,7 +9,17 @@ import type { SessionUser } from '../auth/auth.service.js';
 import { ChargesService } from './charges.service.js';
 import { JournalService } from './journal.service.js';
 
+class ShareDto {
+  @IsString() @Length(1,100) unitId!: string;
+  @IsOptional() @IsInt() @Min(0) @Max(10000) count?:number;
+  @IsOptional() @IsInt() @Min(0) @Max(100) owner?:number;
+  @IsOptional() @IsInt() @Min(0) @Max(100) reserveOwner?:number;
+}
 class IssueChargesDto {
+  @IsOptional() @IsIn([...methods]) method?: typeof methods[number];
+  @IsOptional() @IsInt() @Min(1) @Max(99) areaPercent?:number;
+  @IsOptional() @IsString() @Length(64,64) previewId?:string;
+  @IsOptional() @IsArray() @ArrayMaxSize(5000) @ValidateNested({each:true}) @Type(()=>ShareDto) shares?:ShareDto[];
   @Type(() => Number) @IsInt() @Min(1300) @Max(1500) year!: number;
   @Type(() => Number) @IsInt() @Min(1) @Max(12) month!: number;
   /** total operating charge for the whole building this month, integer rials as a string */
@@ -62,6 +73,18 @@ export class JournalController {
   funds(@Param('buildingId') buildingId: string) {
     return this.journal.fundBalances(buildingId);
   }
+
+  @Get('charges/checklist')
+  @Roles('MANAGER','ACCOUNTANT','BOARD')
+  checklist(@Param('buildingId') id:string){return this.charges.checklist(id);}
+
+  @Get('charges/units')
+  @Roles('MANAGER')
+  chargeUnits(@Param('buildingId') id:string) { return this.charges.chargeUnits(id); }
+
+  @Post('charges/preview')
+  @Roles('MANAGER')
+  preview(@Param('buildingId') id:string,@Body() dto:IssueChargesDto) { return this.charges.preview(id,dto); }
 
   @Post('charges')
   @Roles('MANAGER')

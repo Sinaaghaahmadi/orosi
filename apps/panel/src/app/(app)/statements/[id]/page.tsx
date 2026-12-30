@@ -4,7 +4,7 @@ import { use, useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, ErrorNote, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
 import { api, type Statement } from '@/lib/api';
-import { area, faDigits, jalaliDate } from '@/lib/format';
+import { toman, area, faDigits, jalaliDate } from '@/lib/format';
 import { DocStrip } from '@/components/Docs';
 import { statementDocs } from '@/lib/docs';
 
@@ -15,10 +15,19 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { api<Statement>(`/statements/${id}`).then(setS).catch((e) => setError(e.message)); }, [id]);
 
+  const assigned=s?.lines.filter(l=>l.split) ?? [];
+  const owners=assigned.reduce((t,l)=>t+BigInt(l.split!.owner),0n);
+  const tenants=assigned.reduce((t,l)=>t+BigInt(l.split!.tenant),0n);
   return (
     <>
       <TopBar title={s ? `صورت‌حساب ${s.period.label}` : 'صورت‌حساب'} sub={s ? `واحد ${faDigits(s.unit.number)} · ${s.building.name}` : undefined} back="/statements" />
       <main className="screen">
+        {assigned.length>0 && <Card className="royal">
+          <b>سهم‌های توافقی در زمان صدور</b>
+          <div>مالک · {toman(String(owners))} تومان</div>
+          <div>مستأجر · {toman(String(tenants))} تومان</div>
+          <span className="lbl">فقط اقلام تفکیک‌شده در این جمع هستند. پرداخت‌ها از ماندهٔ کل واحد کسر می‌شوند.</span>
+        </Card>}
         {error ? <ErrorNote message={error} /> : null}
         {!s ? <><Skeleton h={120} /><Skeleton h={200} /></> : (
           <>
@@ -33,7 +42,7 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
               <div className="list">
                 {s.lines.map((l, i) => (
                   <div key={i} className="stline">
-                    <Row title={l.label} sub={area(l.basis)} trailing={<Amount rial={l.amountRial} size="table" />} />
+                    <Row title={l.label} sub={area(l.basis)+(l.split?' · مالک '+toman(l.split.owner)+' و مستأجر '+toman(l.split.tenant)+' تومان':'')} trailing={<Amount rial={l.amountRial} size="table" />} />
                     {l.docs?.length ? <DocStrip size="sm" items={statementDocs(s.building.id, l.docs)} /> : null}
                   </div>
                 ))}

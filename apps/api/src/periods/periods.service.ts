@@ -81,6 +81,15 @@ export class PeriodsService {
       const issuedUnits: string[] = [];
       const issuedStatements: { unitId: string; id: string; total: bigint }[] = [];
       // Keep reversals in the hash, but never invoice a cancelled charge.
+      const rules = new Map<string, import('../journal/allocation.js').AllocationRow>();
+      const audits = await tx.auditEvent.findMany({
+        where:{buildingId,action:'journal.charge',targetId:{in:entries.filter(e=>e.kind==='CHARGE'&&!e.reversedBy).map(e=>e.id)}},
+        select:{payload:true},
+      });
+      for(const a of audits){
+        const row=(a.payload as {allocation?:import('../journal/allocation.js').AllocationRow}|null)?.allocation;
+        if(row) rules.set(row.unitId,row);
+      }
       const byUnit = new Map<string, (typeof entries)[number]['lines']>();
       for (const entry of entries) {
         if (entry.kind !== 'CHARGE' || entry.reversedBy) continue;
@@ -97,9 +106,12 @@ export class PeriodsService {
         const byFund = new Map<string, bigint>();
         for (const l of charge) byFund.set(l.fund, (byFund.get(l.fund) ?? 0n) + parseRial(l.debitRial.toString()));
         const total = [...byFund.values()].reduce((a, b) => a + b, 0n);
+        const rule = rules.get(u.id);
         const lines = [...byFund.entries()].map(([fund, amt]) => ({
           label: fund === 'OPERATING' ? 'سهم هزینه‌های جاری' : fund === 'RESERVE' ? 'سهم صندوق ذخیره' : 'شارژ ویژه',
-          basis: fund === 'OPERATING' ? `بر اساس متراژ ${u.areaM2.toString()} م²` : 'طبق مصوبه‌ی مجمع',
+          basis: fund === 'OPERATING' ? (rule?.basis ?? `بر اساس متراژ ${u.areaM2.toString()} م²`) : 'طبق مصوبه‌ی مجمع',
+          ...(rule && (fund==='OPERATING'||fund==='RESERVE') && String(amt)===(fund==='OPERATING'?rule.operating:rule.reserve)
+            ? {split:fund==='OPERATING'?rule.operatingSplit:rule.reserveSplit}:{}),
           amountRial: rialToString(amt),
           fund,
         }));
@@ -129,7 +141,7 @@ export class PeriodsService {
       // make sure the next month exists so new entries have somewhere to go
       await tx.fiscalPeriod.upsert({ where: { buildingId_year_month: { buildingId, year: nextMonth.y, month: nextMonth.m } }, update: {}, create: { buildingId, year: nextMonth.y, month: nextMonth.m } });
       return { ...closed, statementsIssued: issued };
-    });
+    }, {timeout:120000});
   }
 
   /** Orosi Hour: mark the closed period as published (owners see the report from this moment). */

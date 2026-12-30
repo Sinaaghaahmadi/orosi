@@ -27,7 +27,7 @@ const stateOf=(p:Plan|null|undefined,now:number)=>!p?'unknown':p.until&&Date.par
 fa.GUARD='حراست';fa['platform.location']='ثبت موقعیت';fa['platform.duty']='تغییر مسئولیت';
 fa.ATTENDED='حضور ثبت شد';fa.NO_SHOW='عدم حضور';
 fa.unknown='نامشخص';
-const money=(n:bigint|string)=>fmt(BigInt(n))+' ریال';
+const money=(n:bigint|string)=>typeof n==='bigint'||/^-?\d+$/.test(n)?fmt(BigInt(n))+' ریال':'مبلغ ثبت نشده';
 const digits=(s:string)=>s.replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace('٫','.');
 function Info({text}:{text:string}){
  const [open,show]=useState(false);

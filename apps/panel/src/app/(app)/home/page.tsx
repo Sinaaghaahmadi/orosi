@@ -5,14 +5,22 @@ import { useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, ErrorNote, Eyebrow, Pips, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
 import { YearLattice } from '@/components/YearLattice';
-import { api, type BuildingSummary, type Expense, type LatticeMonth, type LobbyMine, type Poll, type Statement } from '@/lib/api';
-import { faDigits, jalaliDate, periodLabel, tomanCompact } from '@/lib/format';
+import { api, type DuesMine, type BuildingSummary, type Expense, type LatticeMonth, type LobbyMine, type Poll, type Statement } from '@/lib/api';
+import { faDigits, jalaliDate, periodLabel, toman, tomanCompact } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
 /** OA-01 Home: my statement, the building's funds, recent spend, the named account manager. */
 export default function HomePage() {
   const { me, loading, buildingId, unit, isStaff, crewOnly, atDesk, signOut } = useSession();
   const router = useRouter();
+  const [account,setAccount]=useState<DuesMine|null>(null);
+  useEffect(()=>{
+    if(!buildingId||!unit)return;
+    let active=true;
+    api<DuesMine>('/buildings/'+buildingId+'/dues/mine').then(d=>{if(active)setAccount(d)}).catch(()=>{if(active)setAccount(null)});
+    return ()=>{active=false};
+  },[buildingId,unit]);
+  const balance=account?.units.find(x=>x.id===unit?.id)?.owedRial;
   const [lobby, setLobby] = useState<LobbyMine | null>(null);
   const [polls, setPolls] = useState<Poll[]>([]);
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
@@ -49,6 +57,14 @@ export default function HomePage() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
 
+        {unit&&<Card className="royal">
+          <span className="lbl cardh">حساب امروز واحد {faDigits(unit.number)}</span>
+          <strong style={{fontSize:'1.35rem'}}>{balance==null?'مانده را در حساب واحد بررسی کنید':BigInt(balance)===0n?'تسویه':(BigInt(balance)>0n?'بدهی ':'اعتبار ')+toman(balance.replace(/^-/,''))+' تومان'}</strong>
+          <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
+            <Link className="btn sec" href="/dues">گردش و گزارش واریز</Link>
+            <Link className="btn sec" href="/requests/new">درخواست تازه</Link>
+          </div>
+        </Card>}
         {/* StatementCard */}
         {statements === null ? <Skeleton h={190} /> : mine ? (
           <Card className="royal">

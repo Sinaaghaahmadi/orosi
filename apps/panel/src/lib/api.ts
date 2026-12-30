@@ -45,7 +45,7 @@ export interface BuildingSummary {
 }
 export interface Statement {
   id: string; amountRial: string; dueDate: string; status: 'DUE' | 'PARTIAL' | 'PAID' | 'OVERDUE'; hash: string; issuedAt: string;
-  lines: { label: string; basis: string; amountRial: string; docs?: StatementDoc[] }[];
+  lines: { label: string; split?:{owner:string;tenant:string;percent:number}|null; basis: string; amountRial: string; docs?: StatementDoc[] }[];
   period: { id: string; year: number; month: number; label: string; labelEn: string; closedAt: string | null; publishedAt: string | null; closedBy: string | null };
   unit: { id: string; number: string };
   building: { id: string; name: string; ibanMasked: string | null; bankName: string | null };
