@@ -32,11 +32,13 @@ export default function ConsolePage() {
 
   useEffect(() => {
     if (!buildingId || !isStaff) return;
-    api<BuildingSummary>(`/buildings/${buildingId}`).then(setSummary).catch((e) => setError(e.message));
-    api<Expense[]>(`/buildings/${buildingId}/expenses?status=PENDING`).then(setPending).catch((e) => setError(e.message));
+    let current=true;
+    api<BuildingSummary>(`/buildings/${buildingId}`).then(x=>{if(current)setSummary(x)}).catch((e) => {if(current)setError(e.message)});
+    api<Expense[]>(`/buildings/${buildingId}/expenses?status=PENDING`).then(x=>{if(current)setPending(x)}).catch((e) => {if(current)setError(e.message)});
     // reading the summary is also what sends the «ending soon» reminders
-    api<ContractSummary>(`/buildings/${buildingId}/contracts/summary`).then(setContracts).catch(() => setContracts(null));
-    api<Lights>(`/buildings/${buildingId}/lights`).then(setLights).catch(() => setLights(null));
+    api<ContractSummary>(`/buildings/${buildingId}/contracts/summary`).then(x=>{if(current)setContracts(x)}).catch(()=>{if(current)setContracts(null)});
+    api<Lights>(`/buildings/${buildingId}/lights`).then(x=>{if(current)setLights(x)}).catch(()=>{if(current)setLights(null)});
+    return ()=>{current=false};
   }, [buildingId, isStaff]);
 
   if (loading) return <main className="screen"><Skeleton h={56} /><Skeleton h={120} n={2} /></main>;
@@ -57,7 +59,7 @@ export default function ConsolePage() {
         {buildings.length > 1 ? (
           <div className="field">
             <label htmlFor="bld">ساختمان</label>
-            <select id="bld" value={buildingId ?? ''} onChange={(e) => { setSummary(null); setTasks(null); setPending(null); setBuildingId(e.target.value); }}>
+            <select id="bld" value={buildingId ?? ''} onChange={(e) => { setError(null); setLights(null); setContracts(null); setSummary(null); setTasks(null); setPending(null); setBuildingId(e.target.value); }}>
               {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </div>

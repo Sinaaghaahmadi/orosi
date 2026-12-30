@@ -190,9 +190,15 @@ try{
      return css.fontFamily.includes(css.getPropertyValue('--font-vazir').trim().replaceAll("'","").replaceAll('"','').split(',')[0]) && css.fontWeight==='700';
    }));
    assert(titles.length>0&&titles.every(Boolean),'Heading regression '+role+JSON.stringify(titles));
-   await page.goto('http://localhost:3002/app/profile');
+   if(role==='TENANT'){
+     await page.locator('.identity').click();
+     await page.waitForURL(/\/profile\/?$/);
+   }else await page.goto('http://localhost:3002/app/profile');
    await page.locator('.metric .theme-switch').waitFor();
    await page.locator('.metric .theme-switch').click();
+   await page.locator('body[data-theme=day] .metric').first().waitFor();
+   assert(await page.locator('main select').first().inputValue());
+   assert(await page.evaluate(()=>getComputedStyle(document.body).colorScheme==='light'));
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    console.log('Mobile regression passed',role,titles.length);
    await page.close();

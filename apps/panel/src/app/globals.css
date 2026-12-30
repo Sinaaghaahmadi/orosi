@@ -502,3 +502,13 @@ body[data-theme=day] .theme-switch span+span{display:inline}
 .quick-links{width:100%;border:0}
 .quick-links a{flex:1;min-width:72px;display:grid;place-items:center;text-align:center;min-height:50px;border-radius:12px;border:1px solid var(--line);color:var(--gold2);font-size:.83rem;text-decoration:none}
 #expense-review{scroll-margin-top:110px}
+
+/* Keep contrasting foregrounds on decorative dark glass in both palettes. */
+body[data-theme=day] :is(.panes>div,.lattice .closed,.lattice .latest,.facade,.viewer){
+ --ink:#f6f7fa;--text:#f6f7fa;--text2:#dce7f1;--gold2:#ffda99;--gold:#edc789;color:var(--ink)
+}
+body[data-theme=day] .panes small{opacity:1}
+.shell .topbar .tt small{font-size:.8rem}
+.shell .topbar .tt{min-width:0}
+.shell .tabbar a{font-size:clamp(.68rem,3vw,.78rem)}
+@media(max-width:360px){.shell .topbar{padding-inline:10px;gap:6px}.shell .card{padding:14px}.signin{padding-inline:12px}.window-intro{width:calc(100% + 24px)}}
