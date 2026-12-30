@@ -15,7 +15,7 @@ export function fixedCodeAllowed(
   buildingSlugs: string[],
 ): boolean {
   if (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') return true;
-  if (env.NODE_ENV !== 'production') return false;
+  // Unknown runtime modes follow the same restrictions as production.
   if (env.DEMO_MODE !== 'true') return false;
   return buildingSlugs.length > 0 && buildingSlugs.every(isSandboxSlug);
 }

@@ -13,6 +13,8 @@ it('does not silently succeed without delivery, even in a demo build', async () 
   await expect(new SmsService().sendOtp('test', '000000')).rejects.toMatchObject({ status: 503 });
   expect(send).not.toHaveBeenCalled();
   expect(fixedCodeAllowed({}, ['demo-test'])).toBe(false);
+  expect(fixedCodeAllowed({DEMO_MODE:'true'}, ['demo-test'])).toBe(true);
+  expect(fixedCodeAllowed({DEMO_MODE:'true'}, ['demo-test','live'])).toBe(false);
 });
 
 it('checks acceptance by the OTP provider', async () => {
