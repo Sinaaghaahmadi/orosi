@@ -16,6 +16,14 @@ import { useSession } from '@/lib/session';
 export default function ConsolePage() {
   const router = useRouter();
   const { buildingId, setBuildingId, roles, isStaff, loading, me, signOut } = useSession();
+  const [tasks,setTasks]=useState<{payments:number;expenses:number;billed:number}|null>(null);
+  useEffect(()=>{
+    if(!buildingId||!isStaff)return;
+    let active=true;
+    api<{payments:number;expenses:number;billed:number}>('/buildings/'+buildingId+'/charges/checklist')
+      .then(x=>{if(active)setTasks(x)}).catch(()=>{if(active)setTasks(null)});
+    return ()=>{active=false};
+  },[buildingId,isStaff]);
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
   const [pending, setPending] = useState<Expense[] | null>(null);
   const [contracts, setContracts] = useState<ContractSummary | null>(null);
@@ -49,12 +57,23 @@ export default function ConsolePage() {
         {buildings.length > 1 ? (
           <div className="field">
             <label htmlFor="bld">ساختمان</label>
-            <select id="bld" value={buildingId ?? ''} onChange={(e) => { setSummary(null); setPending(null); setBuildingId(e.target.value); }}>
+            <select id="bld" value={buildingId ?? ''} onChange={(e) => { setSummary(null); setTasks(null); setPending(null); setBuildingId(e.target.value); }}>
               {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </div>
         ) : null}
 
+        {tasks&&summary&&<Card className="royal">
+          <span className="lbl cardh">{canClose?'میز حسابدار':has('MANAGER')?'امروز در ساختمان':'پیگیری هیئت‌مدیره'}</span>
+          <b>{tasks.billed?faDigits(tasks.billed)+' واحد دارای شارژ در دورهٔ باز':'شارژی در دورهٔ باز ثبت نشده است'}</b>
+          <p>واریزهای منتظر تأیید {faDigits(tasks.payments)} · هزینه‌های باز {faDigits(tasks.expenses)}</p>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+            {has('MANAGER')&&!tasks.billed&&<Link className="btn sec" href="/console/charges">محاسبهٔ شارژ</Link>}
+            {has('MANAGER','ACCOUNTANT')&&<Link className="btn sec" href="/console/payments">پیگیری واریزها و بدهی</Link>}
+            {canClose&&<Link className="btn sec" href="/console/close">کنترل پایان ماه</Link>}
+            {has('BOARD')&&<Link className="btn sec" href="/building">گزارش ساختمان</Link>}
+          </div>
+        </Card>}
         {summary ? (
           <div className="panes">
             <div><b className="num">{summary.collectionPct !== null ? `${faDigits(summary.collectionPct)}٪` : '—'}</b><small>وصول {summary.collectionPeriod ? periodLabel(summary.collectionPeriod.year, summary.collectionPeriod.month).split(' ')[0] : ''}</small></div>

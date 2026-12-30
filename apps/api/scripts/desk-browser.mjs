@@ -111,6 +111,7 @@ try{
      const title=page.getByPlaceholder('مثلاً: شیر آب آشپزخانه چکه می‌کند');
      await title.fill('آزمون متن پیش‌نویس');
      await page.getByRole('link',{name:'خانه',exact:true}).click();
+     await page.getByText('حساب امروز واحد',{exact:false}).waitFor();
      await page.getByRole('button',{name:'خروج از حساب',exact:true}).waitFor();
      await page.goBack();
      await page.getByText('پاک کردن متن',{exact:true}).waitFor();
@@ -118,6 +119,9 @@ try{
      await page.getByText('پاک کردن متن',{exact:true}).click();
      assert.equal(await title.inputValue(),'');
    } else if(role==='ACCOUNTANT'){
+     await go('console/payments');
+     await go('console/close');
+     await page.getByText('کنترل پیش از بستن · کل ساختمان',{exact:true}).waitFor();
      await go('console/payments');
      await page.locator('#unit-search').fill('۱۲۰۴');
      await page.locator('#unit option').filter({hasText:'بدون بدهی'}).waitFor({state:'attached'});
@@ -134,6 +138,7 @@ try{
      assert(await page.getByRole('button',{name:'بررسی و صدور'}).isDisabled());
      await page.locator('#due').fill('۱۵');
      await page.getByRole('button',{name:'بررسی و صدور'}).click();
+     await page.getByText('جمع پیش‌نمایش',{exact:false}).waitFor();
      await page.locator('#due').fill('۳۲');
      assert.equal(await page.getByRole('button',{name:'صدور شارژ',exact:true}).count(),0);
    }

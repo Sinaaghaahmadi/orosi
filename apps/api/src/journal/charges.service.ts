@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { faDigits as faDigitsLocal, jalaliMonthLength, periodLabel, statementDueDate } from '../common/jalali.js';
 import { lockBuildingLedger } from '../common/locks.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { allocateByWeight, parseRial, rialToString } from '../common/money.js';
+import { calculate, type Plan } from './allocation.js';
+import { parseRial, rialToString } from '../common/money.js';
 import { InboxService } from '../inbox/inbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { refreshUnitStatements } from '../statements/statement-status.js';
@@ -51,55 +52,63 @@ export class ChargesService {
    * One CHARGE entry per unit: operating share by area (allocated exactly), reserve contribution equal per unit.
    * Dr receivable:unit → Cr charges (OPERATING); Dr receivable:unit → Cr contributions (RESERVE).
    */
-  async issueMonthlyCharges(
-    buildingId: string,
-    dto: { year: number; month: number; operatingTotalRial: string; reservePerUnitRial: string; dueDay: number },
-    actorId: string,
-  ) {
+  async checklist(buildingId:string){
+    const [payments,expenses,period]=await Promise.all([
+      this.prisma.payment.count({where:{buildingId,status:'PENDING'}}),
+      this.prisma.expense.count({where:{buildingId,status:{in:['APPROVED','PENDING']}}}),
+      this.prisma.fiscalPeriod.findFirst({where:{buildingId,status:'OPEN'},select:{id:true,year:true,month:true}}),
+    ]);
+    const rows=period?await this.prisma.journalLine.findMany({where:{entry:{periodId:period.id,buildingId,kind:'CHARGE',reversedBy:null},account:'receivable'},select:{unitId:true}}):[];
+    return {payments,expenses,period,billed:new Set(rows.map(r=>r.unitId).filter(Boolean)).size};
+  }
+
+  chargeUnits(buildingId:string, db:Prisma.TransactionClient=this.prisma) {
+    return db.unit.findMany({where:{buildingId},orderBy:{number:'asc'},select:{id:true,number:true,areaM2:true,block:true}});
+  }
+
+  async preview(buildingId:string,dto:Plan) {
+    this.checkDeadline(dto);
+    return calculate(await this.chargeUnits(buildingId),dto);
+  }
+
+  private checkDeadline(dto:Plan) {
     const maxDay = jalaliMonthLength(dto.year + Number(dto.month === 12), dto.month % 12 + 1);
     if (!Number.isInteger(dto.dueDay) || dto.dueDay < 1 || dto.dueDay > maxDay)
       throw new BadRequestException(`مهلت این ماه باید بین ۱ و ${faDigitsLocal(maxDay)} باشد`);
-    const units = await this.prisma.unit.findMany({ where: { buildingId }, orderBy: { number: 'asc' } });
-    if (units.length === 0) throw new BadRequestException('ساختمان هنوز واحدی ندارد');
-    const weights = units.map((u) => BigInt(Math.round(Number(u.areaM2) * 100)));
-    // Charges are issued in whole tomans: allocate the toman total by area, then scale back to rials.
-    // The ledger still stores rials; a total that is not a multiple of 10 rials is rejected up front.
-    const operatingTotal = parseRial(dto.operatingTotalRial);
-    if (operatingTotal % 10n !== 0n) throw new BadRequestException('مبلغ شارژ باید به تومان کامل باشد (مضرب ۱۰ ریال)');
-    const operating = allocateByWeight(operatingTotal / 10n, weights).map((t) => t * 10n);
-    const reserve = parseRial(dto.reservePerUnitRial);
-    if (reserve % 10n !== 0n) throw new BadRequestException('سهم صندوق ذخیره باید به تومان کامل باشد');
-    // the statement is issued when the month closes and falls due on dueDay of the following month
+  }
+
+  async issueMonthlyCharges(
+    buildingId: string,
+    dto: Plan,
+    actorId: string,
+  ) {
+    this.checkDeadline(dto);
     const dueDate = statementDueDate(dto.year, dto.month, dto.dueDay);
 
     const results: { unitId: string; number: string; amountRial: string }[] = [];
     const periodId = await this.prisma.$transaction(async (tx) => {
       // the "already issued?" check and the inserts happen under one building lock: a double click cannot charge twice
       await lockBuildingLedger(tx, buildingId);
+      const plan = calculate(await this.chargeUnits(buildingId,tx), dto);
+      if ((dto.shares || dto.method || dto.previewId) && plan.previewId !== dto.previewId)
+        throw new ConflictException('اطلاعات تغییر کرده است. پیش‌نمایش را دوباره بررسی کنید.');
       const period = await this.getOrCreateOpenPeriod(buildingId, dto.year, dto.month, tx);
       if (period.status !== 'OPEN') throw new ConflictException('دوره بسته است');
       const already = await tx.journalEntry.count({ where: { periodId: period.id, kind: 'CHARGE' } });
       if (already > 0) throw new ConflictException('شارژ این دوره قبلاً صادر شده است');
       // remembered so the month close uses the same due day the manager announced with the charge
       await tx.fiscalPeriod.update({ where: { id: period.id }, data: { dueDay: dto.dueDay } });
-      for (let i = 0; i < units.length; i++) {
-        const u = units[i];
-        const lines: LineInput[] = [
-          { fund: 'OPERATING', account: 'receivable', unitId: u.id, debitRial: operating[i] },
-          { fund: 'OPERATING', account: 'charges', creditRial: operating[i] },
-        ];
-        if (reserve > 0n) {
-          lines.push({ fund: 'RESERVE', account: 'receivable', unitId: u.id, debitRial: reserve });
-          lines.push({ fund: 'RESERVE', account: 'contributions', creditRial: reserve });
-        }
-        await this.journal.post(
-          { buildingId, periodId: period.id, kind: 'CHARGE', memo: `شارژ واحد ${u.number}`, lines, createdById: actorId },
-          tx,
-        );
-        results.push({ unitId: u.id, number: u.number, amountRial: rialToString(operating[i] + reserve) });
+      for (const row of plan.rows) {
+        const op=BigInt(row.operating), reserve=BigInt(row.reserve);
+        if (op+reserve===0n) continue;
+        const lines:LineInput[]=[];
+        if (op) lines.push({fund:'OPERATING',account:'receivable',unitId:row.unitId,debitRial:op},{fund:'OPERATING',account:'charges',creditRial:op});
+        if (reserve) lines.push({fund:'RESERVE',account:'receivable',unitId:row.unitId,debitRial:reserve},{fund:'RESERVE',account:'contributions',creditRial:reserve});
+        await this.journal.post({buildingId,periodId:period.id,kind:'CHARGE',memo:'شارژ واحد '+row.number,lines,createdById:actorId,allocation:row},tx);
+        results.push({unitId:row.unitId,number:row.number,amountRial:row.amountRial});
       }
       return period.id;
-    });
+    }, {timeout: 120000});
     return { periodId, dueDate, units: results };
   }
 

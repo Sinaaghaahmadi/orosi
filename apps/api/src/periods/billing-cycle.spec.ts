@@ -4,6 +4,7 @@ import { it, expect } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../common/audit.service.js';
 import { allocateByWeight } from '../common/money.js';
+import { ChargesService } from '../journal/charges.service.js';
 import { JournalService } from '../journal/journal.service.js';
 import { refreshUnitStatements } from '../statements/statement-status.js';
 import { PeriodsService } from './periods.service.js';
@@ -52,5 +53,20 @@ it.runIf(process.env.GITHUB_ACTIONS === 'true' && process.env.DATABASE_URL === '
       await journal.reverse(buildingId,final.id,next.id,'QA reversal',actor);
       expect(await status()).toBe('PARTIAL');
       expect((await journal.fundBalances(buildingId)).OPERATING).toBe('300');
+      const charges=new ChargesService(db,journal);
+      const plan={year:1410,month:2,dueDay:15,method:'people' as const,operatingTotalRial:'3000',reservePerUnitRial:'200',
+        shares:units.slice(0,2).map((u,i)=>({unitId:u.id,count:i+1,owner:25,reserveOwner:100}))};
+      const {previewId}=await charges.preview(buildingId,plan);
+      await expect(charges.issueMonthlyCharges(buildingId,{...plan,previewId,operatingTotalRial:'4000'},actor)).rejects.toMatchObject({status:409});
+      const posted=await charges.issueMonthlyCharges(buildingId,{...plan,previewId},actor);
+      expect(posted.units.map(u=>u.amountRial)).toEqual(['1200','2200']);
+      await expect(charges.issueMonthlyCharges(buildingId,{...plan,previewId},actor)).rejects.toMatchObject({status:409});
+      expect((await charges.checklist(buildingId)).billed).toBe(2);
+      expect((await periods.close(buildingId,1410,2,actor)).statementsIssued).toBe(2);
+      const bill=await db.statement.findFirstOrThrow({where:{periodId:next.id,unitId}});
+      expect(bill.lines).toEqual(expect.arrayContaining([
+        expect.objectContaining({basis:'1 نفر',split:{owner:'250',tenant:'750',percent:25}}),
+        expect.objectContaining({split:{owner:'200',tenant:'0',percent:100}}),
+      ]));
     } finally { await db.$disconnect(); }
   }, 30000);
