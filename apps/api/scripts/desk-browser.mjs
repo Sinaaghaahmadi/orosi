@@ -256,9 +256,11 @@ try{
        const choice=page.locator('.sizeRow button').nth(i);
        await choice.click();
        await page.waitForFunction(n=>document.documentElement.style.fontSize===n,['100%','112%','125%','140%'][i]);
-       for(const view of ['profile','help','home']){
+       for(const view of ['profile','help','home','wallet','dues','notifications','changes','inbox']){
          if(view==='help'){await page.locator('.topbar .help:not(.bell)').click();await page.waitForURL(/\/help\/?$/)}
          if(view==='home'){await go('home');await page.locator('.walletLine').waitFor();await page.getByText('حساب امروز واحد',{exact:false}).waitFor()}
+         if(!['profile','help','home'].includes(view)){await go(view);await page.locator('header.topbar').waitFor()}
+         await page.evaluate(()=>document.fonts.ready.then(()=>true));
          for(const width of [320,360,390,768,1440]){
            await page.setViewportSize({width,height:800});
            const bad=await page.evaluate(()=>{
@@ -270,7 +272,7 @@ try{
          if(view==='help'){await page.locator('.topbar .back').click();await page.waitForURL(/\/profile\/?$/)}
        }
      }
-     console.log('60 layout checks and help returns passed');
+     console.log('160 layout checks and help returns passed');
      await page.setViewportSize({width:360,height:800});
      await go('wallet');
      await page.getByRole('button',{name:'شارژ آزمایشی کیف پول'}).click();
@@ -330,6 +332,7 @@ try{
   assert.equal((await submit('wallet',{orderId:order.id,outcome:'SUCCESS'})).status,outcome);
  }
  const bal=await read(member.get(srv+'wallet'));
+ assert.deepEqual(await read(member.get(srv+'wallet/summary')),{cash:bal.cash,bonus:bal.bonus});
  assert.equal(bal.cash,'1000000');assert.equal(bal.bonus,'10000');
  assert.equal((await member.post(srv+'wallet',{data:{...topup,amount:'2000000'}})).status(),400);
  const payments=await read(member.get('buildings/'+tenant.id+'/dues/mine'));
@@ -381,6 +384,24 @@ try{
    assert((await manager.post(rootChange+'/review',{data:{id,approve,note:'بررسی شد'}})).ok());
    assert.equal((await read(user.get(rootChange))).find(x=>x.id===id).status,approve?'APPLIED':'REJECTED');
    assert(!(await manager.post(rootChange+'/review',{data:{id,approve:true}})).ok());
+ }
+ const add=async(kind,proposed)=>read(user.post(rootChange,{data:{kind,proposed,memberId}}));
+ const phoneChange=await add('PHONE','09999987654');
+ const verifyPhone=()=>user.post(rootChange+'/phone',{data:{id:phoneChange.id,code:'100000'}});
+ assert.equal((await verifyPhone()).status(),403);
+ await read(manager.post(rootChange+'/review',{data:{id:phoneChange.id,approve:true}}));
+ assert.equal((await read(user.get(rootChange))).find(x=>x.id===phoneChange.id).status,'VERIFY');
+ assert.equal((await verifyPhone()).status(),400);
+ assert.equal((await read(user.get('auth/me'))).phone,meChange.phone);
+ await read(user.post(rootChange+'/cancel',{data:{id:phoneChange.id}}));
+ assert.equal((await verifyPhone()).status(),403);
+ assert.equal((await user.post(rootChange,{data:{kind:'ROLE',memberId,proposed:'ADMIN'}})).status(),400);
+ const replacementRole=['OWNER','PROXY'].find(role=>!meChange.memberships.some(m=>m.building.id===applicant.id&&m.role===role));
+ assert(replacementRole);
+ for(const proposed of [replacementRole,'TENANT']){
+ const change=await add('ROLE',proposed);
+ await read(manager.post(rootChange+'/review',{data:{id:change.id,approve:true}}));
+ assert.equal((await read(user.get('auth/me'))).memberships.find(m=>m.id===memberId).role,proposed);
  }
  console.log('Profile review passed');}
  for(const session of sessions.values()){
