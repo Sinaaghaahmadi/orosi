@@ -160,3 +160,51 @@
 .desk .series.timeline button span{width:9px;height:9px;border-radius:50%;left:50%;transform:translate(-50%,-50%);background:#6fe0cc}
 .desk .series.timeline button[aria-pressed=true] span{background:#ffdb91;box-shadow:0 0 0 4px #ffdb9138}
 @media(max-width:900px){.desk aside{position:static;flex-direction:column;max-height:none;white-space:normal}.desk .navGroup>div:not([hidden]){display:flex;flex-wrap:wrap}.desk .navGroup{min-width:0}}
+
+
+/* Executive overview */
+.desk aside .seal{flex:none;width:62px;height:74px;align-self:center}
+.desk aside h2{text-align:center;margin:0 0 8px}
+.desk .siteInbox.card,.desk .summaryBand,.desk .deskFold,.desk .ratio,.desk .drill.card,.desk button.directoryLink{background:#132339;border:1px solid #34465c;border-radius:16px}
+.desk .siteInbox.card{border-inline-start:5px solid #f3ca84;padding:14px 20px}
+.desk .inboxHead button{width:auto;margin-inline-start:auto}
+.desk .inboxHead h2,.desk .reportTop,.desk .deskFold>summary,.desk button.directoryLink,.desk .overviewRatios .ratio{display:flex;align-items:center;gap:12px}
+.desk .reportTop{justify-content:space-between;flex-wrap:wrap}
+.desk .deskFold,.desk button.directoryLink{margin:12px 0;padding:0 18px;width:100%;color:#f6ddb0}
+.desk .deskFold[open]{padding-bottom:16px}
+.desk .deskFold>summary,.desk button.directoryLink{list-style:none;min-height:60px;font-size:18px;font-weight:700}
+.desk .deskFold>summary::-webkit-details-marker{display:none}
+.desk .deskFold>summary:after{content:'+';margin-inline-start:auto;font-size:24px}
+.desk .deskFold[open]>summary:after{content:'−'}
+.desk .deskFold>summary svg,.desk .directoryLink svg,.desk .summaryBand svg,.desk .siteInbox h2 svg{color:#85dfcf;flex:none;vertical-align:middle}
+.desk .summaryBand svg,.desk .ratio svg{margin-inline-end:8px;vertical-align:middle}
+.desk .summaryBand{padding:10px;gap:10px;margin-bottom:20px}
+.desk .overviewRatios{margin:16px 0;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.desk .overviewRatios button.ratio{background:#132339;padding:16px 12px;font-size:17px;color:white}
+.desk .overviewRatios .ratio.urgent{border-color:#fc9975;color:#ffbd9f;background:#362535}
+.desk .ratio>span:last-child,.desk .directoryLink span{margin-inline-start:auto;font-size:24px}
+.desk .overviewRatios button.ratio[aria-expanded=true],.desk .ratio:hover,.desk .deskFold:hover{border-color:#83dfcd}
+.desk :is(button,summary,input,select):focus-visible,.desk .drill:focus{outline:2px solid #87e5d2;outline-offset:3px}
+.desk .deskFold small,.desk .overviewRatios small,.desk .summaryBand small,.desk .drill small,.desk section>small,.desk .deskFold button.link{font-size:15px;color:#d3e0ee;opacity:1}
+.desk .drill{min-width:0;scroll-margin:18px;overflow-wrap:anywhere}
+.desk .drill .tools>*{max-width:100%;min-width:0}
+.desk .gridScroll{overflow:auto;max-height:62vh}
+.desk .gridScroll table{border-collapse:separate;border-spacing:0;width:100%;min-width:570px;text-align:start;font-size:16px;color:#e7effb}
+.desk .gridScroll :is(th,td){text-align:start;padding:12px;border-bottom:1px solid #354962;white-space:normal}
+.desk .gridScroll thead th{position:sticky;top:0;z-index:1;background:#223852;color:#9aeadc}
+.desk .gridScroll tbody:hover,.desk .gridScroll td[colspan]{background:#1c3048}
+.desk .gridScroll td:last-child:not([colspan]){width:112px}
+.desk .gridScroll button{min-height:44px}
+.desk .drill p{font-size:16px}
+@media(max-width:650px){
+ .desk .gridScroll table{min-width:0}
+ .desk .gridScroll table,.desk .gridScroll tbody,.desk .gridScroll tr,.desk .gridScroll td,.desk .gridScroll th{display:block}
+ .desk .gridScroll thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .desk .gridScroll tbody{border:1px solid #415470;border-radius:12px;margin:10px 0;padding:8px}
+ .desk .gridScroll :is(th,td){padding:6px;border:0}
+ .desk .gridScroll [data-label]:before{content:attr(data-label) ' · ';color:#94e4da}
+ .desk .inboxHead button{margin:0}
+ .desk .deskFold,.desk button.directoryLink{padding-inline:12px}
+ .desk .ratio .shareDial{width:64px;height:64px}
+ .desk .ratio .shareDial b{width:54px;height:54px}
+}
