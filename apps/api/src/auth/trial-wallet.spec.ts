@@ -2,8 +2,12 @@ import {describe,expect,it} from 'vitest';
 import {trialReward} from './trial-wallet.js';
 import {fixedCodeAllowed} from './demo-code.js';
 describe('isolated rewards',()=>{
- it('does not let a published demo code enter Vercel production',()=>{
-  expect(fixedCodeAllowed({NODE_ENV:'production',VERCEL_ENV:'production',DEMO_MODE:'true'},['example-tower'])).toBe(false);
+ it('keeps the main demo option restricted to sample buildings only',()=>{
+  const env={NODE_ENV:'production',VERCEL_ENV:'production',DEMO_MODE:'true'};
+  expect(fixedCodeAllowed(env,['example-tower'])).toBe(true);
+  expect(fixedCodeAllowed(env,['example-tower','real-tower'])).toBe(false);
+  expect(fixedCodeAllowed(env,[])).toBe(false);
+  expect(fixedCodeAllowed({...env,DEMO_MODE:'false'},['example-tower'])).toBe(false);
  });
  it('does not reward gifts, late payments or fractions of rials',()=>{
   expect(trialReward(10000n,'EARLY',10000n,0n)).toBe(0n);
