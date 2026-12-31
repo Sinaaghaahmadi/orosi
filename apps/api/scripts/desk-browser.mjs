@@ -449,6 +449,7 @@ try{
  await inbox.getByText(/رویال آزمایشی/).waitFor({state:'detached'});
 
  console.log('Platform inbox follow-up passed');
+ await page.locator('summary').filter({hasText:'مدیریت خدمات'}).click();
  await page.getByRole('button',{name:/درخواست خدمات/}).first().click();
  await page.locator('summary').filter({hasText:'نمونه'}).first().waitFor();
  await page.getByRole('button',{name:/تیکت‌های پشتیبانی/}).first().click();
@@ -458,19 +459,29 @@ try{
  await page.getByRole('button',{name:/پاسخ داده شد.*پیگیری نمونه/}).waitFor();
  await page.getByRole('button',{name:/تیکت‌های پشتیبانی/}).first().click();
  const checkQueues=async()=>{
-   const buttons=page.locator('.summaryBand button');
-   assert.equal(await buttons.count(),4);
+   const buttons=page.locator('.summaryBand button,.overviewRatios button.ratio');
+   assert.equal(await buttons.count(),5);
    for(const b of await buttons.all()){
      await b.click();await page.locator('.drill').waitFor();
+     const report=page.locator('.drill');
+     await report.getByRole('heading').waitFor();
+     if(await report.locator('tbody').count()){
+       assert.equal(await report.locator('thead th').count(),4);
+       await report.getByRole('searchbox').fill('ZZ-NO-SUCH-RESULT-999');
+       assert.equal(await report.locator('tbody').count(),0);
+       await report.getByText('پاک کردن فیلتر').click();
+       await report.getByRole('combobox').selectOption({index:1});
+       assert(await report.locator('tbody').count()>0);
+     }
      await b.click();assert.equal(await page.locator('.drill').count(),0);
    }
  };
  await checkQueues();
  const paymentQueue=page.locator('.summaryBand button').first();
  await paymentQueue.click();
- const payment=page.locator('.drill details').first();
+ const payment=page.locator('.drill tbody').first();
  if(await payment.count()){
-   await payment.locator('summary').click();
+   await payment.locator('button[aria-expanded]').click();
    const memo='CI verification '+randomBytes(4).toString('hex');
    page.once('dialog',async prompt=>{
      page.once('dialog',confirm=>confirm.accept());
@@ -481,6 +492,7 @@ try{
    console.log('Confirmed payment memo persisted in CI');
  }
  await paymentQueue.click();
+ for(const fold of await page.locator('.metricGroup > summary').all())await fold.click();
  for(const card of await page.locator('.stat > button[aria-pressed]').all()){
    console.log('Desk UI: chart',await card.innerText());await card.click();await page.locator('.plot').waitFor();await page.locator('.plot .series button').last().click();await page.locator('.plot .drill').waitFor();await button('بستن نمودار').click();
  }
@@ -614,7 +626,7 @@ try{
  await openCases.click();
  const drill=page.locator('.drill');
  await drill.locator('input[type=search]').fill('اعتراض مالی آزمایشی');
- await drill.locator('summary').first().click();
+ await drill.locator('tbody button[aria-expanded]').first().click();
  const action=drill.locator('form').first();
  await action.locator('[name=note]').fill('بررسی لغو پیگیری آزمایشی');
  let submissions=0;
