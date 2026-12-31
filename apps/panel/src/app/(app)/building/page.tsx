@@ -8,6 +8,23 @@ import { CATEGORY, KIND, STATUS } from '@/lib/contracts';
 import { accountName, faDigits, FUND_FA, jalaliDate, KIND_FA, periodLabel, toman, tomanCompact } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
+function FinanceReference({ value, number }: { value: string; number?: string }) {
+  const report = number === undefined;
+  return (
+    <details dir="rtl" style={{ minWidth: 0, fontSize: '0.875rem', lineHeight: 1.9 }}>
+      <summary style={{ cursor: 'pointer', minHeight: 44, paddingBlock: 9, color: report ? 'var(--gold2)' : 'var(--sepia)' }}>
+        {report ? 'کد شناسایی گزارش ماهانه' : <>سند شمارهٔ <bdi>{number}</bdi> · کد شناسایی سند</>}
+      </summary>
+      <div style={{ paddingBlockEnd: 10 }}>
+        {report
+          ? 'این کد هنگام بستن ماه ثبت شده و برای تطبیق نسخه‌های این گزارش است.'
+          : 'برای پیگیری با حسابدار، شمارهٔ سند را بگویید. کد زیر برای تطبیق محتوای سند است.'}
+        <code dir="ltr" style={{ display: 'block', textAlign: 'left', overflowWrap: 'anywhere', whiteSpace: 'normal', userSelect: 'all', marginTop: 6, fontSize: '0.875rem' }}>{value}</code>
+      </div>
+    </details>
+  );
+}
+
 /** OA-10 Building finance: segregated account, FundPanes, YearLattice, monthly report, owner-audience ledger. */
 export default function BuildingPage() {
   const { buildingId, isStaff } = useSession();
@@ -89,7 +106,7 @@ export default function BuildingPage() {
               </div>
             ) : <Skeleton h={160} />}
             {picked.hash ? <Seal label="بسته شد" text={`بسته‌شده · ${periodLabel(picked.year, picked.month)}`} /> : null}
-            {picked.hash ? <span className="ledger hash" style={{ display: 'block', background: 'none', border: 0 }}>{picked.hash.slice(0, 16)}…</span> : null}
+            {picked.hash ? <FinanceReference key={picked.hash} value={picked.hash} /> : null}
           </Card>
         ) : months ? <Card><Empty text="هنوز ماهی بسته نشده است. اولین گزارش پس از بستن ماه منتشر می‌شود." /></Card> : null}
 
@@ -102,7 +119,7 @@ export default function BuildingPage() {
                   <div key={e.id} className="e">
                     <div className="h"><b>{faDigits(e.memo)}</b><span className="chip neutral">{KIND_FA[e.kind] ?? e.kind}</span></div>
                     {e.lines.map((l, i) => <div key={i} className="l"><span>{FUND_FA[l.fund]} · {accountName(l.account)}{l.unitId ? ' · واحد من' : ''}</span><span>{l.debitRial !== '0' ? toman(l.debitRial) : ''}</span><span>{l.creditRial !== '0' ? toman(l.creditRial) : ''}</span></div>)}
-                    <span className="hash">#{e.seq} · {e.hash.slice(0, 12)}</span>
+                    <FinanceReference number={faDigits(String(e.seq))} value={e.hash} />
                   </div>
                 ))}
               </div>
