@@ -14,7 +14,7 @@ import { CurrentUser, Public } from './decorators.js';
 import type { SessionUser } from './auth.service.js';
 
 const qa=process.env.VERCEL_ENV==='preview' && process.env.PLATFORM_QA==='isolated';
-const prefix=qa?Prisma.sql`"orosi_qa_26".`:Prisma.empty;
+const prefix=qa&&process.env.OROSI_LAB!=='yes'?Prisma.sql`"orosi_qa_26".`:Prisma.empty;
 const cookie = 'orosi_platform';
 const options = { httpOnly:true, secure: process.env.NODE_ENV === 'production', sameSite:'strict' as const, path:'/' };
 async function identity(db:PrismaService){
@@ -429,7 +429,7 @@ function validateEndpoint(endpoint:string){
   if(typeof endpoint!=='string'||endpoint.length>2048||!/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com)\/[a-zA-Z0-9_:/%.=-]+$/.test(endpoint)) throw new BadRequestException('سرویس پوش پشتیبانی نمی‌شود');
 }
 // Empty Web Push wake-up: never put private content on a lock screen.
-async function wake(endpoint:string){
+export async function wake(endpoint:string){
   validateEndpoint(endpoint);
   const {VAPID_PRIVATE:d,VAPID_PUBLIC:k,VAPID_CONTACT:sub}=process.env;
   if(!d||!k||!sub) throw new Error('Push disabled');

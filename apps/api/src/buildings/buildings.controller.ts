@@ -1,13 +1,14 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsEnum, IsInt, IsOptional, IsString, Length, Matches, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsEnum, IsIn, IsInt, IsOptional, IsString, Length, Matches, Min, ValidateNested } from 'class-validator';
 import type { SessionUser } from '../auth/auth.service.js';
 import { CurrentRoles, CurrentUser, Roles } from '../auth/decorators.js';
 import { Role } from '../generated/prisma/enums.js';
 import { BuildingsService } from './buildings.service.js';
 
 class CreateBuildingDto {
+  @IsOptional() @IsIn(['RESIDENTIAL','BUSINESS']) sector?: string;
   @IsString() @Matches(/^[a-z0-9-]{3,40}$/) slug!: string;
   @IsString() @Length(2, 80) name!: string;
   @IsOptional() @IsString() @Length(2, 80) nameEn?: string;

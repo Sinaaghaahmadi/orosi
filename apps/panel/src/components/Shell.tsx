@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState, useRef } from 'react';
 import { api } from '@/lib/api';
 import { faDigits } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -98,43 +98,82 @@ function Bell() {
   );
 }
 
-function PushSettings(){
+export function PushSettings({profile=false}:{profile?:boolean}={}){
   const path=usePathname();
-  const [label,setLabel]=useState('تنظیم اعلان مرورگر');
-  if(!path.endsWith('/inbox')) return null;
-  async function toggle(){
+  const [message,setMessage]=useState(''),[busy,wait]=useState(false),[ok,setOk]=useState(false);
+  const router=useRouter();
+  if(!profile&&!path.endsWith('/inbox'))return null;
+  async function enable(){
+    wait(true);
     try{
-      if(!('PushManager' in window)||!('serviceWorker' in navigator)) return setLabel('پوش در این مرورگر در دسترس نیست');
+      if(!('Notification' in window)||!('PushManager' in window)||!navigator.serviceWorker)return setMessage('اعلان در این مرورگر در دسترس نیست. صندوق پیام‌ها همیشه فعال است.');
+      const permission=await Notification.requestPermission();
+      if(permission!=='granted')return setMessage('مجوز داده نشد. اجازهٔ اعلان را در تنظیمات مرورگر فعال کنید.');
       const sw=await navigator.serviceWorker.getRegistration('/app/');
-      if(!sw) return setLabel('سرویس اعلان آماده نیست');
-      const sub=await sw.pushManager.getSubscription();
-      if(sub && window.confirm('اعلان‌های این مرورگر غیرفعال شوند؟')){
-        await api('/devices/register',{json:{endpoint:sub.endpoint,remove:true}});
-        await sub.unsubscribe();
-        return setLabel('فعال کردن اعلان مرورگر');
+      if(!sw?.active)return setMessage('سرویس اعلان آماده نشده است. دوباره تلاش کنید.');
+      let sub=await sw.pushManager.getSubscription();
+      if(!sub){
+        const {key}=await api<{key:string|null}>('/devices/key');
+        if(!key)return setMessage('سرویس اعلان هنوز تنظیم نشده است.');
+        sub=await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
       }
-      if(sub) return;
-      const {key}=await api<{key:string|null}>('/devices/key');
-      if(!key) return setLabel('کلید پوش روی سرور تنظیم نشده');
-      if(await Notification.requestPermission()!=='granted') return setLabel('مجوز اعلان داده نشد');
-      const device=await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
-      try { await api('/devices/register',{json:{endpoint:device.endpoint}}); }
-      catch(err){await device.unsubscribe();throw err}
-      setLabel('اعلان فعال است • غیرفعال‌سازی');
-    }catch{setLabel('خطای اعلان • تلاش دوباره')}
+      await api('/devices/register',{json:{endpoint:sub.endpoint}});
+      setOk(true);setMessage('تأیید شد. اعلان‌های این دستگاه فعال‌اند.');
+    }catch{setMessage('فعال‌سازی کامل نشد. دوباره تلاش کنید.')}finally{wait(false)}
   }
-  return <button className="btn sec" onClick={toggle}>{label}</button>;
+  async function disable(){
+    wait(true);
+    try{
+      const sw=await navigator.serviceWorker.getRegistration('/app/');
+      const sub=await sw?.pushManager.getSubscription();
+      if(sub){await api('/devices/register',{json:{endpoint:sub.endpoint,remove:true}});await sub.unsubscribe()}
+      setOk(false);setMessage('اعلان‌های این دستگاه غیرفعال شدند.');
+    }catch{setMessage('غیرفعال‌سازی انجام نشد.')}finally{wait(false)}
+  }
+  return <section className="card pushPanel">
+    <p>برای اطلاع از پیام‌های ساختمان و نتیجهٔ درخواست‌ها، اعلان این دستگاه را فعال کنید.</p>
+    {message&&<div role="status">{message}</div>}
+    {ok?<button type="button" className="btn" onClick={()=>router.replace('/profile')}>بازگشت به پروفایل</button>:<button type="button" className="btn" disabled={busy} onClick={enable}>{busy?'در حال بررسی…':'فعال‌سازی اعلان‌ها'}</button>}
+    <button className="btn sec" type="button" onClick={disable} disabled={busy}>غیرفعال‌سازی در این دستگاه</button>
+  </section>
+}
+
+export function Info({text}:{text:string}){
+ const ref=useRef<HTMLDialogElement>(null);
+ return <><button type="button" className="infoTip" aria-label="اطلاعات بیشتر" onClick={()=>ref.current?.showModal()}><span aria-hidden="true">i</span></button>
+ <dialog ref={ref} className="explain" aria-label="اطلاعات بیشتر"><p>{text}</p><button className="btn" type="button" onClick={()=>ref.current?.close()}>بستن</button></dialog></>;
+}
+
+// Remember same-app navigation only. Direct visits use the role-specific parent.
+const trail:string[]=[];
+export function RememberPage(){
+ const path=usePathname();
+ useEffect(()=>{
+   if(trail.at(-1)!==path){
+     if(trail.at(-2)===path)trail.pop();
+     else {trail.push(path);if(trail.length>60)trail.shift()}
+   }
+ },[path]);
+ useEffect(()=>()=>{trail.length=0},[]);
+ return null;
 }
 
 export function TopBar({ title, sub, back }: { title: string; sub?: string; back?: string }) {
-  const {me}=useSession();
-  const initials=me?.displayName?.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join(' ') || 'من';
+  const path=usePathname(),router=useRouter();
+  const {crewOnly,atDesk,isStaff,unit}=useSession();
+  const home=crewOnly?(atDesk?'/lobby':'/console/requests'):isStaff&&!unit?'/console':'/home';
+  const parent=back==='/home'?home:back;
   return (
     <><header className="topbar">
-      {back ? <Link href={back} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <Link href="/profile" className="identity" aria-label="پروفایل من">{initials}</Link>}
-      <div className="tt"><b>{title}</b>{sub ? <small>{sub}</small> : null}</div>
+      {back ? <Link href={parent||home} replace onClick={ev=>{
+        if(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey)return;
+        if(trail.at(-1)===path&&trail.length>1&&window.history.length>1){
+          ev.preventDefault();router.back();
+        }
+      }} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <Link href="/profile" className="identity" aria-label="پروفایل من"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg></Link>}
+      <div className="tt"><b>{title}</b>{sub&&<Info text={sub}/>}</div>
       <Bell />
-      <Link href="/help" className="help" aria-label="راهنما"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><line x1="12" y1="17" x2="12" y2="17.01" /></svg></Link>
+      {path!=='/help'&&<Link href="/help" className="help" aria-label="راهنما"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><line x1="12" y1="17" x2="12" y2="17.01" /></svg></Link>}
     </header><PushSettings /></>
   );
 }

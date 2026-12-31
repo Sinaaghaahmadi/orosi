@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import {FontSize} from '@/components/ProfileTools';
 import { TopBar } from '@/components/Shell';
 import { Theme } from '@/components/Theme';
 import { useSession } from '@/lib/session';
@@ -18,7 +19,10 @@ export default function Profile(){
         <h2 className="cardh">{me.displayName||'حساب من'}</h2>
         <div className="metric">شمارهٔ همراه<bdi dir="ltr">{faDigits(me.phone)}</bdi></div>
         <div className="metric">نقش‌های ساختمان<b>{roles.map(r=>ROLE_FA[r]).join('، ')}</b></div>
+        <Link href="/changes" className="btn sec">تغییر نام، شماره یا سمت</Link>
       </section>
+      <FontSize/>
+      <Link href="/notifications" className="btn sec">تنظیم اعلان‌ها</Link>
       <section className="card">
         <label className="field">ساختمان فعال
           <select value={buildingId??''} onChange={e=>setBuildingId(e.target.value)} disabled={buildings.length<2}>
@@ -34,6 +38,8 @@ export default function Profile(){
       </section>
       <section className="card">
         <div className="metric">نمایش برنامه<Theme /></div>
+        {unit&&<Link className="metric" href="/identity">ثبت مشخصات حقیقی یا حقوقی واحد ‹</Link>}
+        <Link className="metric" href="/support">ارسال و پیگیری تیکت ‹</Link>
         <Link className="metric" href="/inbox">اعلان‌ها و تنظیمات ‹</Link>
         <Link className="metric" href="/help">راهنما ‹</Link>
       </section>

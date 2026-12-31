@@ -63,7 +63,7 @@ export default function SignIn() {
   return (
     <main className={`signin door-${door}`}>
       <div className="window-intro">
-        <h1>اُرُسی</h1><p>مدیریت ساختمان</p><Theme />
+        <h1>اُرُسی</h1><p>{process.env.NEXT_PUBLIC_OROSI_LAB==='yes'?'محیط آزمایشی · فقط اطلاعات نمونه':'مدیریت ساختمان'}</p><Theme />
       </div>
       {step==='phone' && <strong>با کدام نقش وارد می‌شوید؟</strong>}
 

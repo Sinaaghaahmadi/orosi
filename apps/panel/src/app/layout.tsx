@@ -21,9 +21,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fa" dir="rtl" className={vazir.variable}>
+    <html suppressHydrationWarning lang="fa" dir="rtl" className={vazir.variable}>
       <body suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{__html:"try{if(localStorage.getItem('orosi-theme')==='day')document.body.dataset.theme='day'}catch{}"}} />
+        <script dangerouslySetInnerHTML={{__html:"try{const n=localStorage.getItem('orosi-size');if(['100','112','125','140'].includes(n))document.documentElement.style.fontSize=n+'%';if(localStorage.getItem('orosi-theme')==='day')document.body.dataset.theme='day'}catch{}"}} />
         <div className="room">
           <div className="shell">{children}</div>
         </div>

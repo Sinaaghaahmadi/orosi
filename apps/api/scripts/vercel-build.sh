@@ -5,14 +5,10 @@ pnpm exec prisma generate
 if [ "$VERCEL_ENV" = "production" ]; then
   # forward-only, hand-written migrations (incl. the append-only triggers)
   pnpm exec prisma migrate deploy
-  if [ "$SEED_DEMO" = "true" ]; then
-    # idempotent: skips when Example Tower already exists
-    pnpm exec tsx prisma/seed.ts
-    # the four sample buildings for testing (demo-… slugs, 0999 phones); idempotent per building
-    pnpm exec tsx prisma/seed-samples.ts
-  fi
 fi
-if [ "$VERCEL_ENV" = "preview" ] && [ "$PLATFORM_QA" = "isolated" ]; then
+if [ "$VERCEL_ENV" = "preview" ] && [ "$OROSI_LAB" = "yes" ]; then
+  node scripts/lab.mjs
+elif [ "$VERCEL_ENV" = "preview" ] && [ "$PLATFORM_QA" = "isolated" ]; then
   node scripts/qa-console.mjs
   node scripts/qa-db.mjs
   pnpm exec tsx scripts/qa-smoke.ts
