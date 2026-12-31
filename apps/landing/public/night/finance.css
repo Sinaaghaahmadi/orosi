@@ -42,3 +42,57 @@ body.inside :focus-visible{scroll-margin-top:120px}
  body:has(#lower) main{display:none}
  body:has(.simulation) :is(main,#lower,.intro,.simulation){position:static!important;transform:none!important;background:white!important;color:black!important;box-shadow:none;margin:0;padding:0;width:100%}
 }
+
+/* The monthly ledger continues the courtyard's stained glass and brass trim. */
+.simulation .monthlyGlass{width:164px;flex:none;filter:drop-shadow(0 0 16px #0ba09844)}
+.simulation .figures span,.simulation button,.simulation .demoLinks a{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.simulation svg{flex:none;pointer-events:none}
+@media screen{
+ .simulation{background:radial-gradient(ellipse at 90% 0,#0d3853,transparent 46%),#061d3c;color:#fff9eb;border:1px solid #d7b26c99;outline:1px solid #dbb77538;outline-offset:-7px;padding:clamp(24px,3.6vw,54px);box-shadow:0 20px 55px #0003}
+ .simulation:before{opacity:.24;mask-image:linear-gradient(#000,transparent 42%,transparent 78%,#000)}
+ .simulation h2,#lower .simulation h2{color:var(--gold);line-height:1.5;margin:6px 0 0;font-size:clamp(28px,3.25vw,48px)}
+ .simulation .demoHead{justify-content:start;gap:clamp(16px,2vw,32px)}
+ .simulation small{font-size:15px;color:#c9e2e6}
+ .simulation #restart{margin-inline-start:auto;color:#ffe3af}
+ .simulation button,#lower .simulation .demoLinks a,.simulation .demoLinks a{background:#071d39;color:#fff1d3;border:1px solid #f3d39b66;border-radius:50px;padding:10px 19px}
+ .simulation .roles{padding-block:6px;gap:10px}
+ .simulation .roles button{min-width:118px}
+ .simulation .roles button[aria-pressed=true],#lower .simulation .roles button[aria-pressed=true],.simulation .action button{background:var(--gold);border-color:var(--gold);color:#071737;font-weight:750}
+ .simulation button:hover,#lower .simulation .demoLinks a:hover,.simulation .demoLinks a:hover{border-color:var(--gold);box-shadow:0 0 0 2px #ffda9326}
+ .simulation .figures{background:none;border:none;gap:10px;overflow:visible;align-items:stretch}
+ .simulation .figures>div{background:#0b2947;border:1px solid #9ccadc40;border-radius:16px;padding:20px 14px;color:#c0d4e6;font-size:14px;flex:1 1 154px}
+ .simulation .figures span{color:white;font-size:16px}
+ .simulation .figures svg,.simulation .demoLinks svg{color:var(--gold)}
+ .simulation .figures b{color:white;font-size:clamp(21px,1.8vw,28px);direction:ltr;text-align:right;line-height:1.5;margin:10px 0 0}
+ html[dir=ltr] .simulation .figures b{text-align:left}
+ .simulation .figures>div:nth-child(2) :is(b,svg),.simulation .demoLine{color:#89e6d5}
+ .simulation .figures>div:nth-child(3) :is(b,svg){color:#ffc09c}
+ .simulation .progress{background:#29415d}
+ .simulation .progress div{height:9px;background:linear-gradient(90deg,#53d4c4,#159b95)}
+ .simulation .action{padding:20px 0;border-block:1px solid #eac68145;gap:14px}
+ .simulation .action input{background:#041632;border-color:#99b6ca;color:white;direction:ltr;min-height:46px}
+ .simulation .demoLinks{margin:22px 0 0;gap:10px}
+ .simulation :focus-visible{outline:3px solid #8bf7e1;outline-offset:3px}
+}
+@media screen and (max-width:780px){
+ .simulation .demoHead{gap:12px}
+ .simulation .monthlyGlass{width:112px}
+ .simulation .roles,.simulation .figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .simulation .figures>div:last-child:nth-child(odd){grid-column:1/-1}
+ .simulation .roles button{min-width:0;padding:10px 5px}
+ .simulation .figures>div{padding:14px 10px}
+ .simulation .figures span{font-size:14px;gap:5px}
+ .simulation .figures b{font-size:clamp(16px,4.6vw,21px)}
+ .simulation .figures svg{width:18px}
+ .simulation .action label,.simulation .action input{width:100%;margin-inline:0}
+ .simulation .demoLinks a,#lower .simulation .demoLinks a{flex:auto;font-size:15px;padding:10px}
+}
+@media screen and (max-width:580px){
+ .simulation{padding:24px 18px}
+ .simulation .demoHead>div{order:3;width:100%}
+ .simulation .monthlyGlass{width:96px}
+ .simulation small{font-size:14px}
+ .simulation .demoLine{font-size:15px}
+}
+@media screen and (max-width:365px){.simulation .figures{grid-template-columns:1fr}}
+@media print{.simulation .monthlyGlass,.simulation .roles,.simulation .demoLinks,.simulation button{display:none!important}}
