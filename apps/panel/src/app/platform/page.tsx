@@ -59,7 +59,7 @@ function Records({rows,extra,technical,heading,labels,close}:{rows:DeskRow[];ext
  <small role="status">{fmt(list.length)} از {fmt(rows.length)} مورد</small></div>
  {!list.length?<p>{rows.length?'نتیجه‌ای با این فیلتر پیدا نشد.':'موردی ثبت نشده است.'}</p>:
  <div className="gridScroll"><table aria-label={heading}><thead><tr>{[...labels,'جزئیات'].map(v=><th key={v} scope="col">{v}</th>)}</tr></thead>
- {list.slice(0,limit).map(x=><tbody key={x.key}><tr><th scope="row">{x.subject}</th><td>{x.category}</td><td>{x.detail}</td>
+ {list.slice(0,limit).map(x=><tbody key={x.key}><tr><th scope="row">{x.subject}</th><td data-label={labels[1]}>{x.category}</td><td data-label={labels[2]}>{x.detail}</td>
  <td><button aria-expanded={selected===x.key} aria-label={'جزئیات '+x.subject} onClick={()=>select(selected===x.key?'':x.key)}>{selected===x.key?'بستن':'مشاهده'}</button></td></tr>
  {selected===x.key&&<tr><td colSpan={4}>{x.body}</td></tr>}</tbody>)}</table></div>}
  {list.length>limit&&<button onClick={()=>more(limit+25)}>نمایش بیشتر</button>}</>}</section>
