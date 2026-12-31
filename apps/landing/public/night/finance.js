@@ -84,14 +84,39 @@ function connectLead(){
   }
 }
 
+function monthlyIcon(key){
+  const paths={
+    bill:'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6M9 12h4',
+    paid:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9ZM8 12l3 3 5-6',
+    due:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9ZM12 7v5l4 2',
+    cost:'M20 7H5a2 2 0 0 1 0-4h12v4M3 5v13a2 2 0 0 0 2 2h15V7M21 11h-5a2.5 2.5 0 0 0 0 5h5z',
+    net:'M3 4v16h18M6 15l5-6 4 3 6-8M15 4h6v6',
+    reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',
+    report:'M4 3h16v18H4zM8 16v-4m4 4V7m4 9v-6',
+    tag:'M3 3h9l10 10-9 9L3 12zM8 7a1 1 0 1 0 0 2 1 1 0 1 0 0-2',
+    home:'M3 21h18M6 21V10Q6 5 12 2q6 3 6 8v11M6 11h12M12 11v10M6 16h12',
+    manager:'M12 2l8 4v6q0 6-8 10-8-4-8-10V6zM8 12l3 3 5-6',
+    calc:'M5 2h14v20H5zM9 6h6M9 11h1m4 0h1m-6 5h1m4 0h1',
+    person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a8 6 0 0 1 16 0v2',
+    key:'M12 9a5 5 0 1 1-5-5 5 5 0 0 1 5 5Zm-1 3 9 9m-4-4 3-3m-1 5 3-3'
+  }
+  return '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'
+}
+function monthlyWindow(){
+  const pane=(x,y,scale)=>'<g transform="translate('+x+' '+y+') scale('+scale+')" stroke="#efc987" stroke-width="1.4" stroke-linejoin="round"><path fill="#092c50" d="M2 136V57Q2 24 50 2Q98 24 98 57V136Z"/><path fill="none" d="M7 131V57Q7 27 50 8Q93 27 93 57V131Z"/>'+
+    Array.from({length:8},(_,i)=>'<path transform="rotate('+i*45+' 50 59)" fill="'+['#a61b20','#067c69','#cf801a','#233d81'][i%4]+'" d="M50 59L37 39 50 19 63 39Z"/>').join('')+
+    '<path fill="#ffd78c" d="M50 49l10 10-10 10-10-10z"/><path fill="none" d="M7 59h86M7 100h86M7 115h86M22 87v44M50 69v62M78 87v44"/><path fill="#139a92" d="M36 100l14 15-14 15-14-15zm28 0 14 15-14 15-14-15z"/></g>'
+  return '<svg class="monthlyGlass" aria-hidden="true" viewBox="0 0 262 142">'+pane(2,34,.75)+pane(81,0,1)+pane(185,34,.75)+'<path d="M0 139h262" stroke="#efc987"/></svg>'
+}
+
 function financeDemo(root){
   root.innerHTML=`
-    <div class="demoHead"><div><small>${t('ساختمان رویال  /  ۶۴ واحد  /  داده‌های آزمایشی','Royal  /  64 units  /  Sample data')}</small>
+    <div class="demoHead">${monthlyWindow()}<div><small>${t('ساختمان رویال  /  ۶۴ واحد  /  داده‌های آزمایشی','Royal  /  64 units  /  Sample data')}</small>
     <h2>${t('حساب این ماه ساختمان','This month at a glance')}</h2></div>
-    <button id="restart">${t('از ابتدا','Reset')}</button></div>
+    <button id="restart">${monthlyIcon("reset")}${t('از ابتدا','Reset')}</button></div>
     <div class="roles"></div><div class="figures" aria-live="polite"></div>
     <div class="demoLine"><div class="progress"><div></div></div><strong></strong></div>
-    <div class="action"></div><div class="demoLinks"><a href="#report">${t('گزارش ماهانه','Monthly report')}</a><a href="#price">${t('تعرفه‌ها','Pricing')}</a><a href="#lobby">${t('تور ساختمان','Building tour')}</a></div>`
+    <div class="action"></div><div class="demoLinks"><a href="#report">${monthlyIcon('report')}${t('گزارش ماهانه','Monthly report')}</a><a href="#price">${monthlyIcon('tag')}${t('تعرفه‌ها','Pricing')}</a><a href="#lobby">${monthlyIcon('home')}${t('تور ساختمان','Building tour')}</a></div>`
   const q=s=>root.querySelector(s)
   let role=0,stage=0,amount=0
   function draw(){
@@ -101,7 +126,7 @@ function financeDemo(root){
     const spent=86000000+(stage===2?amount:0)
     const tiles=[[t('شارژ ماه','Billed'),bill],[t('پرداخت‌شده','Paid'),paid],[t('مانده بدهی','Outstanding'),bill-paid]]
     if(!resident)tiles.push([t('هزینه تأییدشده','Expenses'),spent],[t('خالص جریان نقدی','Net cash flow'),paid-spent])
-    q('.figures').innerHTML=tiles.map(([label,value])=>'<div>'+label+'<b>'+fa(value)+'</b>'+t('تومان','tomans')+'</div>').join('')
+    q('.figures').innerHTML=tiles.map(([label,value],i)=>'<div><span>'+monthlyIcon(['bill','paid','due','cost','net'][i])+label+'</span>'+'<b>'+fa(value)+'</b>'+t('تومان','tomans')+'</div>').join('')
     q('.progress div').style.width=paid/bill*100+'%'
     q('.demoLine strong').textContent=fa(paid/bill*100)+t('٪ وصول شده','% collected')
     const a=q('.action')
@@ -134,6 +159,7 @@ function financeDemo(root){
   }
   t(['مدیر','حسابدار','ساکن','مالک'],['Manager','Accountant','Resident','Owner']).forEach((title,i)=>{
     const b=document.createElement('button');b.textContent=title
+    b.insertAdjacentHTML('afterbegin',monthlyIcon(['manager','calc','person','key'][i]))
     q('.roles').append(b)
     b.onclick=()=>{role=i;for(const btn of q('.roles').children)btn.setAttribute('aria-pressed',btn===b);draw()}
   })
