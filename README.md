@@ -43,19 +43,12 @@ OTP is never sent in development; with `OTP_DEV_CODE=123456` (default in `.env.e
 
 Sign-in is invite-only: a phone that is neither a user nor an open invite is refused.
 
-## Full stack with Docker (what production looks like)
+## Production with Docker
 
-```bash
-make up          # docker compose up -d --build  →  http://localhost  (/, /app, /api, /api/docs)
-make logs
-make down
-```
-
-Compose runs `db → migrate (prisma migrate deploy) → api → landing + panel → nginx`.
-Set `JWT_SECRET`, `POSTGRES_PASSWORD`, `PUBLIC_HOST`, `COOKIE_SECURE=true` in `.env` before any real deployment;
-leave `OTP_DEV_CODE` empty in production so the dev code is disabled.
-
-Seed the Dockerized database once: `docker compose exec api pnpm prisma:seed`.
+Follow [the Compose runbook](docs/compose-fa.md) before upgrading. Production now
+requires a host TLS proxy, private environment file and successful preflight.
+Do not seed the production database with example accounts.
+See [statement and receipt rollout](docs/receipts-fa.md) for API ordering and regression tests.
 
 ## Domain rules the code enforces
 
