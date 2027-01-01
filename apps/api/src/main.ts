@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { apiVersion } from './release.js';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -33,7 +34,7 @@ async function bootstrap() {
   const doc = new DocumentBuilder()
     .setTitle('Orosi API')
     .setDescription('Building fiduciary finance. Amounts are integer rials as decimal strings.')
-    .setVersion('0.3.0')
+    .setVersion(apiVersion)
     .addCookieAuth('orosi_session')
     .build();
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, doc));

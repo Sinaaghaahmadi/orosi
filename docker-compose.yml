@@ -3,6 +3,7 @@
 name: orosi
 
 x-api-env: &api-env
+  OROSI_REVISION: ${OROSI_REVISION:-}
   JWT_SECRET: ${JWT_SECRET:?Set production signing secret}
   JWT_TTL_DAYS: ${JWT_TTL_DAYS:-30}
   COOKIE_SECURE: "true"
