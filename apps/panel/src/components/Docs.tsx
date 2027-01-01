@@ -131,6 +131,7 @@ function Thumb({ d, size }: { d: DocItem; size: 'sm' | 'md' }) {
 export function DocViewer({ items, start, onClose }: { items: DocItem[]; start: number; onClose: () => void }) {
   const [i, setI] = useState(start);
   const [zoom, setZoom] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const d = items[i];
   const go = useCallback((step: number) => { setZoom(false); setI((x) => (x + step + items.length) % items.length); }, [items.length]);
@@ -139,14 +140,16 @@ export function DocViewer({ items, start, onClose }: { items: DocItem[]; start: 
     const back = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const modal = dialog.current;
+    modal?.showModal();
     closeRef.current?.focus();
-    return () => { document.body.style.overflow = overflow; back?.focus(); };
+    return () => { modal?.close(); document.body.style.overflow = overflow; back?.focus(); };
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+
       // right-to-left: the next document is to the left
-      else if (e.key === 'ArrowLeft' && items.length > 1) go(1);
+      if (e.key === 'ArrowLeft' && items.length > 1) go(1);
       else if (e.key === 'ArrowRight' && items.length > 1) go(-1);
     };
     window.addEventListener('keydown', key);
@@ -167,14 +170,15 @@ export function DocViewer({ items, start, onClose }: { items: DocItem[]; start: 
 
   if (!d?.src) return null;
   return createPortal(
-    <div className="viewer" role="dialog" aria-modal="true" aria-label={d.label} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <dialog ref={dialog} onCancel={(event) => { event.preventDefault(); onClose(); }} className="viewer" aria-modal="true" aria-label={d.label} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <header>
         <button ref={closeRef} type="button" className="vx" onClick={onClose} aria-label="بستن">×</button>
-        <div className="vt"><b>{d.label}</b>{d.sub ? <small dir="auto">{d.sub}</small> : null}</div>
+        <div className="vt" aria-live="polite"><b>{d.label}</b>{d.sub ? <small dir="auto">{d.sub}</small> : null}</div>
         {items.length > 1 ? <span className="vn">{faDigits(i + 1)} از {faDigits(items.length)}</span> : null}
       </header>
       <div
         ref={stage}
+        tabIndex={0}
         className={`stage${zoom ? ' zoom' : ''}`}
         onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
         onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
@@ -190,17 +194,16 @@ export function DocViewer({ items, start, onClose }: { items: DocItem[]; start: 
           <img key={d.src} src={d.src} alt={d.label} onClick={() => setZoom((z) => !z)} title={zoom ? 'کوچک کردن' : 'بزرگ‌تر'} />
         )}
       </div>
-      {items.length > 1 ? (
-        <>
-          <button type="button" className="vnav prev" onClick={() => go(-1)} aria-label="سند قبلی">‹</button>
-          <button type="button" className="vnav next" onClick={() => go(1)} aria-label="سند بعدی">›</button>
-        </>
-      ) : null}
+      <div className="viewerControls">
+        {items.length > 1 && <button type="button" className="vnav prev" onClick={() => go(-1)}>سند قبلی</button>}
+        {!isPdf(d.mime) && <button type="button" className="vnav" aria-pressed={zoom} onClick={() => setZoom(z => !z)}>{zoom ? 'کوچک کردن' : 'بزرگ کردن'}</button>}
+        {items.length > 1 && <button type="button" className="vnav next" onClick={() => go(1)}>سند بعدی</button>}
+      </div>
       <footer>
         <a href={d.src} target="_blank" rel="noreferrer">باز کردن در برگهٔ تازه</a>
         <a href={d.src} download>دانلود</a>
       </footer>
-    </div>,
+    </dialog>,
     document.body,
   );
 }

@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Mark, WaxSeal } from '@/components/Emblem';
+import { Retry } from '@/components/Retry';
 import { TopBar } from '@/components/Shell';
-import { Amount, Card, Empty, ErrorNote, Pips, Row, Skeleton, StatusChip } from '@/components/ui';
+import { Amount, Card, Empty, Pips, Row, Skeleton, StatusChip } from '@/components/ui';
 import { api, type BuildingSummary, type ContractSummary, type Expense } from '@/lib/api';
 import { leftFa } from '@/lib/contracts';
 import type { Lights } from '@/lib/lights';
@@ -54,14 +55,6 @@ export default function ConsolePage() {
     <>
       <TopBar title="مدیریت" sub={`${summary?.name??''} · ${me?.displayName ?? ''} · ${roles.map((r) => ROLE_FA[r]).join('، ')}`} />
       <main className="screen">
-        <div className="card hub">
-          {has('MANAGER','BOARD')&&<><Link className="btn" href="/building">گزارش مالی ساختمان</Link><Link className="btn sec" href="/console/requests">رسیدگی به درخواست‌ها</Link></>}
-          {has('ACCOUNTANT')&&<><Link className="btn" href="/console/payments">ثبت و بررسی واریزها</Link><Link className="btn sec" href="/notify">اعلان آماده برای واحدها</Link></>}
-          {has('MANAGER')&&<Link className="metric" href="/changes/review">بررسی تغییرات اعضا ‹</Link>}
-          <Link className="metric" href="/support">تیکت‌ها و پاسخ‌ها ‹</Link>
-        </div>
-        {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<FinanceReview key={buildingId} building={buildingId}/>} 
-        {error ? <ErrorNote message={error} /> : null}
         {buildings.length > 1 ? (
           <div className="field">
             <label htmlFor="bld">ساختمان</label>
@@ -71,6 +64,16 @@ export default function ConsolePage() {
           </div>
         ) : null}
 
+        <div className="card hub">
+          <strong>{buildings.find(b => b.id === buildingId)?.name}</strong>
+          <span>{roles.map(r => ROLE_FA[r]).join('، ')}</span>
+          {has('MANAGER','BOARD')&&<><Link className="btn" href="/building">گزارش مالی ساختمان</Link><Link className="btn sec" href="/console/requests">رسیدگی به درخواست‌ها</Link></>}
+          {has('ACCOUNTANT')&&<><Link className="btn" href="/console/payments">ثبت و بررسی واریزها</Link><Link className="btn sec" href="/notify">اعلان آماده برای واحدها</Link></>}
+          {has('MANAGER')&&<Link className="metric" href="/changes/review">بررسی تغییرات اعضا ‹</Link>}
+          <Link className="metric" href="/support">تیکت‌ها و پاسخ‌ها ‹</Link>
+        </div>
+        {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<FinanceReview key={buildingId} building={buildingId}/>}
+        {error ? <Retry message={error} retry={() => window.location.reload()} /> : null}
         {tasks&&summary&&<Card className="royal">
           <span className="lbl cardh">{canClose?'میز حسابدار':has('MANAGER')?'امروز در ساختمان':'پیگیری هیئت‌مدیره'}</span>
           <b>{tasks.billed?faDigits(tasks.billed)+' واحد دارای شارژ در دورهٔ باز':'شارژی در دورهٔ باز ثبت نشده است'}</b>
@@ -89,7 +92,7 @@ export default function ConsolePage() {
             <div><b className="num">{pending ? faDigits(pending.length) : '…'}</b><small>در انتظار تأیید</small></div>
             <div><b>{summary.openPeriod ? periodLabel(summary.openPeriod.year, summary.openPeriod.month).split(' ')[0] : '—'}</b><small>دوره‌ی باز</small></div>
           </div>
-        ) : <Skeleton h={80} />}
+        ) : error ? null : <Skeleton h={80} />}
 
         <details className="hub"><summary>وضعیت واحدها و وصول شارژ</summary>
         {lights && lights.units.length ? (
@@ -104,7 +107,7 @@ export default function ConsolePage() {
         <Card>
           <span id="expense-review" className="lbl cardh">صندوق تأیید · هیچ گره‌ای تنها نیست</span>
           <div className="list">
-            {pending === null ? <Skeleton h={56} n={2} /> : pending.length === 0 ? <Empty text="هزینه‌ای در انتظار تأیید نیست." /> : pending.map((e) => (
+            {pending === null ? error ? null : <Skeleton h={56} n={2} /> : pending.length === 0 ? <Empty text="هزینه‌ای در انتظار تأیید نیست." /> : pending.map((e) => (
               <Row key={e.id} onClick={() => router.push(`/console/expenses/${e.id}`)} title={e.title} sub={`${faDigits(e.evidence.length)} سند · سطح ${e.band}${e.vendor ? ' · ' + e.vendor : ''}`} trailing={<><Amount rial={e.amountRial} size="table" /><Pips required={e.policy.required} received={e.policy.received} /></>} />
             ))}
           </div>

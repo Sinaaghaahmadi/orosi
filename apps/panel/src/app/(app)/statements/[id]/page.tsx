@@ -1,9 +1,11 @@
 'use client';
+import { Retry } from '@/components/Retry';
+import { useLoad } from '@/components/ServiceHub';
 import Link from 'next/link';
-import { use, useEffect, useState } from 'react';
+import { use } from 'react';
 import { TopBar } from '@/components/Shell';
-import { Amount, Card, ErrorNote, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
-import { api, type Statement } from '@/lib/api';
+import { Amount, Card, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
+import { type Statement } from '@/lib/api';
 import { toman, area, faDigits, jalaliDate } from '@/lib/format';
 import { DocStrip } from '@/components/Docs';
 import { statementDocs } from '@/lib/docs';
@@ -15,9 +17,7 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
 }
 
 function StatementDetail({ id }: { id: string }) {
-  const [s, setS] = useState<Statement | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => { api<Statement>(`/statements/${id}`).then(setS).catch((e) => setError(e.message)); }, [id]);
+  const { data: s, error, refresh } = useLoad<Statement>(`/statements/${id}`);
 
   const assigned=s?.lines.filter(l=>l.split) ?? [];
   const owners=assigned.reduce((t,l)=>t+BigInt(l.split!.owner),0n);
@@ -32,8 +32,7 @@ function StatementDetail({ id }: { id: string }) {
           <div>مستأجر · {toman(String(tenants))} تومان</div>
           <span className="lbl">فقط اقلام تفکیک‌شده در این جمع هستند. پرداخت‌ها از ماندهٔ کل واحد کسر می‌شوند.</span>
         </Card>}
-        {error ? <ErrorNote message={error} /> : null}
-        {!s ? <><Skeleton h={120} /><Skeleton h={200} /></> : (
+        {error ? <Retry message={error} retry={refresh} /> : !s ? <><Skeleton h={120} /><Skeleton h={200} /></> : (
           <>
             {s.status === 'OVERDUE' ? <div className="banner crit">شارژ {s.period.label} از {jalaliDate(s.dueDate)} سررسید گذشته است. برای پرداخت یا گفت‌وگو با مدیر ساختمان، از همین‌جا اقدام کنید.</div> : null}
             <Card className="royal">
@@ -69,7 +68,7 @@ function StatementDetail({ id }: { id: string }) {
                 <Link className="btn sec" href={`/dues?statement=${encodeURIComponent(s.id)}`}>گزارش واریز انجام‌شده</Link>
               </>
             ) : null}
-            <Link className="btn sec" href="/help">سؤال درباره‌ی یک قلم</Link>
+            <Link className="btn sec" href={`/support?statement=${encodeURIComponent(s.id)}`}>پرسش دربارهٔ این صورت‌حساب</Link>
             <p className="lbl" style={{ fontSize: '.75rem', color: 'var(--text3)' }}>مبلغ اولیه: {faDigits(s.amountRial.replace(/\B(?=(\d{3})+(?!\d))/g, '٬'))} ریال</p>
           </>
         )}

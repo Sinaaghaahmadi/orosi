@@ -1,10 +1,10 @@
 'use client';
-import {WalletSummary} from '@/components/ProfileTools';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Retry } from '@/components/Retry';
 import { TopBar } from '@/components/Shell';
-import { Amount, Card, Empty, ErrorNote, Eyebrow, Pips, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
+import { Amount, Card, Empty, Eyebrow, Pips, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
 import { YearLattice } from '@/components/YearLattice';
 import { api, type DuesMine, type BuildingSummary, type Expense, type LatticeMonth, type LobbyMine, type Poll, type Statement } from '@/lib/api';
 import { faDigits, jalaliDate, periodLabel, toman, tomanCompact } from '@/lib/format';
@@ -62,14 +62,14 @@ function Dashboard(){
     <>
       <TopBar title={summary?.name ?? '…'} sub={unit ? `واحد ${faDigits(unit.number)} · ${me.displayName??""}` : me.displayName ?? undefined} />
       <main className="screen">
-        {error ? <ErrorNote message={error} /> : null}
+        {error ? <Retry message={error} retry={() => window.location.reload()} /> : null}
 
-        {unit&&buildingId&&<WalletSummary building={buildingId}/>}
         {unit&&<Card className="royal">
           <span className="lbl cardh">حساب امروز واحد {faDigits(unit.number)}</span>
           <strong style={{fontSize:'1.65rem'}}>{balance==null?'مانده را در حساب واحد بررسی کنید':BigInt(balance)===0n?'تسویه':(BigInt(balance)>0n?'بدهی ':'اعتبار ')+toman(balance.replace(/^-/,''))+' تومان'}</strong>
+          <p className="lbl">پس از واریز به حساب ساختمان، رسید را ثبت کنید. تا تأیید حسابدار، مبلغ از بدهی کم نمی‌شود.</p>
           <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
-            <Link className="btn" href="/dues">پرداخت شارژ و ثبت واریز</Link>
+            <Link className="btn" href="/dues">مانده و ثبت رسید</Link>
             
             <div className="quick-links">
               <Link href="/requests/new">درخواست تازه</Link>
@@ -80,7 +80,7 @@ function Dashboard(){
         </Card>}
         <Link className="btn sec" href="/support">ارسال و پیگیری تیکت</Link>
         {/* StatementCard */}
-        {statements === null ? <Skeleton h={190} /> : mine ? (
+        {statements === null ? error ? null : <Skeleton h={190} /> : mine ? (
           <Card className="royal">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span className="lbl cardh">آخرین صورت‌حساب واحد {mine.period.label}</span>
@@ -90,7 +90,7 @@ function Dashboard(){
             <Amount rial={mine.amountRial} size="title" />
             {summary?.latestClosed && summary.latestClosed.year*12+summary.latestClosed.month > mine.period.year*12+mine.period.month && <p className="lbl">آخرین دورهٔ بسته‌شدهٔ ساختمان {periodLabel(summary.latestClosed.year, summary.latestClosed.month)} است. برای این واحد صورت‌حساب جدیدتری نمایش داده نشده است.</p>}
             <span className="lbl">مهلت پرداخت: {jalaliDate(mine.dueDate)}</span>
-            {mine.status !== 'PAID' ? <Link className="btn" href={`/statements/${mine.id}`}>بررسی صورت‌حساب و پرداخت</Link> : <Link className="btn sec" href={`/statements/${mine.id}`}>مشاهده‌ی صورت‌حساب</Link>}
+            {mine.status !== 'PAID' ? <Link className="btn" href={`/statements/${mine.id}`}>مشاهدهٔ مانده و گزارش واریز</Link> : <Link className="btn sec" href={`/statements/${mine.id}`}>مشاهده‌ی صورت‌حساب</Link>}
             <Link className="lbl" href="/dues">حساب واحد: گزارش واریز و گواهی عدم بدهی ←</Link>
             <Seal color={mine.status === 'PAID' ? 'emerald' : 'ruby'} label={mine.status === 'PAID' ? 'پرداخت شد' : 'بسته شد'} text={`بسته‌شده توسط حسابدار${mine.period.closedAt ? ' · ' + jalaliDate(mine.period.closedAt) : ''}`} />
           </Card>
@@ -156,13 +156,13 @@ function Dashboard(){
             {summary.latestClosed ? <span className="lbl">آخرین بستن ماه: {periodLabel(summary.latestClosed.year, summary.latestClosed.month)}{summary.collectionPct !== null ? ` · وصول ${faDigits(summary.collectionPct)}٪` : ''}</span> : null}
             <Link className="btn sec" href="/building">مشاهده‌ی مالی ساختمان</Link>
           </Card>
-        ) : <Skeleton h={160} />}
+        ) : error ? null : <Skeleton h={160} />}
 
         {/* Recent expenses */}
         <Card>
           <span className="lbl cardh">هزینه‌های اخیر</span>
           <div className="list">
-            {expenses === null ? <Skeleton h={56} n={3} /> : expenses.length === 0 ? <Empty text="هنوز هزینه‌ای ثبت نشده است." /> : expenses.map((e) => (
+            {expenses === null ? error ? null : <Skeleton h={56} n={3} /> : expenses.length === 0 ? <Empty text="هنوز هزینه‌ای ثبت نشده است." /> : expenses.map((e) => (
               <Row key={e.id} onClick={() => router.push(`/console/expenses/${e.id}`)} title={e.title} sub={`${faDigits(e.evidence.length)} سند${e.vendor ? ' · ' + e.vendor : ''}`} trailing={<><Amount rial={e.amountRial} size="table" /><Pips required={e.policy.required} received={e.policy.received} /></>} />
             ))}
           </div>

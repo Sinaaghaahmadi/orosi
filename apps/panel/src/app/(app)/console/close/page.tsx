@@ -1,16 +1,18 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { Retry } from '@/components/Retry';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
 import { Card, Empty, ErrorNote, Seal, Skeleton } from '@/components/ui';
 import { YearLattice } from '@/components/YearLattice';
 import { api, ApiError, type BuildingSummary, type LatticeMonth, type Report } from '@/lib/api';
-import { faDigits, FUND_FA, periodLabel, toman } from '@/lib/format';
+import { ROLE_FA, faDigits, FUND_FA, periodLabel, toman } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
 /** AP-09/AP-10 (mobile companion): preview the open period, lock it, publish at Orosi Hour. */
 export default function ClosePage() {
-  return <StaffGate roles={['MANAGER', 'ACCOUNTANT', 'BOARD']} title="بستن ماه"><Close /></StaffGate>;
+  const { buildingId } = useSession();
+  return <StaffGate roles={['MANAGER', 'ACCOUNTANT', 'BOARD']} title="بستن ماه"><Close key={buildingId} /></StaffGate>;
 }
 
 function Close() {
@@ -66,9 +68,10 @@ function Close() {
     <>
       <TopBar title="بستن ماه" sub={summary?.name} back="/console" />
       <main className="screen">
-        {error ? <ErrorNote message={error} /> : null}
+        {summary && <strong>{summary.name} · {roles.map(r => ROLE_FA[r]).join('، ')}</strong>}
+        {error ? (!months || (summary?.openPeriod && !report)) ? <Retry message={error} retry={() => window.location.reload()} /> : <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
-        {months ? <Card><span className="lbl cardh">شبکه‌ی سال</span><YearLattice months={months} year={months[0]?.year ?? 1405} /></Card> : <Skeleton h={300} />}
+        {months ? <Card><span className="lbl cardh">شبکه‌ی سال</span><YearLattice months={months} year={months[0]?.year ?? 1405} /></Card> : error ? null : <Skeleton h={300} />}
 
         {summary?.openPeriod ? (
           <Card className="royal">
@@ -78,7 +81,7 @@ function Close() {
               <dl className="kv">
                 {report.funds.map((f) => <div key={f.fund} style={{ display: 'contents' }}><dt>{FUND_FA[f.fund]} · ورودی / خروجی (تومان)</dt><dd className="num">{toman(f.inRial)} / {toman(f.outRial)}</dd></div>)}
               </dl>
-            ) : <Skeleton h={80} />}
+            ) : error ? null : <Skeleton h={80} />}
             {checks&&<div className="card sunk">
               <b>کنترل پیش از بستن · کل ساختمان</b>
               <p>واحدهای دارای شارژ در دوره · {faDigits(checks.billed)}</p>
@@ -91,7 +94,7 @@ function Close() {
               <button className="btn" type="button" disabled={!checked||!report} onClick={() => setConfirm(true)}>بستن {periodLabel(summary.openPeriod.year, summary.openPeriod.month)}</button>
             ) : (
               <Card className="sunk">
-                <b>این کار برگشت‌ناپذیر است.</b>
+                <b>بستن {periodLabel(summary.openPeriod.year, summary.openPeriod.month)} در {summary.name} برگشت‌ناپذیر است.</b>
                 <span className="lbl">دفتر این دوره هش می‌شود، دوره قفل می‌شود و برای هر واحد یک صورت‌حساب تغییرناپذیر صادر می‌شود (مهلت پرداخت: همان روزی از ماه بعد که هنگام صدور شارژ تعیین شد، وگرنه روز پانزدهم).</span>
                 <button className="btn sec" type="button" autoFocus onClick={() => setConfirm(false)}>انصراف</button>
                 <button className="btn" type="button" disabled={busy||!checked} onClick={() => void close()}>{busy ? '…' : 'قفل کردن دوره'}</button>

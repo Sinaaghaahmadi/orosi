@@ -19,6 +19,7 @@ try {
   const responses = {
     'auth/me': { id: 'resident', displayName: 'نمونه', memberships },
     'statements/sample': statement,
+    'buildings/B/services/tickets': { available: ['ACCOUNTANT'], tickets: [] },
     'buildings/B/dues/mine': {
       units: memberships.slice(1).map(m => ({ ...m.unit, owedRial: '6000000' })),
       clearances: [], payments: [], reports: [],
@@ -31,6 +32,8 @@ try {
     return route.fulfill({ json: responses[path] ?? [] });
   });
   await page.goto('http://localhost:3002/app/statements/sample');
+  const question = page.getByRole('link', { name: /پرسش درباره/ });
+  assert.equal(await question.getAttribute('href'), '/app/support?statement=sample');
   const link = page.locator('a[href*="dues?"]');
   assert.equal(await link.getAttribute('href'), '/app/dues?statement=sample');
   assert.match(await page.locator('body').innerText(), /۶۰۰٬۰۰۰/);
@@ -55,6 +58,21 @@ try {
   assert.equal(body.amountRial, '1200000');
   assert.equal(body.expectedOutstandingRial, '6000000');
   console.log('PASS statement → building B → unit 202 → simulated report');
+  await page.goto('http://localhost:3002/app/support?statement=sample');
+  assert.match(await page.locator('input[name=subject]').inputValue(), /۲۰۲/);
+  assert.match(await page.locator('textarea[name=body]').inputValue(), /sample/);
+  assert(!calls.includes('buildings/A/services/tickets'));
+  let available = false;
+  await page.route('**/api/vc/example', route => !available
+    ? route.fulfill({ status: 503, json: { message: 'Unavailable' } })
+    : route.fulfill({ json: { valid: false } }));
+  await page.goto('http://localhost:3002/app/c/example');
+  await page.getByText(/اعتبار گواهی هنوز مشخص نیست/).waitFor();
+  assert.equal(await page.getByText(/پیدا نشد/).count(), 0);
+  available = true;
+  await page.getByRole('button', { name: 'تلاش دوباره' }).click();
+  await page.getByText(/با این کد پیدا نشد/).waitFor();
+  console.log('PASS contextual support and certificate retry');
 } finally {
   await browser.close();
 }

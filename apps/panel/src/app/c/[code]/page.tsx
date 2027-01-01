@@ -1,8 +1,8 @@
 'use client';
+import { useLoad } from '@/components/ServiceHub';
+import { Retry } from '@/components/Retry';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { GlassWindow } from '@/components/Emblem';
-import { api } from '@/lib/api';
 import { faDigits, jalaliDate } from '@/lib/format';
 
 type Check = { valid: false; found?: undefined } | { valid: boolean; found: true; building: string; unit: string; number: number; issuedAt: string; validUntil: string; ledgerHash: string | null };
@@ -10,12 +10,11 @@ type Check = { valid: false; found?: undefined } | { valid: boolean; found: true
 /** PB-02 Public check of a no-debt certificate: building, unit, dates, valid or not. No names, no amounts. */
 export default function ClearanceCheck() {
   const { code } = useParams<{ code: string }>();
-  const [c, setC] = useState<Check | null>(null);
-  useEffect(() => { api<Check>(`/vc/${encodeURIComponent(code)}`).then(setC).catch(() => setC({ valid: false })); }, [code]);
+  const { data: c, error, refresh } = useLoad<Check>(`/vc/${encodeURIComponent(code)}`);
   return (
     <main className="signin clearance">
       <GlassWindow className="med" />
-      {!c ? <p className="tag">در حال استعلام…</p> : c.found ? (
+      {error ? <Retry message="استعلام انجام نشد. اعتبار گواهی هنوز مشخص نیست." retry={refresh} /> : !c ? <p className="tag">در حال استعلام…</p> : c.found ? (
         <>
           <h1>{c.valid ? 'گواهی عدم بدهی معتبر است' : 'این گواهی منقضی شده است'}</h1>
           <dl className="kv">

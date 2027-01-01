@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { Retry } from '@/components/Retry';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
 import { Amount, Card, ErrorNote, Row, Skeleton } from '@/components/ui';
 import { api, ApiError, type BuildingSummary, type LatticeMonth } from '@/lib/api';
-import { faDigits, monthName, periodLabel, toman } from '@/lib/format';
+import { ROLE_FA, faDigits, monthName, periodLabel, toman } from '@/lib/format';
 import { jalaliMonthLength } from '@/lib/month-length';
 import { asciiDigits, tomanToRial } from '@/lib/input';
 import { useSession } from '@/lib/session';
@@ -24,7 +25,7 @@ export default function ChargesPage() {
 }
 
 function IssueCharges() {
-  const { buildingId } = useSession();
+  const { buildingId, roles } = useSession();
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
   const [target, setTarget] = useState<{ year: number; month: number } | null>(null);
   const [operating, setOperating] = useState('');
@@ -123,9 +124,10 @@ function IssueCharges() {
     <>
       <TopBar title="صدور شارژ ماهانه" sub={summary?.name} back="/console" />
       <main className="screen">
-        {error ? <ErrorNote message={error} /> : null}
-        {!summary || !target ? <Skeleton h={300} /> : (
+        {error ? (!summary || !target) ? <Retry message={error} retry={() => window.location.reload()} /> : <ErrorNote message={error} /> : null}
+        {!summary || !target ? error ? null : <Skeleton h={300} /> : (
           <Card className="form">
+            <strong>{summary.name} · {roles.map(r => ROLE_FA[r]).join('، ')}</strong>
             <span className="lbl cardh">شارژ {periodLabel(target.year, target.month)} · {faDigits(summary.unitCount)} واحد</span>
             {summary.unitCount === 0 ? <div className="banner info">ساختمان هنوز واحدی ندارد. ابتدا از «واحدها و افراد» واحد اضافه کنید.</div> : null}
             <fieldset disabled={busy} style={{border:0,minWidth:0,padding:0,display:'grid',gap:12}} onChange={()=>setPreview(null)}>
@@ -204,7 +206,7 @@ function IssueCharges() {
                     {[r.operatingSplit,r.reserveSplit].map((split,i)=>split&&<p key={i}>{i?'ذخیره':'جاری'} · مالک {amount(split.owner)} · مستأجر {amount(split.tenant)}</p>)}
                   </details>)}
                 </div>
-                <b>صدور شارژ {periodLabel(target.year, target.month)} برگشت‌پذیر نیست.</b>
+                <b>{summary.name} · صدور شارژ {periodLabel(target.year, target.month)} برگشت‌پذیر نیست.</b>
                 <span className="lbl">برای هر واحد یک سند شارژ در دفتر ثبت می‌شود. اصلاح بعدی فقط با سند معکوس ممکن است و هر ماه فقط یک بار شارژ صادر می‌شود.</span>
                 <button className="btn sec" type="button" autoFocus onClick={() => setPreview(null)}>انصراف</button>
                 <button className="btn" type="button" disabled={busy || !valid} onClick={() => void issue(true)}>{busy ? '…' : 'صدور شارژ'}</button>
