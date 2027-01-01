@@ -9,7 +9,7 @@ const intl = createMiddleware(routing);
 export default function proxy(req: NextRequest) {
   const url = req.nextUrl.clone();
   if (['/', '/en', '/en/'].includes(url.pathname) && !url.searchParams.has('classic')) {
-    url.pathname = '/night/index.html';
+    url.pathname = url.pathname === '/' ? '/night/index.html' : '/night-en.html';
     return NextResponse.rewrite(url);
   }
   const res = intl(req);

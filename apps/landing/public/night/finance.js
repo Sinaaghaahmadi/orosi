@@ -226,7 +226,7 @@ function extras(k){
   if(Object.hasOwn(plans,k)){
     const picker=document.createElement('div');picker.className='roles'
     const input=document.querySelector('#count');input.max=orosiPricing.units.max
-    input.after(picker)
+    input.parentElement.after(picker)
     for(const n of [8,16,24,32,64,100]){
       const b=document.createElement('button');b.textContent=fa(n)
       b.onclick=()=>{input.value=n;input.oninput()};picker.append(b)
@@ -251,10 +251,11 @@ function extras(k){
     const calc=input.oninput
     input.oninput=()=>{
       calc()
+      for(const b of picker.children)b.setAttribute('aria-pressed',String(b.textContent===fa(+input.value)))
       document.querySelector('#annualTotal').textContent=input.validity.valid&&input.value?
         t('پیش‌پرداخت سالانه با ','Annual total with ')+fa(annual.off)+t('٪ تخفیف · ','% off · ')+fa(plans[k][1]*units*annual.months)+t(' تومان',' tomans'):''
 
-      table.innerHTML=input.validity.valid&&input.value?Object.entries(plans).map(([key,[name,rate]])=>'<a href="#'+key+'">'+name+' · '+fa(rate*units)+t(' تومان در ماه',' tomans/month')+'</a>').join(''):''
+      table.innerHTML=input.validity.valid&&input.value?Object.entries(plans).map(([key,[name,rate]])=>'<a href="#'+key+'" '+(k===key?'aria-current="page"':'')+'><strong>'+name+'</strong><span>'+fa(rate*units)+t(' تومان در ماه',' tomans/month')+'</span></a>').join(''):''
     }
     input.oninput()
   }
