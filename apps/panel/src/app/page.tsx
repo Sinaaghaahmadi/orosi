@@ -1,6 +1,7 @@
 'use client';
+import './access.css';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { Theme } from '@/components/Theme';
 import { api, ApiError, type Me } from '@/lib/api';
 import { type Door, DOORS, doorOf, landingFor } from '@/lib/doors';
@@ -38,15 +39,32 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [demoEligible, setDemoEligible] = useState(false);
   const [ttl, setTtl] = useState(120);
+  const codeInput = useRef<HTMLInputElement>(null);
+  const [retryAt, setRetryAt] = useState(0);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+      setSeconds(remaining);
+      if (!remaining) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
   // a lobby tablet or a technician's phone opens at its own door next time
   useEffect(() => { const saved = doorOf(localStorage.getItem(KEY)); if (saved !== 'home') queueMicrotask(() => setDoor(saved)); }, []);
   const pick = (d: Door) => { setDoor(d); setError(null); try { localStorage.setItem(KEY, d); } catch { /* private mode */ } };
   const d = DOORS.find((x) => x.key === door)!;
 
-  const request = async (e: FormEvent) => {
-    e.preventDefault(); if(!valid || busy)return; setBusy(true); setError(null);
+  const request = async () => {
+    if (!valid || busy || (step === 'code' && seconds)) return; setBusy(true); setError(null);
     try {
-      const r = await api<{ sent: true; ttlSeconds: number; demo: boolean }>('/auth/otp/request', { json: { phone:normalized } });
+      const r = await api<{ sent: true; retryAfterSeconds?: number; ttlSeconds: number; demo: boolean }>('/auth/otp/request', { json: { phone:normalized } });
+      const delay = r.retryAfterSeconds ?? 30;
+      setSeconds(delay);
+      setRetryAt(Date.now() + delay * 1000);
+      setCode('');
+      codeInput.current?.focus();
       setDemoEligible(r.demo); setTtl(r.ttlSeconds); setStep('code');
     } catch (err) { setError(err instanceof ApiError ? err.message : 'ارتباط با سرور برقرار نشد'); }
     finally { setBusy(false); }
@@ -61,10 +79,11 @@ export default function SignIn() {
   };
 
   return (
-    <main className={`signin door-${door}`}>
+    <main className={`signin access door-${door}`}>
       <div className="window-intro">
         <h1>اُرُسی</h1><p>{process.env.NEXT_PUBLIC_OROSI_LAB==='yes'?'محیط آزمایشی · فقط اطلاعات نمونه':'مدیریت ساختمان'}</p><Theme />
       </div>
+      <div className="access-body">
       {step==='phone' && <strong>با کدام نقش وارد می‌شوید؟</strong>}
 
       {step === 'phone' ? (
@@ -86,11 +105,11 @@ export default function SignIn() {
       ) : null}
 
       {step === 'phone' ? (
-        <form onSubmit={request}>
+        <form onSubmit={e => { e.preventDefault(); void request(); }}>
           <p className="doortag">{d.tag}</p>
           <div className="field ltr">
             <label htmlFor="phone" style={{ textAlign: 'start', direction: 'rtl' }}>شماره‌ی همراه</label>
-            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0912 345 6789" value={phone} aria-describedby="phone-hint" aria-invalid={invalid} onBlur={()=>setBlurred(true)} onChange={(e) => {setPhone(e.target.value); setError(null);}} required />
+            <input id="phone" name="phone" readOnly={busy} type="tel" inputMode="tel" autoComplete="tel" placeholder="0912 345 6789" value={phone} aria-describedby="phone-hint" aria-invalid={invalid} onBlur={()=>setBlurred(true)} onChange={(e) => {setPhone(e.target.value); setError(null);}} required />
             <span id="phone-hint" aria-live="polite" className="hint" style={{ direction: 'rtl', textAlign: 'start' }}>{invalid?'شمارهٔ همراه باید ۱۱ رقم باشد و با ۰۹ شروع شود.':d.hint}</span>
           </div>
           {error ? <div className="banner crit" role="alert">{error}</div> : null}
@@ -111,15 +130,21 @@ export default function SignIn() {
           <p className="doortag">ورود از در «{d.fa}»</p>
           <div className="field ltr otp">
             <label htmlFor="code" style={{ textAlign: 'start', direction: 'rtl' }}>کد ورود</label>
-            <input id="code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
+            <input ref={codeInput} id="code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
             <span className="hint" style={{ direction: 'rtl', textAlign: 'start' }}>{DEMO && demoEligible ? <>نسخه‌ی نمایشی: کد <bdi dir="ltr">{faDigits(DEMO_CODE)}</bdi> را وارد کنید.</> : <>کد به شماره‌ی <bdi dir="ltr">{phone}</bdi> پیامک شد و {faDigits(Math.round(ttl / 60))} دقیقه معتبر است.</>}</span>
           </div>
           {error ? <div className="banner crit" role="alert">{error}</div> : null}
           <button className="btn" type="submit" disabled={busy || code.trim().length < 4}>{busy ? 'در حال بررسی…' : 'ورود'}</button>
-          <button className="btn sec" type="button" onClick={() => { setStep('phone'); setCode(''); setError(null); }}>تغییر شماره</button>
+          <div className="code-actions">
+          <button className="btn sec" type="button" disabled={busy || seconds > 0} onClick={request}>
+            {seconds > 0 ? `ارسال مجدد تا ${faDigits(seconds)} ثانیه` : 'ارسال مجدد کد'}
+          </button>
+          <button className="btn sec" type="button" disabled={busy} onClick={() => { setStep('phone'); setCode(''); setError(null); }}>تغییر شماره</button>
+          </div>
         </form>
       )}
-      <a href="/app/platform" className="btn sec">ورود مستقل مدیر کل اُرُسی</a>
+      <a href="/app/platform" className="platform-link">ورود مستقل مدیر کل اُرُسی</a>
+      </div>
     </main>
   );
 }
