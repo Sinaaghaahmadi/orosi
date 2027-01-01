@@ -24,7 +24,6 @@ first-party. Each project has a small `vercel.json` in its root directory.
 | `COOKIE_SECURE` | `true` |
 | `DEMO_MODE` | `true` — lets the fixed OTP below work in a production build. **Never on a real deployment.** |
 | `OTP_DEV_CODE` | `123456` |
-| `SEED_DEMO` | `true` — production builds run `prisma migrate deploy`, then the idempotent Example Tower seed |
 
 **orosi-panel**
 
@@ -45,8 +44,8 @@ Rewrites are compiled at build time: after changing `PANEL_ORIGIN` / `API_ORIGIN
 
 ## Build
 
-- API: `pnpm run vercel-build` (`apps/api/scripts/vercel-build.sh`): `prisma generate` → on production only
-  `prisma migrate deploy` (+ seed when `SEED_DEMO=true`) → `nest build`. Vercel's NestJS preset then wraps
+- API: `pnpm run vercel-build` (`apps/api/scripts/vercel-build.sh`): `prisma generate` → `nest build` → on production only
+  `prisma migrate deploy`. No demo seed runs. See [release checks](docs/release-p1-fa.md). Vercel's NestJS preset then wraps
   `src/main.ts` as one function on Fluid compute.
 - Panel and landing: Next.js preset, pnpm workspace install from the repo root.
 
@@ -63,7 +62,7 @@ without its residents' accounts being open to the published code.
 
 ### Sample buildings (`prisma/seed-samples.ts`)
 
-Four buildings, one per plan, seeded after Example Tower when `SEED_DEMO=true` (idempotent per building):
+Four buildings for isolated sample environments. The deployment script does not seed them automatically.
 
 | Slug | Plan | Units |
 |---|---|---|
