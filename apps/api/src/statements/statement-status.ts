@@ -16,12 +16,16 @@ export interface StatementSlot {
  * covered, otherwise DUE. Pure: the same inputs always give the same statuses.
  */
 export function allocateStatuses(statementsOldestFirst: StatementSlot[], paidRial: bigint, now: Date): { id: string; status: StatementStatus }[] {
+  return allocateBalances(statementsOldestFirst, paidRial, now).map(({ id, status }) => ({ id, status }));
+}
+
+export function allocateBalances(statementsOldestFirst: StatementSlot[], paidRial: bigint, now: Date) {
   let pool = paidRial > 0n ? paidRial : 0n;
   return statementsOldestFirst.map((s) => {
     const covered = pool < s.amountRial ? pool : s.amountRial;
     pool -= covered;
     const status: StatementStatus = covered >= s.amountRial ? 'PAID' : isPastDue(s.dueDate, now) ? 'OVERDUE' : covered > 0n ? 'PARTIAL' : 'DUE';
-    return { id: s.id, status };
+    return { id: s.id, status, outstandingRial: s.amountRial - covered };
   });
 }
 
@@ -44,10 +48,27 @@ const sumOf = (v: { toString(): string } | null | undefined) => parseRial(v?.toS
  * paid    = billed − owed, spread over the statements oldest first.
  */
 export async function refreshUnitStatements(db: Db, unitIds: string | string[], now = new Date()): Promise<void> {
+  const allocations = await unitAllocations(db, unitIds, now);
+  for (const n of allocations) {
+    if (n.previousStatus === n.status) continue;
+    // status is the one mutable column on a statement (see the statement_guard trigger)
+    await db.$executeRaw`UPDATE "Statement" SET "status" = ${n.status}::"StatementStatus" WHERE "id" = ${n.id}`;
+  }
+}
+
+/** Call within the ledger write transaction or a consistent read snapshot. */
+export async function statementAllocation(db: Db, unitId: string, statementId: string, now = new Date()) {
+  const row = (await unitAllocations(db, unitId, now)).find((s) => s.id === statementId);
+  if (!row) return undefined;
+  return { id: row.id, status: row.status, outstandingRial: row.outstandingRial };
+}
+
+async function unitAllocations(db: Db, unitIds: string | string[], now: Date) {
+  const allocations: { id: string; status: StatementStatus; previousStatus: StatementStatus; outstandingRial: bigint }[] = [];
   const ids = [...new Set(Array.isArray(unitIds) ? unitIds : [unitIds])];
-  if (ids.length === 0) return;
-  const statements = await db.statement.findMany({ where: { unitId: { in: ids } }, include: { period: { select: { year: true, month: true } } } });
-  if (statements.length === 0) return;
+  if (ids.length === 0) return allocations;
+  const statements = await db.statement.findMany({ where: { unitId: { in: ids } }, select: { id: true, status: true, unitId: true, amountRial: true, dueDate: true, period: { select: { year: true, month: true } } } });
+  if (statements.length === 0) return allocations;
 
   const unbilled = await db.journalLine.groupBy({
     by: ['unitId'],
@@ -63,17 +84,14 @@ export async function refreshUnitStatements(db: Db, unitIds: string | string[], 
     const l = ledger.find((r) => r.unitId === unitId);
     const billed = own.reduce((acc, s) => acc + sumOf(s.amountRial), 0n) + sumOf(u?._sum.debitRial);
     const owed = sumOf(l?._sum.debitRial) - sumOf(l?._sum.creditRial);
-    const next = allocateStatuses(
+    const next = allocateBalances(
       own.map((s) => ({ id: s.id, amountRial: sumOf(s.amountRial), dueDate: s.dueDate })),
       billed - owed,
       now,
     );
-    for (const n of next) {
-      if (own.find((s) => s.id === n.id)!.status === n.status) continue;
-      // status is the one mutable column on a statement (it is derived, not authored; see the statement_guard trigger)
-      await db.$executeRaw`UPDATE "Statement" SET "status" = ${n.status}::"StatementStatus" WHERE "id" = ${n.id}`;
-    }
+    next.forEach((n, index) => allocations.push({ ...n, previousStatus: own[index].status }));
   }
+  return allocations;
 }
 
 /** Units touched by journal lines (receivable side) — the units whose statements a posting can change. */

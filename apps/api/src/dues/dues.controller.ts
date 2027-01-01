@@ -18,6 +18,8 @@ class ReceiptDto {
   @IsString() @Length(4, 820_000) dataBase64!: string;
 }
 class ReportDto {
+  @IsOptional() @IsString() @Length(1, 128) statementId?: string;
+  @IsOptional() @Matches(/^\d{1,22}$/) expectedOutstandingRial?: string;
   @IsOptional() @IsString() unitId?: string;
   @Matches(/^\d{1,22}$/) amountRial!: string;
   @IsString() @Length(4, 40) bankReference!: string;
