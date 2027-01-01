@@ -57,7 +57,7 @@ function NewContract() {
   return (
     <>
       <TopBar title="قرارداد تازه" back="/console/contracts" />
-      <main className="screen">
+      <main className="screen financeDesk">
         {error ? <ErrorNote message={error} /> : null}
         <Card>
           <form className="form" onSubmit={(e) => { e.preventDefault(); submit(); }}>

@@ -37,7 +37,7 @@ function Upload() {
   return (
     <>
       <TopBar title="بارگذاری از اکسل" sub="واحدها و ساکنان، یک‌جا" back="/console/units" />
-      <main className="screen">
+      <main className="screen financeDesk pairedDesk">
         {error ? <ErrorNote message={error} /> : null}
         <Card className="form">
           <span className="lbl cardh">فایل واحدها و ساکنان</span>

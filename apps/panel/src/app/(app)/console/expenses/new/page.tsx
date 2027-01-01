@@ -108,7 +108,7 @@ function NewExpense() {
   return (
     <>
       <TopBar title="ثبت هزینه" sub={summary?.name} back="/console" />
-      <main className="screen">
+      <main className="screen financeDesk">
         {error ? <ErrorNote message={error} /> : null}
         <Card className="form">
           <div className="field"><label htmlFor="t">عنوان هزینه</label><input id="t" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="مثلاً: تعمیر درب پارکینگ" /></div>

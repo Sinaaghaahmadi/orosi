@@ -54,8 +54,19 @@ export function TabBar() {
   const pathname = usePathname();
   const session = useSession();
   const tabs = tabsFor(session);
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = bar.current;
+    const shell = nav?.closest<HTMLElement>('.shell');
+    if (!nav || !shell || !window.ResizeObserver) return;
+    const measure = () => shell.style.setProperty('--nav-height', nav.offsetHeight + 'px');
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    return () => { observer.disconnect(); shell.style.removeProperty('--nav-height'); };
+  }, []);
   return (
-    <nav className="tabbar" aria-label="ناوبری اصلی">
+    <nav ref={bar} className="tabbar" aria-label="ناوبری اصلی">
       {tabs.map((t) => {
         const on = pathname === t.href || pathname.startsWith(t.href + '/');
         return (
@@ -98,44 +109,95 @@ function Bell() {
   );
 }
 
-export function PushSettings({profile=false}:{profile?:boolean}={}){
-  const path=usePathname();
-  const [message,setMessage]=useState(''),[busy,wait]=useState(false),[ok,setOk]=useState(false);
-  const router=useRouter();
-  if(!profile&&!path.endsWith('/inbox'))return null;
-  async function enable(){
-    wait(true);
-    try{
-      if(!('Notification' in window)||!('PushManager' in window)||!navigator.serviceWorker)return setMessage('اعلان در این مرورگر در دسترس نیست. صندوق پیام‌ها همیشه فعال است.');
-      const permission=await Notification.requestPermission();
-      if(permission!=='granted')return setMessage('مجوز داده نشد. اجازهٔ اعلان را در تنظیمات مرورگر فعال کنید.');
-      const sw=await navigator.serviceWorker.getRegistration('/app/');
-      if(!sw?.active)return setMessage('سرویس اعلان آماده نشده است. دوباره تلاش کنید.');
-      let sub=await sw.pushManager.getSubscription();
-      if(!sub){
-        const {key}=await api<{key:string|null}>('/devices/key');
-        if(!key)return setMessage('سرویس اعلان هنوز تنظیم نشده است.');
-        sub=await sw.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+export function PushSettings({ profile = false }: { profile?: boolean } = {}) {
+  const path = usePathname();
+  return profile || path.endsWith('/inbox') ? <DeviceSettings /> : null;
+}
+
+type DeviceState = 'checking' | 'active' | 'inactive' | 'blocked' | 'unsupported' | 'unavailable' | 'error';
+
+const deviceLabels: Record<DeviceState, string> = {
+  checking: 'در حال بررسی وضعیت اعلان‌ها…',
+  active: 'اعلان‌های این دستگاه برای حساب شما فعال‌اند.',
+  inactive: 'اعلان‌های این دستگاه برای حساب شما غیرفعال‌اند.',
+  blocked: 'اجازهٔ اعلان را در تنظیمات مرورگر فعال کنید و دوباره بررسی کنید.',
+  unsupported: 'اعلان در این مرورگر در دسترس نیست. صندوق پیام‌ها همیشه فعال است.',
+  unavailable: 'سرویس اعلان هنوز آماده نیست. صندوق پیام‌ها همچنان فعال است.',
+  error: 'وضعیت اعلان‌ها دریافت نشد.',
+};
+
+async function deviceState(): Promise<DeviceState> {
+  if (!('Notification' in window) || !('PushManager' in window) || !navigator.serviceWorker) return 'unsupported';
+  if (Notification.permission === 'denied') return 'blocked';
+  const sw = await navigator.serviceWorker.getRegistration('/app/');
+  if (!sw?.active) return 'unavailable';
+  const sub = await sw.pushManager.getSubscription();
+  if (!sub || Notification.permission !== 'granted') return 'inactive';
+  const result = await api<{ active: boolean }>('/devices/status', { json: { endpoint: sub.endpoint } });
+  return result.active ? 'active' : 'inactive';
+}
+
+function DeviceSettings() {
+  const [state, setState] = useState<DeviceState>('checking');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [revision, refresh] = useState(0);
+
+  useEffect(() => {
+    if (busy) return;
+    let current = true;
+    const check = () => {
+      void deviceState().then(result => { if (current) setState(result); })
+        .catch(() => { if (current) setState('error'); });
+    };
+    check();
+    window.addEventListener('focus', check);
+    return () => { current = false; window.removeEventListener('focus', check); };
+  }, [revision, busy]);
+
+  async function change(enable: boolean) {
+    setBusy(true);
+    setMessage('');
+    setState('checking');
+    try {
+      if (enable && await Notification.requestPermission() !== 'granted') {
+        setMessage('مجوز اعلان داده نشد.');
+        return;
       }
-      await api('/devices/register',{json:{endpoint:sub.endpoint}});
-      setOk(true);setMessage('تأیید شد. اعلان‌های این دستگاه فعال‌اند.');
-    }catch{setMessage('فعال‌سازی کامل نشد. دوباره تلاش کنید.')}finally{wait(false)}
+      const sw = await navigator.serviceWorker.getRegistration('/app/');
+      if (!sw?.active) return;
+      let sub = await sw.pushManager.getSubscription();
+      if (enable && !sub) {
+        const { key } = await api<{ key: string | null }>('/devices/key');
+        if (!key) {
+          setMessage('سرویس اعلان هنوز تنظیم نشده است.');
+          return;
+        }
+        sub = await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      }
+      if (!sub) return;
+      await api('/devices/register', { json: { endpoint: sub.endpoint, remove: !enable } });
+      if (!enable) await sub.unsubscribe();
+    } catch {
+      setMessage('تغییر تنظیمات کامل نشد. دوباره تلاش کنید.');
+    } finally {
+      setBusy(false);
+    }
   }
-  async function disable(){
-    wait(true);
-    try{
-      const sw=await navigator.serviceWorker.getRegistration('/app/');
-      const sub=await sw?.pushManager.getSubscription();
-      if(sub){await api('/devices/register',{json:{endpoint:sub.endpoint,remove:true}});await sub.unsubscribe()}
-      setOk(false);setMessage('اعلان‌های این دستگاه غیرفعال شدند.');
-    }catch{setMessage('غیرفعال‌سازی انجام نشد.')}finally{wait(false)}
-  }
-  return <section className="card pushPanel">
-    <p>برای اطلاع از پیام‌های ساختمان و نتیجهٔ درخواست‌ها، اعلان این دستگاه را فعال کنید.</p>
-    {message&&<div role="status">{message}</div>}
-    {ok?<button type="button" className="btn" onClick={()=>router.replace('/profile')}>بازگشت به پروفایل</button>:<button type="button" className="btn" disabled={busy} onClick={enable}>{busy?'در حال بررسی…':'فعال‌سازی اعلان‌ها'}</button>}
-    <button className="btn sec" type="button" onClick={disable} disabled={busy}>غیرفعال‌سازی در این دستگاه</button>
-  </section>
+
+  return (
+    <section className="card pushPanel" aria-label="اعلان‌های دستگاه">
+      <p role="status">{deviceLabels[state]}</p>
+      {message && <p role="alert">{message}</p>}
+      {state === 'active' || state === 'inactive' ? (
+        <button type="button" className={state === 'active' ? 'btn sec' : 'btn'} disabled={busy} onClick={() => change(state === 'inactive')}>
+          {state === 'active' ? 'غیرفعال‌سازی در این دستگاه' : 'فعال‌سازی اعلان‌ها'}
+        </button>
+      ) : state !== 'checking' && state !== 'unsupported' ? (
+        <button type="button" className="btn sec" onClick={() => { setMessage(''); setState('checking'); refresh(n => n + 1); }}>بررسی دوباره</button>
+      ) : null}
+    </section>
+  );
 }
 
 export function Info({text}:{text:string}){
@@ -163,6 +225,19 @@ export function TopBar({ title, sub, back }: { title: string; sub?: string; back
   const {crewOnly,atDesk,isStaff,unit}=useSession();
   const home=crewOnly?(atDesk?'/lobby':'/console/requests'):isStaff&&!unit?'/console':'/home';
   const parent=back==='/home'?home:back;
+  useEffect(() => {
+    const previous = document.title;
+    const label = title && title !== '…' ? title + ' | اُرُسی' : 'اُرُسی';
+    // Streamed layout metadata may arrive after the client-side page header.
+    const sync = () => { if (document.title !== label) document.title = label; };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => {
+      observer.disconnect();
+      if (document.title === label) document.title = previous;
+    };
+  }, [title, path]);
   return (
     <><header className="topbar">
       {back ? <Link href={parent||home} replace onClick={ev=>{
@@ -171,7 +246,7 @@ export function TopBar({ title, sub, back }: { title: string; sub?: string; back
           ev.preventDefault();router.back();
         }
       }} className="back" aria-label="بازگشت"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></Link> : <Link href="/profile" className="identity" aria-label="پروفایل من"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg></Link>}
-      <div className="tt"><b>{title}</b>{sub&&<Info text={sub}/>}</div>
+      <div className="tt"><h1><b>{title}</b></h1>{sub&&<Info text={sub}/>}</div>
       <Bell />
       {path!=='/help'&&<Link href="/help" className="help" aria-label="راهنما"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" /><line x1="12" y1="17" x2="12" y2="17.01" /></svg></Link>}
     </header><PushSettings /></>

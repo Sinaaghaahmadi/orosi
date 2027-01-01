@@ -46,7 +46,7 @@ export default function ExpensePage({ params }: { params: Promise<{ id: string }
   return (
     <>
       <TopBar title={e?.title ?? 'هزینه'} sub={e?.vendor ?? undefined} back={loading ? undefined : isStaff ? '/console' : '/home'} />
-      <main className="screen">
+      <main className="screen financeDesk">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
         {!e ? <><Skeleton h={140} /><Skeleton h={120} /></> : (

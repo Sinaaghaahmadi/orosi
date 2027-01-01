@@ -111,7 +111,7 @@ function IssueCharges() {
     return (
       <>
         <TopBar title="صدور شارژ ماهانه" back="/console" />
-        <main className="screen">
+        <main className="screen financeDesk">
           <div className="banner ok" role="status">شارژ {periodLabel(target.year, target.month)} برای {faDigits(done.units.length)} واحد صادر شد.</div>
           <Card><span className="lbl cardh">جمع شارژ</span><Amount rial={total} size="title" /></Card>
           <Card><span className="lbl cardh">سهم هر واحد</span><div className="list">{done.units.map((u) => <Row key={u.unitId} title={`واحد ${faDigits(u.number)}`} trailing={<Amount rial={u.amountRial} size="table" />} />)}</div></Card>
@@ -123,7 +123,7 @@ function IssueCharges() {
   return (
     <>
       <TopBar title="صدور شارژ ماهانه" sub={summary?.name} back="/console" />
-      <main className="screen">
+      <main className="screen financeDesk">
         {error ? (!summary || !target) ? <Retry message={error} retry={() => window.location.reload()} /> : <ErrorNote message={error} /> : null}
         {!summary || !target ? error ? null : <Skeleton h={300} /> : (
           <Card className="form">

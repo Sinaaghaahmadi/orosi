@@ -41,7 +41,7 @@ function Ledger() {
   return (
     <>
       <TopBar title="دفتر و سند معکوس" sub={summary?.openPeriod ? `دوره‌ی باز: ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)}` : undefined} back="/console" />
-      <main className="screen">
+      <main className="screen financeDesk">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
         {summaryError && <Retry message={summaryError} retry={refreshSummary} />}

@@ -167,15 +167,19 @@ export class PlatformController {
       ,this.db.serviceRequest.findMany({where:{OR:[{createdAt:{gte:since}},{status:{in:['RECEIVED','REVIEWING','ASSIGNED']}}]},select:{id:true,title:true,number:true,body:true,unitId:true,requesterId:true,assigneeId:true,buildingId:true,createdAt:true,status:true,dueAt:true}}),
       this.db.payment.findMany({where:{status:'PENDING'},select:{id:true,unitId:true,makerId:true,bankReference:true,paidOn:true,source:true,memo:true,receiptMime:true,buildingId:true,createdAt:true,amountRial:true}}),
       this.db.invite.findMany({where:{createdAt:{gte:since}},select:{id:true,unitId:true,phone:true,displayName:true,role:true,expiresAt:true,invitedById:true,buildingId:true,createdAt:true,usedAt:true}}),
-      this.db.statement.findMany({where:{period:{publishedAt:{lte:new Date(start)}}},select:{unitId:true,status:true,dueDate:true},orderBy:{dueDate:"desc"}})
+      // One state per unit. An unpaid past deadline takes precedence over a newer paid bill.
+      this.db.$queryRaw<Array<{unitId:string;status:string}>>`
+        SELECT DISTINCT ON (s."unitId") s."unitId",
+          CASE WHEN s.status <> 'PAID' AND s."dueDate" < ${new Date(start)}
+            THEN 'OVERDUE' ELSE s.status::text END AS status
+        FROM ${prefix}"Statement" s
+        JOIN ${prefix}"FiscalPeriod" p ON p.id = s."periodId"
+        WHERE p."publishedAt" <= ${new Date(start)}
+        ORDER BY s."unitId", (s.status <> 'PAID' AND s."dueDate" < ${new Date(start)}) DESC,
+                 (s.status <> 'PAID') DESC, s."dueDate" DESC, s.id DESC`
     ]);
     const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
-    const billState:Record<string,string>={};
-    for(const row of bills){
-      if(billState[row.unitId]==='OVERDUE')continue;
-      if(row.status!=='PAID'&&row.dueDate.getTime()<start)billState[row.unitId]='OVERDUE';
-      else if(!billState[row.unitId]||billState[row.unitId]==='PAID')billState[row.unitId]=row.status;
-    }
+    const billState=Object.fromEntries(bills.map(row=>[row.unitId,row.status]));
     return {billState,financeEnabled:platformFinanceEnabled(),sampleMap:qa||process.env.CI==='true',asOf:start,username:(await identity(this.db)).username,plans,flows,requests,pending,invites,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
   }
   @Post('location')
@@ -207,26 +211,33 @@ export class PlatformController {
   @Header('Cache-Control','private, no-store')
   async pulse(){
     const now=Date.now(),since=new Date(now-30*86400000);
-    const [audit,payments,requests,seen,bills,lines,bookingSteps]=await Promise.all([
+    const [audit,payments,requests,seen,bills,bookingSteps]=await Promise.all([
       this.db.auditEvent.findMany({where:{buildingId:{not:null},createdAt:{gte:since}},select:{buildingId:true,createdAt:true,actorId:true,action:true,targetType:true,targetId:true}}),
       this.db.payment.findMany({where:{OR:[{createdAt:{gte:since}},{decidedAt:{gte:since}},{status:'PENDING'}]},select:{id:true,buildingId:true,unitId:true,createdAt:true,makerId:true,checkerId:true,status:true,amountRial:true,decidedAt:true}}),
       this.db.requestEvent.findMany({where:{createdAt:{gte:since}},select:{actorId:true,createdAt:true,kind:true,status:true,request:{select:{id:true,buildingId:true,unitId:true,number:true}}}}),
       this.db.user.findMany({where:{lastSeenAt:{gte:since}},select:{id:true,lastSeenAt:true}}),
-      this.db.statement.findMany({where:{period:{publishedAt:{not:null}},dueDate:{lte:new Date(now)}},orderBy:{dueDate:'desc'},distinct:['unitId'],select:{unitId:true,dueDate:true,issuedAt:true,amountRial:true}}),
-      this.db.journalLine.findMany({where:{account:'receivable',unitId:{not:null},entry:{createdAt:{lte:new Date(now)}}},select:{unitId:true,debitRial:true,creditRial:true,entry:{select:{createdAt:true}}}}),
+      // Keep zero balances with ledger activity, excluding units without a qualifying line.
+      this.db.$queryRaw<Array<{unitId:string;dueDate:Date;issuedAt:Date;amountRial:string;balance:string}>>`
+        WITH latest AS (
+          SELECT DISTINCT ON (s."unitId") s."unitId", s."dueDate", s."issuedAt", s."amountRial"
+          FROM ${prefix}"Statement" s
+          JOIN ${prefix}"FiscalPeriod" p ON p.id = s."periodId"
+          WHERE p."publishedAt" IS NOT NULL AND s."dueDate" <= ${new Date(now)}
+          ORDER BY s."unitId", s."dueDate" DESC, s.id DESC
+        )
+        SELECT b."unitId", b."dueDate", b."issuedAt", b."amountRial"::text AS "amountRial",
+               SUM(l."debitRial" - l."creditRial")::text AS balance
+        FROM latest b
+        JOIN ${prefix}"JournalLine" l ON l."unitId" = b."unitId" AND l.account = 'receivable'
+        JOIN ${prefix}"JournalEntry" e ON e.id = l."entryId" AND e."createdAt" <= b."dueDate"
+        WHERE b."issuedAt" <= b."dueDate"
+        GROUP BY b."unitId", b."dueDate", b."issuedAt", b."amountRial"
+        ORDER BY b."dueDate" DESC, b."unitId"`,
       this.db.bookingEvent.findMany({where:{createdAt:{gte:since}},select:{createdAt:true,actorId:true,kind:true,status:true,booking:{select:{id:true,unitId:true,buildingId:true,facility:{select:{name:true}}}}}})
     ]);
     const recordedBookings=new Set(bookingSteps.map(x=>x.booking.id));
     const paymentUnits=new Map(payments.map(x=>[x.id,x.unitId]));
-    const deadlines=new Map(bills.map(x=>[x.unitId,x]));
-    const balances=new Map<string,bigint>();
-    for(const l of lines){
-      if(!l.unitId)continue;
-      const bill=deadlines.get(l.unitId);
-      if(!bill||l.entry.createdAt>bill.dueDate)continue;
-      balances.set(l.unitId,(balances.get(l.unitId)??BigInt(0))+BigInt(String(l.debitRial))-BigInt(String(l.creditRial)));
-    }
-    return {now,seen,bills:bills.filter(x=>x.issuedAt<=x.dueDate&&balances.has(x.unitId)).map(x=>({...x,balance:String(balances.get(x.unitId))})),events:[
+    return {now,seen,bills,events:[
       ...bookingSteps.map(x=>({b:x.booking.buildingId,u:x.booking.unitId,a:x.actorId,t:x.createdAt,s:'رزرو '+x.booking.facility.name,bookingState:x.status||x.kind,id:x.booking.id})),
       ...audit.filter(x=>x.targetType!=='Booking'||!recordedBookings.has(x.targetId)).map(x=>({b:x.buildingId,u:x.targetType.toLowerCase()==='unit'?x.targetId:paymentUnits.get(x.targetId),a:x.actorId,t:x.createdAt,s:x.action,id:x.targetId})),
       ...requests.map(x=>({b:x.request.buildingId,u:x.request.unitId,a:x.actorId,t:x.createdAt,s:'درخواست '+x.request.number+' • '+x.kind,id:x.request.id})),
@@ -458,6 +469,16 @@ export class DeviceController {
   constructor(private db:PrismaService){}
   @Get('key')
   key(){return {key:process.env.VAPID_PRIVATE && process.env.VAPID_CONTACT ? process.env.VAPID_PUBLIC : null};}
+  @Post('status')
+  @Header('Cache-Control', 'no-store')
+  async status(@CurrentUser() user: SessionUser, @Body() body: { endpoint: string }) {
+    validateEndpoint(body?.endpoint);
+    const device = await this.db.pushDevice.findFirst({
+      where: { endpoint: body.endpoint, userId: user.id },
+      select: { userId: true },
+    });
+    return { active: !!device };
+  }
   @Post('register')
   async register(@CurrentUser() user:SessionUser,@Body() b:{endpoint:string;remove?:boolean}){
     validateEndpoint(b?.endpoint);

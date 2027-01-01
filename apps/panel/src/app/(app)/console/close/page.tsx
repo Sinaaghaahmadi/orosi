@@ -67,7 +67,7 @@ function Close() {
   return (
     <>
       <TopBar title="بستن ماه" sub={summary?.name} back="/console" />
-      <main className="screen">
+      <main className="screen financeDesk">
         {summary && <strong>{summary.name} · {roles.map(r => ROLE_FA[r]).join('، ')}</strong>}
         {error ? (!months || (summary?.openPeriod && !report)) ? <Retry message={error} retry={() => window.location.reload()} /> : <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Mark, WaxSeal } from '@/components/Emblem';
+import { useDashboardRead } from '@/lib/useDashboardRead';
 import { Retry } from '@/components/Retry';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, Pips, Row, Skeleton, StatusChip } from '@/components/ui';
@@ -17,18 +18,15 @@ import { useSession } from '@/lib/session';
 export default function ConsolePage() {
   const router = useRouter();
   const { buildingId, setBuildingId, roles, isStaff, loading, me, signOut } = useSession();
-  const [tasks,setTasks]=useState<{payments:number;expenses:number;billed:number}|null>(null);
-  useEffect(()=>{
-    if(!buildingId||!isStaff)return;
-    let active=true;
-    api<{payments:number;expenses:number;billed:number}>('/buildings/'+buildingId+'/charges/checklist')
-      .then(x=>{if(active)setTasks(x)}).catch(()=>{if(active)setTasks(null)});
-    return ()=>{active=false};
-  },[buildingId,isStaff]);
+  const base = buildingId && isStaff ? `/buildings/${buildingId}` : null;
+  const tasksRead = useDashboardRead<{payments:number;expenses:number;billed:number}>(base && base + '/charges/checklist');
+  const contractsRead = useDashboardRead<ContractSummary>(base && base + '/contracts/summary');
+  const lightsRead = useDashboardRead<Lights>(base && base + '/lights');
+  const tasks = tasksRead.data;
+  const contracts = contractsRead.data;
+  const lights = lightsRead.data;
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
   const [pending, setPending] = useState<Expense[] | null>(null);
-  const [contracts, setContracts] = useState<ContractSummary | null>(null);
-  const [lights, setLights] = useState<Lights | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,9 +34,6 @@ export default function ConsolePage() {
     let current=true;
     api<BuildingSummary>(`/buildings/${buildingId}`).then(x=>{if(current)setSummary(x)}).catch((e) => {if(current)setError(e.message)});
     api<Expense[]>(`/buildings/${buildingId}/expenses?status=PENDING`).then(x=>{if(current)setPending(x)}).catch((e) => {if(current)setError(e.message)});
-    // reading the summary is also what sends the «ending soon» reminders
-    api<ContractSummary>(`/buildings/${buildingId}/contracts/summary`).then(x=>{if(current)setContracts(x)}).catch(()=>{if(current)setContracts(null)});
-    api<Lights>(`/buildings/${buildingId}/lights`).then(x=>{if(current)setLights(x)}).catch(()=>{if(current)setLights(null)});
     return ()=>{current=false};
   }, [buildingId, isStaff]);
 
@@ -58,7 +53,7 @@ export default function ConsolePage() {
         {buildings.length > 1 ? (
           <div className="field">
             <label htmlFor="bld">ساختمان</label>
-            <select id="bld" value={buildingId ?? ''} onChange={(e) => { setError(null); setLights(null); setContracts(null); setSummary(null); setTasks(null); setPending(null); setBuildingId(e.target.value); }}>
+            <select id="bld" value={buildingId ?? ''} onChange={(e) => { setError(null); setSummary(null); setPending(null); setBuildingId(e.target.value); }}>
               {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </div>
@@ -73,6 +68,9 @@ export default function ConsolePage() {
           <Link className="metric" href="/support">تیکت‌ها و پاسخ‌ها ‹</Link>
         </div>
         {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<FinanceReview key={buildingId} building={buildingId}/>}
+        {tasksRead.failed && <Retry message="دریافت کارهای امروز ممکن نشد." retry={tasksRead.retry} />}
+        {contractsRead.failed && <Retry message="دریافت خلاصه قراردادها ممکن نشد." retry={contractsRead.retry} />}
+        {lightsRead.failed && <Retry message="دریافت چراغ‌های ساختمان ممکن نشد." retry={lightsRead.retry} />}
         {error ? <Retry message={error} retry={() => window.location.reload()} /> : null}
         {tasks&&summary&&<Card className="royal">
           <span className="lbl cardh">{canClose?'میز حسابدار':has('MANAGER')?'امروز در ساختمان':'پیگیری هیئت‌مدیره'}</span>

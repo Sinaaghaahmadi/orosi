@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ParcelRow, VisitChip } from '@/components/Lobby';
+import { Retry } from '@/components/Retry';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
 import { Card, Empty, ErrorNote, Skeleton } from '@/components/ui';
@@ -15,7 +16,8 @@ type View = 'now' | 'packages' | 'notice' | 'log';
 
 /** LB-01 The front desk: who is at the door, what sits on the shelves, what the units asked, and the shift log. */
 export default function LobbyPage() {
-  return <StaffGate roles={['LOBBY', 'STAFF', 'MANAGER', 'BOARD']} title="میز لابی" back="/home"><Desk /></StaffGate>;
+  const { buildingId } = useSession();
+  return <StaffGate roles={['LOBBY', 'STAFF', 'MANAGER', 'BOARD']} title="میز لابی" back="/home"><Desk key={buildingId} /></StaffGate>;
 }
 
 function Desk() {
@@ -28,14 +30,24 @@ function Desk() {
   const [busy, setBusy] = useState(false);
   const canNotice = roles.some((r) => r === 'LOBBY' || r === 'MANAGER' || r === 'BOARD' || r === 'ADMIN');
 
-  const load = useCallback(() => {
-    if (buildingId) api<LobbyDesk>(`/buildings/${buildingId}/lobby/desk`).then(setD).catch((e) => setError(e.message));
+  const [readFailed, setReadFailed] = useState(false);
+  const pendingRead = useRef<AbortController | null>(null);
+  const load = useCallback((poll = false) => {
+    if (!buildingId || (poll && pendingRead.current)) return;
+    pendingRead.current?.abort();
+    const controller = new AbortController();
+    pendingRead.current = controller;
+    const { signal } = controller;
+    api<LobbyDesk>(`/buildings/${buildingId}/lobby/desk`, { signal })
+      .then(data => { if (!signal.aborted) { setD(data); setReadFailed(false); } })
+      .catch(() => { if (!signal.aborted) setReadFailed(true); })
+      .finally(() => { if (pendingRead.current === controller) pendingRead.current = null; });
   }, [buildingId]);
   // the desk waits on answers from units: refresh often while the page is open
   useEffect(() => {
     load();
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 10_000);
-    return () => clearInterval(t);
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(true); }, 10_000);
+    return () => { clearInterval(t); pendingRead.current?.abort(); };
   }, [load]);
 
   const run = (path: string, json: unknown, msg: string, after?: () => void) => {
@@ -57,6 +69,7 @@ function Desk() {
     <>
       <TopBar title="میز لابی" sub={d ? `${dayFa(d.date)} · ${me?.displayName ?? ''}` : undefined} back={crewOnly ? undefined : '/home'} />
       <main className="screen">
+        {readFailed && <Retry message="به‌روزرسانی میز لابی ممکن نشد. اطلاعات ممکن است قدیمی باشد." retry={() => load()} />}
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
         <div className="grid2">

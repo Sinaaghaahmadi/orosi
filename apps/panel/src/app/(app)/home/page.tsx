@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useDashboardRead } from '@/lib/useDashboardRead';
 import { Retry } from '@/components/Retry';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, Empty, Eyebrow, Pips, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
@@ -16,16 +17,14 @@ function Dashboard(){
  const [reports,setReports]=useState(false);
   const { me, loading, buildingId, unit, isStaff, crewOnly, atDesk, signOut } = useSession();
   const router = useRouter();
-  const [account,setAccount]=useState<DuesMine|null>(null);
-  useEffect(()=>{
-    if(!buildingId||!unit)return;
-    let active=true;
-    api<DuesMine>('/buildings/'+buildingId+'/dues/mine').then(d=>{if(active)setAccount(d)}).catch(()=>{if(active)setAccount(null)});
-    return ()=>{active=false};
-  },[buildingId,unit]);
+  const base = buildingId && unit ? `/buildings/${buildingId}` : null;
+  const duesRead = useDashboardRead<DuesMine>(base && base + '/dues/mine');
+  const lobbyRead = useDashboardRead<LobbyMine>(base && base + '/lobby/mine');
+  const pollsRead = useDashboardRead<Poll[]>(base && base + '/polls');
+  const account = duesRead.data;
+  const lobby = lobbyRead.data;
+  const polls = pollsRead.data?.filter(p => p.can.vote) ?? [];
   const balance=account?.units.find(x=>x.id===unit?.id)?.owedRial;
-  const [lobby, setLobby] = useState<LobbyMine | null>(null);
-  const [polls, setPolls] = useState<Poll[]>([]);
   const [summary, setSummary] = useState<BuildingSummary | null>(null);
   const [statements, setStatements] = useState<Statement[] | null>(null);
   const [lattice, setLattice] = useState<LatticeMonth[] | null>(null);
@@ -34,11 +33,6 @@ function Dashboard(){
 
   // the lobby and technicians have no bills here: their app opens on their work
   useEffect(() => { if (!loading && crewOnly) router.replace(atDesk ? '/lobby' : '/console/requests'); }, [loading, crewOnly, atDesk, router]);
-  useEffect(() => {
-    if (buildingId && unit) api<LobbyMine>(`/buildings/${buildingId}/lobby/mine`).then(setLobby).catch(() => {});
-    if (buildingId && unit) api<Poll[]>(`/buildings/${buildingId}/polls`).then((l) => setPolls(l.filter((p) => p.can.vote))).catch(() => {});
-  }, [buildingId, unit]);
-
   useEffect(() => {
     if (!buildingId || crewOnly) return;
     Promise.all([
@@ -62,6 +56,9 @@ function Dashboard(){
     <>
       <TopBar title={summary?.name ?? '…'} sub={unit ? `واحد ${faDigits(unit.number)} · ${me.displayName??""}` : me.displayName ?? undefined} />
       <main className="screen">
+        {duesRead.failed && <Retry message="دریافت مانده واحد ممکن نشد." retry={duesRead.retry} />}
+        {lobbyRead.failed && <Retry message="دریافت وضعیت لابی ممکن نشد." retry={lobbyRead.retry} />}
+        {pollsRead.failed && <Retry message="دریافت نظرسنجی‌ها ممکن نشد." retry={pollsRead.retry} />}
         {error ? <Retry message={error} retry={() => window.location.reload()} /> : null}
 
         {unit&&<Card className="royal">

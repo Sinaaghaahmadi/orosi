@@ -6,7 +6,7 @@ import type { Request,Response } from 'express';
 import type { ExecutionContext } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../common/audit.service.js';
-import { LoginController,PlatformController,PlatformGuard } from './platform.controller.js';
+import { DeviceController,LoginController,PlatformController,PlatformGuard } from './platform.controller.js';
 import { SmsService } from './sms.service.js';
 
 afterEach(()=>vi.unstubAllEnvs());
@@ -76,6 +76,24 @@ describe('Platform isolation',()=>{
       expect(detail.plan?.state).toBe('paused');
       expect(detail.events.filter(e=>e.title==='platform.plan')).toHaveLength(2);
       expect(detail.events.filter(e=>e.title==='platform.unit')).toHaveLength(1);
+      const dueDate=new Date(Date.now()-86400000);
+      const issuedAt=new Date(+dueDate-86400000);
+      const period=await db.fiscalPeriod.create({data:{buildingId:b.id,year:1403,month:1,publishedAt:issuedAt}});
+      await db.statement.create({data:{buildingId:b.id,periodId:period.id,unitId:u.id,amountRial:100,dueDate,issuedAt,lines:[],hash:user}});
+      for (const seq of [1,2]) {
+        await db.journalEntry.create({data:{
+          buildingId:b.id,periodId:period.id,seq,kind:'CHARGE',memo:'test',hash:user+seq,
+          createdAt:new Date(+dueDate+(seq===1?0:1000)),
+          lines:{create:[
+            {fund:'OPERATING',account:'receivable',unitId:u.id,debitRial:100},
+            {fund:'OPERATING',account:'charges',creditRial:100},
+          ]},
+        }});
+      }
+      expect((await desk.overview()).billState[u.id]).toBe('OVERDUE');
+      const unitBills=(await desk.pulse()).bills.filter(bill=>bill.unitId===u.id);
+      expect(unitBills).toHaveLength(1);
+      expect(unitBills[0]).toMatchObject({balance:'100',amountRial:'100'});
       vi.stubEnv('PLATFORM_USER','rotated');
       await expect(guard.canActivate(ctx)).rejects.toMatchObject({status:401});
       vi.stubEnv('PLATFORM_USER',user);
@@ -95,4 +113,15 @@ describe('Platform isolation',()=>{
       await expect(guard.canActivate(ctx)).rejects.toMatchObject({status:401});
     }finally{await db.$disconnect()}
   });
+});
+
+it('checks push status for the signed-in user and their exact device without changing subscriptions', async () => {
+  const findFirst = vi.fn().mockResolvedValueOnce({ userId: 'resident' }).mockResolvedValueOnce(null);
+  const devices = new DeviceController({ pushDevice: { findFirst } } as unknown as PrismaService);
+  const user = { id: 'resident', phone: '', displayName: null, locale: 'fa' };
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/test';
+  await expect(devices.status(user, { endpoint })).resolves.toEqual({ active: true });
+  await expect(devices.status({ ...user, id: 'other' }, { endpoint })).resolves.toEqual({ active: false });
+  expect(findFirst).toHaveBeenLastCalledWith({ where: { endpoint, userId: 'other' }, select: { userId: true } });
+  await expect(devices.status(user, { endpoint: '' })).rejects.toMatchObject({ status: 400 });
 });

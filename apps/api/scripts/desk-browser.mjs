@@ -183,7 +183,19 @@ try{
    page.setDefaultTimeout(12000);
    await page.setViewportSize({width:390,height:844});
    const go=path=>page.goto('http://localhost:3002/app/'+path);
+   async function retrySection(view, suffix, message) {
+     const pattern='**/buildings/*/'+suffix;
+     await page.route(pattern, route=>route.fulfill({status:503,json:{message:'test'}}),{times:1});
+     await go(view);
+     const alert=page.getByRole('alert').filter({hasText:message});
+     await alert.waitFor();
+     const response=page.waitForResponse(r=>r.url().endsWith('/'+suffix)&&r.ok());
+     await alert.locator('..').getByRole('button',{name:'تلاش دوباره'}).click();
+     await response;
+     await alert.waitFor({state:'hidden'});
+   }
    if(role==='TENANT'){
+     await retrySection('home','polls','دریافت نظرسنجی‌ها');
      await go('requests/new');
      const title=page.getByPlaceholder('مثلاً: شیر آب آشپزخانه چکه می‌کند');
      await title.fill('آزمون متن پیش‌نویس');
@@ -196,6 +208,7 @@ try{
      await page.getByText('پاک کردن متن',{exact:true}).click();
      assert.equal(await title.inputValue(),'');
    } else if(role==='ACCOUNTANT'){
+     await retrySection('console','charges/checklist','دریافت کارهای امروز');
      await go('console/payments');
      await go('console/close');
      await page.getByText('کنترل پیش از بستن · کل ساختمان',{exact:true}).waitFor();
