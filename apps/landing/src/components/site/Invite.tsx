@@ -16,7 +16,7 @@ export function Invite({ c, locale }: { c: SiteCopy['invite']; locale: string })
         </div>
         <div>
           <a className="btn gold" href={english ? '/en#register' : '/#register'}>
-            {english ? 'Register your building' : 'ثبت رایگان ساختمان'}
+            {english ? 'Request setup' : 'درخواست راه‌اندازی رایگان'}
           </a>
         </div>
       </div>

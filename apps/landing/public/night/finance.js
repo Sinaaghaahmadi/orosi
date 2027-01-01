@@ -1,7 +1,15 @@
 function connectLead(){
   const form=document.querySelector('main form')
+  const privacy=document.createElement('details')
+  privacy.className='guide'
+  privacy.innerHTML='<summary>'+t('حریم خصوصی','Privacy')+'</summary><p>'+t(
+    'نام ساختمان، محله، تعداد واحدها و شماره همراه برای پیگیری در اختیار تیم اُرُسی قرار می‌گیرد. در صورت تأیید پیامکی، شماره به سرویس پیامک ارسال می‌شود. کد را به کسی ندهید.',
+    'Orosi staff receive your building name, area, unit count and phone for follow-up. For SMS verification the provider receives your number. Never share your code.'
+  )+'</p>'
+  form.querySelector('small a').remove()
+  form.querySelector('small').after(privacy)
   const [name,count,area,phone,agree]=form.querySelectorAll('input')
-  name.maxLength=90;area.maxLength=80;count.max=10000
+  name.maxLength=90;area.maxLength=80;count.max=orosiPricing.units.max
   phone.autocomplete='tel';phone.removeAttribute('pattern')
   const submit=form.querySelector('button:not([type=button])')
   // Public Vercel previews must never forward visitor information to shared APIs.
@@ -37,18 +45,33 @@ function connectLead(){
     submit.textContent=t('دریافت کد تأیید','Send verification code')
   }
   reset()
-  submit.disabled=true
-  fetch('/api/leads/options',{cache:'no-store',signal:AbortSignal.timeout(6000)})
-    .then(r=>r.ok?r.json():null).then(data=>{
-      if(data?.sms!==false)return
-      callback=true
-      submit.textContent=t('ثبت درخواست تماس','Request a call')
-      form.querySelector('small').prepend(t('شماره شما در تماس تیم اُرُسی بررسی می‌شود. حساب کاربری ایجاد نمی‌شود. ','Our team will verify your number by phone. No account is created. '))
-    }).catch(()=>{}).finally(()=>{submit.disabled=false})
+  let ready=false
+  async function loadOptions(){
+    submit.disabled=true
+    msg.textContent=t('در حال بررسی روش پیگیری…','Checking available contact options…')
+    try{
+      const response=await fetch('/api/leads/options',{cache:'no-store',signal:AbortSignal.timeout(6000)})
+      const data=response.ok?await response.json():null
+      if(typeof data?.sms!=='boolean')throw Error()
+      ready=true
+      callback=!data.sms
+      msg.textContent=''
+      submit.textContent=callback?t('ثبت درخواست تماس','Request a call'):t('دریافت کد تأیید','Send verification code')
+      form.querySelector('small').textContent=callback?t('برای هماهنگی با شما تماس می‌گیریم. حساب کاربری ایجاد نمی‌شود.','We will call you for setup. No account is created.'):t('پس از تأیید پیامکی، کد پیگیری دریافت می‌کنید و برای راه‌اندازی با شما تماس می‌گیریم.','Verify by SMS for a tracking code and a setup call.')
+    }catch{
+      msg.textContent=t('روش پیگیری مشخص نشد. اتصال را بررسی کنید.','Unable to load contact options. Check your connection.')
+      submit.textContent=t('تلاش دوباره','Retry')
+    }finally{
+      submit.disabled=false
+      submit.type=ready?'submit':'button'
+    }
+  }
+  submit.onclick=event=>{if(!ready){event.preventDefault();loadOptions()}}
+  loadOptions()
   edit.onclick=()=>{reset();phone.focus()}
   form.onsubmit=async event=>{
     event.preventDefault()
-    if(submit.disabled)return
+    if(submit.disabled||!ready)return
     const mobile=digits(phone.value)
     if(!/^(?:0|\+98|0098)?9\d{9}$/.test(mobile)){
       msg.textContent=t('شماره همراه را مانند ۰۹۱۲۱۲۳۴۵۶۷ وارد کنید.','Enter a valid Iranian mobile number.');return
@@ -116,16 +139,16 @@ function financeDemo(root){
     <button id="restart">${monthlyIcon("reset")}${t('از ابتدا','Reset')}</button></div>
     <div class="roles"></div><div class="figures" aria-live="polite"></div>
     <div class="demoLine"><div class="progress"><div></div></div><strong></strong></div>
-    <div class="action"></div><div class="demoLinks"><a href="#report">${monthlyIcon('report')}${t('گزارش ماهانه','Monthly report')}</a><a href="#price">${monthlyIcon('tag')}${t('تعرفه‌ها','Pricing')}</a><a href="#lobby">${monthlyIcon('home')}${t('تور ساختمان','Building tour')}</a></div>`
+    <div class="action"></div><div class="demoLinks"><a href="#report">${monthlyIcon('report')}${t('نمونه گزارش ساختمان دیگر','Another building’s sample report')}</a><a href="#price">${monthlyIcon('tag')}${t('تعرفه‌ها','Pricing')}</a><a href="#lobby">${monthlyIcon('home')}${t('تور ساختمان','Building tour')}</a></div>`
   const q=s=>root.querySelector(s)
   let role=0,stage=0,amount=0
   function draw(){
     const resident=role>=2
     const paid=resident?1500000:112000000
     const bill=resident?2000000:128000000
-    const spent=86000000+(stage===2?amount:0)
+    const spent=86000000+(stage===3?amount:0)
     const tiles=[[t('شارژ ماه','Billed'),bill],[t('پرداخت‌شده','Paid'),paid],[t('مانده بدهی','Outstanding'),bill-paid]]
-    if(!resident)tiles.push([t('هزینه تأییدشده','Expenses'),spent],[t('خالص جریان نقدی','Net cash flow'),paid-spent])
+    if(!resident)tiles.push([t('هزینه پرداخت‌شده','Paid expenses'),spent],[t('خالص جریان نقدی','Net cash flow'),paid-spent])
     q('.figures').innerHTML=tiles.map(([label,value],i)=>'<div><span>'+monthlyIcon(['bill','paid','due','cost','net'][i])+label+'</span>'+'<b>'+fa(value)+'</b>'+t('تومان','tomans')+'</div>').join('')
     q('.progress div').style.width=paid/bill*100+'%'
     q('.demoLine strong').textContent=fa(paid/bill*100)+t('٪ وصول شده','% collected')
@@ -151,8 +174,12 @@ function financeDemo(root){
       say.textContent=fa(amount)+t(' تومان در انتظار تأیید مدیر است. موجودی تغییری نکرده است.',' tomans pending manager approval. Balance unchanged.')
       b.textContent=role?t('مشاهده از دید مدیر','View as manager'):t('تأیید هزینه نمونه','Approve sample expense')
       b.onclick=()=>{if(role)q('.roles button').click();else{stage=2;draw()}}
+    }else if(stage===2){
+      say.textContent=t('هزینه تأیید شد. تا پرداخت، جریان نقدی تغییر نمی‌کند.','Approved. Cash flow stays unchanged until payment.')
+      b.textContent=t('ثبت پرداخت نمونه','Record sample payment')
+      b.onclick=()=>{stage=3;draw()}
     }else{
-      say.textContent=t('هزینه تأیید شد. خالص جریان نقدی به همین مبلغ کاهش یافت.','Expense approved. Net cash flow decreased by the same amount.')
+      say.textContent=t('هزینه پرداخت شد و جریان نقدی کاهش یافت.','Payment recorded. Net cash flow decreased.')
       b.textContent=t('چاپ گزارش نمونه','Print sample report');b.onclick=()=>window.print()
     }
     a.append(b)
@@ -172,14 +199,14 @@ function guidePage(){
     ['چگونه شروع کنیم؟','نام ساختمان، تعداد واحدها و شماره همراه را وارد کنید. در صورت دریافت کد پیگیری، آن را نگه دارید. تیم راه‌اندازی برای بررسی نیازها، ورود واحدها و تعیین نقش‌ها با شما تماس می‌گیرد.'],
     ['چه کسی اطلاعات مالی را می‌بیند؟','گزارش مشترک ساختمان از صورت‌حساب خصوصی واحد جداست. پیش از دعوت ساکنان، نقش و واحد هر شخص را بررسی کنید.'],
     ['تقسیم هزینه چگونه است؟','محاسبه شارژ محصول بر پایه متراژ است. روش‌های مساوی و نفری در ماشین‌حساب سایت برای مقایسه‌اند.'],
-    ['ثبت درخواست چه تعهدی دارد؟','ثبت درخواست رایگان است و پرداختی انجام نمی‌شود. زمان پایان دوره آزمایشی، پلن و شرایط تمدید را هنگام راه‌اندازی تأیید کنید.'],
+    ['ثبت درخواست چه تعهدی دارد؟','ثبت درخواست رایگان است و پرداختی انجام نمی‌شود. دو ماه نخست رایگان است. تاریخ شروع و شرایط تمدید را هنگام راه‌اندازی تأیید کنید.'],
     ['اطلاعات درخواست کجا می‌رود؟','نام ساختمان، تعداد واحد، محله و شماره همراه برای پیگیری به مدیریت کل اُرُسی می‌رسد. شماره برای ارسال کد به سرویس پیامک فرستاده می‌شود. کد را در اختیار دیگران نگذارید.'],
     ['برای بررسی مدیریت مالی از کجا شروع کنم؟','هزینه‌ها را با رسید تطبیق دهید، سقف تأیید هیئت‌مدیره را مشخص کنید و پیش از بستن ماه، مانده هر سه صندوق را بررسی کنید.']
   ],[
     ['Getting started','Submit your building details and verify your phone. Keep the tracking ID for your setup call.'],
     ['Privacy','Unit statements are separate from shared reports. Check roles before sending invitations.'],
     ['Charges','Billing uses floor area. Equal and per-person splits are illustrative.'],
-    ['Trial','Requesting setup is free. Confirm trial duration and renewal terms during setup.'],
+    ['Trial','Requesting setup is free. The first two months are free. Confirm the start date and renewal terms during setup.'],
     ['Contact data','Platform staff receive your verified contact and building information for follow-up. The SMS provider receives your number. Never share your code.']
   ])
   const guide=en?'':'<a href="/finance-guide.html">راهنمای مالی و گزارش نمونه ←</a>'
@@ -198,7 +225,7 @@ function extras(k){
   }
   if(Object.hasOwn(plans,k)){
     const picker=document.createElement('div');picker.className='roles'
-    const input=document.querySelector('#count');input.max=10000
+    const input=document.querySelector('#count');input.max=orosiPricing.units.max
     input.after(picker)
     for(const n of [8,16,24,32,64,100]){
       const b=document.createElement('button');b.textContent=fa(n)
@@ -224,6 +251,9 @@ function extras(k){
     const calc=input.oninput
     input.oninput=()=>{
       calc()
+      document.querySelector('#annualTotal').textContent=input.validity.valid&&input.value?
+        t('پیش‌پرداخت سالانه با ','Annual total with ')+fa(annual.off)+t('٪ تخفیف · ','% off · ')+fa(plans[k][1]*units*annual.months)+t(' تومان',' tomans'):''
+
       table.innerHTML=input.validity.valid&&input.value?Object.entries(plans).map(([key,[name,rate]])=>'<a href="#'+key+'">'+name+' · '+fa(rate*units)+t(' تومان در ماه',' tomans/month')+'</a>').join(''):''
     }
     input.oninput()

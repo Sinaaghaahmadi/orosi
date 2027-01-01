@@ -22,7 +22,7 @@
   "hero": {
    "h": "A building worthy of you, accounts worthy of the building",
    "lead": "Orosi runs the funds, the spending and the daily life of luxury towers in one place. Every rial is in plain sight: for the manager, the board, the resident, and the owner thousands of kilometres away.",
-   "cta": "Register your building free",
+   "cta": "Request free setup",
    "how": "See how it works",
    "aria": "An orosi window of coloured glass whose sash rises as you scroll",
    "hint": "Scroll",
@@ -345,7 +345,7 @@
    "perUnit": "{n} tomans per unit a month",
    "upfront": "{n} tomans paid at once for {m} months",
    "soon": "Soon",
-   "cta": "Register your building free",
+   "cta": "Request free setup",
    "plans": [
     {
      "name": "Panjereh",
@@ -457,7 +457,7 @@
    ]
   },
   "invite": {
-   "kicker": "Register your building",
+   "kicker": "Request setup",
    "h": "Orosi is not for every building",
    "lead": "We take on only a few new buildings each month, so each one is set up with care.",
    "steps": [
@@ -474,7 +474,7 @@
      ""
     ]
    ],
-   "formH": "Register your building free",
+   "formH": "Request free setup",
    "name": "Building name",
    "units": "Number of units",
    "area": "Neighbourhood",
