@@ -27,7 +27,7 @@ export default function StatementsPage() {
         </Link> : null}
         <div className="list card">
           {rows === null ? <Skeleton h={56} n={4} /> : rows.length === 0 ? <Empty text="هنوز صورت‌حسابی منتشر نشده است." /> : rows.map((s) => (
-            <Row key={s.id} lead={<MonthPane month={s.period.month} />} onClick={() => router.push(`/statements/${s.id}`)} title={`${s.period.label} · واحد ${faDigits(s.unit.number)}`} sub={`مهلت ${jalaliDate(s.dueDate)}`} trailing={<><Amount rial={s.amountRial} size="table" /><StatusChip status={s.status} /></>} />
+            <Row key={s.id} lead={<MonthPane month={s.period.month} />} onClick={() => router.push(`/statements/${s.id}`)} title={`${s.period.label} · واحد ${faDigits(s.unit.number)}`} sub={`${s.building.name} · مهلت ${jalaliDate(s.dueDate)}`} trailing={<><span className="lbl">مبلغ اولیه</span><Amount rial={s.amountRial} size="table" /><StatusChip status={s.status} /></>} />
           ))}
         </div>
       </main>

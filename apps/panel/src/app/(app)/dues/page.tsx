@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Amount, Card, ErrorNote, Eyebrow, Skeleton } from '@/components/ui';
-import { api, apiUrl, type ClearanceView, type DuesMine } from '@/lib/api';
+import { api, apiUrl, type ClearanceView, type DuesMine, type Statement } from '@/lib/api';
 import { faDigits, jalaliDate, toman } from '@/lib/format';
 import { tomanToRial } from '@/lib/input';
 import { tehranDay } from '@/lib/lobby';
@@ -24,16 +24,51 @@ export default function DuesPage() {
 }
 
 import {UnitHistory,type HistoryData} from '@/components/UnitHistory';
-function Dues(){const {buildingId}=useSession();return <AccountPage key={buildingId}/>}
-function AccountPage() {
-  const { buildingId, roles, unit:activeUnit } = useSession();
-  const raw = useSearchParams().get('amount');
-  const prefill=raw&&/^\d{1,22}$/.test(raw)?raw:null;
+function Dues() {
+  const id = useSearchParams().get('statement');
+  const { buildingId, unit, me } = useSession();
+  const key = JSON.stringify([me?.id, buildingId, unit?.id, id]);
+  return id === null ? <AccountPage key={key} /> : <StatementAccount key={key} id={id} />;
+}
+
+function StatementAccount({ id }: { id: string }) {
+  const { buildingId, setBuildingId, me, loading } = useSession();
+  const [statement, setStatement] = useState<Statement | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    if (id) api<Statement>(`/statements/${encodeURIComponent(id)}`)
+      .then(s => { if (active) setStatement(s); })
+      .catch(e => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [id]);
+
+  const back = <Link className="btn sec" href="/statements">بازگشت به صورت‌حساب‌ها</Link>;
+  if (!id || error) return <main className="screen"><ErrorNote message={error || 'شناسهٔ صورت‌حساب معتبر نیست.'} />{back}</main>;
+  if (loading || !statement) return <main className="screen"><Skeleton h={160} /></main>;
+  const { building, unit, outstandingRial } = statement;
+  const resident = me?.memberships.some(m => m.building.id === building.id &&
+    m.unit?.id === unit.id && ['OWNER', 'TENANT', 'PROXY'].includes(m.role));
+  if (!resident || statement.id !== id || !outstandingRial || outstandingRial === '0') {
+    return <main className="screen"><ErrorNote message="گزارش از این مسیر فقط برای ساکن همان واحد و صورت‌حساب دارای مانده فعال است." />{back}</main>;
+  }
+  if (buildingId !== building.id) return <main className="screen">
+    <Card><p>این صورت‌حساب متعلق به {building.name}، واحد {faDigits(unit.number)} است.</p>
+      <button type="button" className="btn" onClick={() => setBuildingId(building.id)}>تغییر ساختمان به {building.name}</button>
+      {back}
+    </Card>
+  </main>;
+  return <AccountPage statement={statement} />;
+}
+
+function AccountPage({ statement }: { statement?: Statement }) {
+  const { buildingId, roles, unit:activeUnit, me } = useSession();
+  const buildingName = me?.memberships.find(m => m.building.id === buildingId)?.building.name;
   const [data, setData] = useState<DuesMine | null>(null);
   const [review, setReview]=useState(false);
   const [unitPick, setUnitPick] = useState('');
-  const [open, setOpen] = useState(!!prefill);
-  const [amount, setAmount] = useState(prefill ? (BigInt(prefill) / 10n).toString() : '');
+  const [open, setOpen] = useState(!!statement);
+  const [amount, setAmount] = useState('');
   const [ref, setRef] = useState('');
   const [day, setDay] = useState(0);
   const [receipt, setReceipt] = useState<{ mime: string; dataBase64: string; preview: string } | null>(null);
@@ -50,14 +85,14 @@ function AccountPage() {
     if (buildingId) api<DuesMine>(`/buildings/${buildingId}/dues/mine`).then(setData).catch((e) => setError(e.message));
   }, [buildingId, tick]);
 
-  const unit = data?.units.find((u) => u.id === (unitPick||activeUnit?.id)) ?? data?.units[0];
+  const unit = statement ? data?.units.find(u => u.id === statement.unit.id) : data?.units.find((u) => u.id === (unitPick||activeUnit?.id)) ?? data?.units[0];
   const owed = unit ? BigInt(unit.owedRial) : 0n;
   const amountRial = tomanToRial(amount);
   const report = () => {
     if (!unit || !amountRial || busy || ref.trim().length<4) return;
     if(!review){setReview(true);return;}
     setBusy(true); setError(null); setOk(null);
-    api(`/buildings/${buildingId}/dues/report`, { json: { unitId: unit.id, amountRial, bankReference: ref.trim(), paidOn: new Date(`${tehranDay(-day)}T12:00:00+03:30`).toISOString(), ...(receipt ? { receipt: { mime: receipt.mime, dataBase64: receipt.dataBase64 } } : {}) } })
+    api(`/buildings/${buildingId}/dues/report`, { json: { ...(statement ? { statementId: statement.id, expectedOutstandingRial: statement.outstandingRial } : {}), unitId: unit.id, amountRial, bankReference: ref.trim(), paidOn: new Date(`${tehranDay(-day)}T12:00:00+03:30`).toISOString(), ...(receipt ? { receipt: { mime: receipt.mime, dataBase64: receipt.dataBase64 } } : {}) } })
       .then(() => { setOk('گزارش واریز ثبت شد. حسابدار با صورت‌حساب بانک تطبیق می‌دهد و نتیجه را در اعلان‌ها می‌بینید.'); setReview(false); setOpen(false); setAmount(''); setRef(''); setReceipt(null); load(); })
       .catch((e) => setError(e.message))
       .finally(() => setBusy(false));
@@ -71,6 +106,7 @@ function AccountPage() {
       .finally(() => setBusy(false));
   };
 
+  if (statement && data && !unit) return <main className="screen"><ErrorNote message="واحد صورت‌حساب در دسترس نیست." /><Link href="/statements">صورت‌حساب‌ها</Link></main>;
   if (data && !data.units.length) return <><TopBar title="حساب واحد" back="/home" /><main className="screen"><Card><p style={{ margin: 0 }}>این بخش برای ساکنان واحدهاست.</p></Card></main></>;
   const last = cert ?? data?.clearances.find((c) => c.valid && c.unit === unit?.number) ?? null;
 
@@ -80,7 +116,7 @@ function AccountPage() {
       <main className="screen">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
-        {data && data.units.length > 1 ? <div className="filters" role="group" aria-label="واحد">{data.units.map((u) => <button key={u.id} type="button" aria-pressed={u.id === unit?.id} disabled={busy} onClick={() => {if(u.id!==unit?.id){setReview(false);setDay(0);setUnitPick(u.id);setAmount('');setRef('');setReceipt(null);setCert(null);setOpen(false);setOk(null);setError(null);}}}>واحد {faDigits(u.number)}</button>)}</div> : null}
+        {!statement && data && data.units.length > 1 ? <div className="filters" role="group" aria-label="واحد">{data.units.map((u) => <button key={u.id} type="button" aria-pressed={u.id === unit?.id} disabled={busy} onClick={() => {if(u.id!==unit?.id){setReview(false);setDay(0);setUnitPick(u.id);setAmount('');setRef('');setReceipt(null);setCert(null);setOpen(false);setOk(null);setError(null);}}}>واحد {faDigits(u.number)}</button>)}</div> : null}
 
         {!data || !unit ? <Skeleton h={160} /> : (
           <Card className="royal">
@@ -95,14 +131,16 @@ function AccountPage() {
         {open && unit ? (
           <Card className="sheet">
             <form className="form" onSubmit={(e) => { e.preventDefault(); report(); }}>
-              <span className="lbl cardh">{review?'بازبینی واریز':'گزارش واریز'} · واحد {faDigits(unit.number)}</span>
+              <span className="lbl cardh">{review?'بازبینی واریز':'گزارش واریز'} · {buildingName} · واحد {faDigits(unit.number)}</span>
+              {statement && <p>صورت‌حساب {statement.period.label} · مانده {toman(statement.outstandingRial!)} تومان</p>}
+              <p className="lbl">مبلغ واقعی رسید را وارد کنید. پس از تأیید حسابدار، واریز ابتدا بدهی‌های قدیمی‌تر واحد را پوشش می‌دهد.</p>
               {review&&amountRial?<div className="card">
                 <strong>{toman(amountRial)} تومان</strong>
                 <p>کد پیگیری <bdi>{ref}</bdi></p>
                 <p>روز واریز {jalaliDate(new Date(tehranDay(-day)+'T12:00:00+03:30').toISOString())}</p>
                 <button type="button" className="btn sec" disabled={busy} onClick={()=>setReview(false)}>اصلاح اطلاعات</button>
               </div>:<>
-              <div className="field num"><label htmlFor="amt">مبلغ (تومان)</label><input id="amt" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />{amountRial ? <span className="hint">{toman(amountRial)} تومان</span> : amount ? <span className="hint" style={{ color: 'var(--crit)' }}>فقط رقم، به تومان</span> : null}</div>
+              <div className="field num"><label htmlFor="amt">مبلغ روی رسید (تومان)</label><input id="amt" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />{amountRial ? <span className="hint">{toman(amountRial)} تومان</span> : amount ? <span className="hint" style={{ color: 'var(--crit)' }}>فقط رقم، به تومان</span> : null}</div>
               <div className="field ltr"><label htmlFor="ref">شمارهٔ پیگیری یا ارجاع بانک</label><input id="ref" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={40} dir="ltr" /></div>
               <div className="field"><span>روز واریز</span>
                 <div className="filters" role="group" aria-label="روز">{[0, 1, 2, 3].map((d) => <button key={d} type="button" aria-pressed={day === d} onClick={() => setDay(d)}>{d === 0 ? 'امروز' : d === 1 ? 'دیروز' : `${faDigits(d)} روز پیش`}</button>)}</div>
