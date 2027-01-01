@@ -11,6 +11,8 @@ RUN pnpm install --frozen-lockfile --filter panel...
 
 FROM deps AS build
 ARG NEXT_PUBLIC_API_URL=/api
+ARG NEXT_PUBLIC_FINANCE_V2=false
+ENV NEXT_PUBLIC_FINANCE_V2=$NEXT_PUBLIC_FINANCE_V2
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1
 COPY apps/panel apps/panel
 COPY packages packages

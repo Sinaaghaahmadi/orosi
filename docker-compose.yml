@@ -79,6 +79,7 @@ services:
       NODE_ENV: production
       <<: *api-env
       API_PORT: 3001
+      FINANCE_V2: "${FINANCE_V2:-false}"
       DATABASE_URL: postgresql://${POSTGRES_USER:-orosi}:${POSTGRES_PASSWORD:?Set production database password}@db:5432/${POSTGRES_DB:-orosi}?schema=public
     depends_on:
       migrate:
@@ -109,6 +110,7 @@ services:
       dockerfile: apps/panel/Dockerfile
       args:
         NEXT_PUBLIC_API_URL: /api
+        NEXT_PUBLIC_FINANCE_V2: "${FINANCE_V2:-false}"
     restart: unless-stopped
     environment:
       NODE_ENV: production

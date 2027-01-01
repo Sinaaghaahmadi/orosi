@@ -46,9 +46,9 @@ try{
     for(const debt of detail.debts)assert.equal(reconstructed.get(debt.unit!),BigInt(debt.amount));
     const u=building.units[0];
     const payload={buildingId:building.id,id:u.id,number:u.number,block:u.block,floor:u.floor,areaM2:String(u.areaM2),version:JSON.stringify([u.number,u.floor,u.block,String(u.areaM2)])};
-    await assert.rejects(desk.updateUnit({...payload,areaM2:'0'}),{status:400});
-    await assert.rejects(desk.updateUnit({...payload,version:'stale'}),{status:409});
-    await assert.rejects(desk.updateUnit({...payload,buildingId:'not-this-building'}),{status:409});
+    await assert.rejects(desk.updateUnit(req,{...payload,areaM2:'0'}),{status:400});
+    await assert.rejects(desk.updateUnit(req,{...payload,version:'stale'}),{status:409});
+    await assert.rejects(desk.updateUnit(req,{...payload,buildingId:'not-this-building'}),{status:409});
     console.log('QA building',ids.size,'units',detail.events.length,'events',detail.statements.length,'statements',detail.debts.length,'balances');
   }
   if(!configured)await desk.logout(req,res);
