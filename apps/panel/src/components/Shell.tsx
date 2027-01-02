@@ -132,9 +132,14 @@ async function deviceState(): Promise<DeviceState> {
   const sw = await navigator.serviceWorker.getRegistration('/app/');
   if (!sw?.active) return 'unavailable';
   const sub = await sw.pushManager.getSubscription();
-  if (!sub || Notification.permission !== 'granted') return 'inactive';
+  if (!sub || Notification.permission !== 'granted') {
+    const { key } = await api<{ key: string | null }>('/devices/key');
+    return key ? 'inactive' : 'unavailable';
+  }
   const result = await api<{ active: boolean }>('/devices/status', { json: { endpoint: sub.endpoint } });
-  return result.active ? 'active' : 'inactive';
+  if (result.active) return 'active';
+  const { key } = await api<{ key: string | null }>('/devices/key');
+  return key ? 'inactive' : 'unavailable';
 }
 
 function DeviceSettings() {

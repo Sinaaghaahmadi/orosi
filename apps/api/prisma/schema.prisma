@@ -1392,6 +1392,7 @@ model DispatchLog {
 }
 
 model SiteLead {
+  plan String?
   verified Boolean @default(false)
   id String @id
   phone String

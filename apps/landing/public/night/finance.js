@@ -1,3 +1,4 @@
+let requestedPlan=""
 function connectLead(){
   const form=document.querySelector('main form')
   const privacy=document.createElement('details')
@@ -31,6 +32,36 @@ function connectLead(){
   }
   const msg=document.createElement('p')
   msg.setAttribute('role','status')
+  const receiptKey='orosi.setup.language'
+  function showReceipt(data){
+    form.replaceChildren(msg)
+    msg.textContent=data.received?
+      t('درخواست تماس دریافت شد. درخواست‌های تکراری فقط یک بار پیگیری می‌شوند. شماره در تماس تیم اُرُسی بررسی می‌شود.','Request received. Duplicate requests are handled once. Our team will verify your phone on the call.'):
+      (data.duplicate?t('درخواست باز دارید. ','Already received. '):t('درخواست ثبت شد. ','Request received. '))+t('کد پیگیری ','Tracking ID ')+data.tracking+t(' · تیم اُرُسی برای هماهنگی راه‌اندازی تماس می‌گیرد.',' · Our team will contact you for setup.')
+    // Carry only the confirmation across a language switch, never form fields or OTPs.
+    language.addEventListener('click',()=>{
+      if(form.isConnected)try{
+        sessionStorage.setItem(receiptKey,JSON.stringify({data,expires:Date.now()+30000}))
+      }catch{}
+    },{capture:true,once:true})
+  }
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(receiptKey))
+    sessionStorage.removeItem(receiptKey)
+    if(saved?.expires>Date.now() && (saved.data?.received || saved.data?.tracking)){
+      showReceipt(saved.data)
+      return
+    }
+  }catch{}
+  const preference=document.createElement('label')
+  preference.textContent=t('طرح مورد علاقه (اختیاری)','Preferred plan (optional)')
+  const plan=document.createElement('select')
+  plan.add(new Option(t('انتخاب هنگام تماس','Decide during the call'),''))
+  for(const [key,[title]] of Object.entries(plans))plan.add(new Option(title,key))
+  plan.value=requestedPlan
+  plan.style.cssText='display:block;width:100%;font:inherit;color:inherit;background:#102234;border:1px solid currentColor;border-radius:12px;padding:10px'
+  preference.append(plan)
+  agree.closest('label').before(preference)
   const digits=s=>s.replace(/[۰-۹٠-٩]/g,x=>String(x.charCodeAt(0)%16)).replace(/[ -]/g,'')
   const label=document.createElement('label')
   label.innerHTML=t('کد پیامکی شش‌رقمی','Six-digit SMS code')+'<input inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr">'
@@ -77,6 +108,7 @@ function connectLead(){
       msg.textContent=t('شماره همراه را مانند ۰۹۱۲۱۲۳۴۵۶۷ وارد کنید.','Enter a valid Iranian mobile number.');return
     }
     const payload={phone:mobile,consent:agree.checked}
+    if((callback||challenge)&&plan.value)payload.plan=plan.value
     if(callback)Object.assign(payload,{name:name.value.trim(),area:area.value.trim(),units:Number(count.value)})
     if(challenge)Object.assign(payload,{challenge,name:name.value.trim(),area:area.value.trim(),units:Number(count.value),code:digits(code.value)})
     submit.disabled=edit.disabled=true
@@ -89,8 +121,7 @@ function connectLead(){
       }
       const data=await res.json()
       if(callback&&data.received){
-        form.replaceChildren(msg)
-        msg.textContent=t('درخواست تماس دریافت شد. درخواست‌های تکراری فقط یک بار پیگیری می‌شوند. شماره در تماس تیم اُرُسی بررسی می‌شود.','Request received. Duplicate requests are handled once. Our team will verify your phone on the call.')
+        showReceipt({received:true})
         return
       }
       if(!challenge&&data.challenge){
@@ -100,8 +131,7 @@ function connectLead(){
         code.focus();return
       }
       if(!data.tracking)throw Error()
-      form.replaceChildren(msg)
-      msg.textContent=(data.duplicate?t('درخواست باز دارید. ','Already received. '):t('درخواست ثبت شد. ','Request received. '))+t('کد پیگیری ','Tracking ID ')+data.tracking+t(' · تیم اُرُسی برای هماهنگی راه‌اندازی تماس می‌گیرد.',' · Our team will contact you for setup.')
+      showReceipt({tracking:data.tracking,duplicate:!!data.duplicate})
     }catch{msg.textContent=t('پاسخ دریافت نشد. دوباره تلاش کنید.','No confirmation received. Retry.')}
     finally{submit.disabled=edit.disabled=false}
   }
@@ -215,6 +245,7 @@ function guidePage(){
 
 function extras(k){
   if(k==='register')connectLead()
+  requestedPlan=Object.hasOwn(plans,k)?k:''
   if(k==='demo')financeDemo(document.querySelector('#simulation'))
   if(k==='window'){
     const lower=document.querySelector('#lower')

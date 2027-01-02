@@ -4,6 +4,7 @@ name: orosi
 
 x-api-env: &api-env
   OROSI_REVISION: ${OROSI_REVISION:-}
+  OROSI_PROXY_HOPS: "2" # TLS edge + internal nginx
   JWT_SECRET: ${JWT_SECRET:?Set production signing secret}
   JWT_TTL_DAYS: ${JWT_TTL_DAYS:-30}
   COOKIE_SECURE: "true"
@@ -12,6 +13,9 @@ x-api-env: &api-env
   KAVENEGAR_API_KEY: ${KAVENEGAR_API_KEY:?Set SMS provider key}
   KAVENEGAR_OTP_TEMPLATE: ${KAVENEGAR_OTP_TEMPLATE:?Set approved template}
   KAVENEGAR_SENDER: ${KAVENEGAR_SENDER:-}
+  VAPID_PRIVATE: ${VAPID_PRIVATE:-}
+  VAPID_PUBLIC: ${VAPID_PUBLIC:-}
+  VAPID_CONTACT: ${VAPID_CONTACT:-}
   LEAD_OTP_SECRET: ${LEAD_OTP_SECRET:?Set lead verification secret}
   PLATFORM_USER: ${PLATFORM_USER:?Set initial administrator}
   PLATFORM_HASH: ${PLATFORM_HASH:?Set initial administrator digest}
@@ -30,7 +34,10 @@ services:
       - |
         const e = process.env;
         const secrets = [e.POSTGRES_PASSWORD, e.JWT_SECRET, e.LEAD_OTP_SECRET];
-        if (new Set(secrets).size !== 3 ||
+        const push = [e.VAPID_PRIVATE, e.VAPID_PUBLIC, e.VAPID_CONTACT];
+        if ((push.some(Boolean) && !push.every(v => v?.trim())) ||
+            !e.KAVENEGAR_API_KEY.trim() || !e.KAVENEGAR_OTP_TEMPLATE.trim() ||
+            new Set(secrets).size !== 3 ||
             secrets.some(v => v.trim().length < 32 || v === 'change-me-to-a-long-random-string') ||
             !/^[A-Za-z0-9._~-]+$$/.test(e.POSTGRES_PASSWORD) ||
             !/^[a-f0-9]{48}:[a-f0-9]{64}$$/.test(e.PLATFORM_HASH) ||

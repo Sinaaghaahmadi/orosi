@@ -15,7 +15,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
   const logger = new Logger('bootstrap');
 
-  app.set('trust proxy', 1); // behind nginx
+  app.set('trust proxy', process.env.OROSI_PROXY_HOPS === '2' ? 2 : 1);
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cookieParser());
   // photos and documents travel as base64 JSON (at most 700 KB of file, about 950 KB encoded); everything else is far smaller

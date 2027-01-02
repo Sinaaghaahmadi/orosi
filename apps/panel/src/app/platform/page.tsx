@@ -652,7 +652,7 @@ export default function Desk(){
 }
 
 
-type Inbox = {total:number;rows:{verified:boolean;id:string;phone:string;name:string;area:string;units:number;createdAt:string}[]};
+type Inbox = {total:number;rows:{plan?:'price'|'hall'|'house'|null;verified:boolean;id:string;phone:string;name:string;area:string;units:number;createdAt:string}[]};
 function MenuGroup({title,children}:{title:string;children:React.ReactNode}){
  const [open,toggle]=useState(true);
  return <div className="navGroup"><button className="groupLabel" aria-expanded={open} onClick={()=>toggle(!open)}>{title}<span aria-hidden="true">{open?'−':'+'}</span></button>
@@ -678,6 +678,7 @@ function LeadInbox(){
     {data?.rows.slice(0,all?50:3).map(r=><article key={r.id} style={{paddingBlock:16,borderBottom:'1px solid #8886'}}>
       <strong>{r.name} · {fmt(r.units)} واحد</strong> {r.area}
       <p>{new Date(r.createdAt).toLocaleString('fa-IR')} · {r.id.slice(0,8).toUpperCase()}</p>
+      {r.plan && <p>طرح پیشنهادی کاربر · {({price:'پنجره',hall:'تالار',house:'عمارت'})[r.plan]}</p>}
       <span style={{color:r.verified?'#92eadc':'#ffda93'}}>{r.verified?'شماره تأییدشده':'نیازمند تأیید تلفنی'}</span>
       <a dir="ltr" href={'tel:'+r.phone}>{r.phone}</a>{' '}
       <button onClick={async()=>{
