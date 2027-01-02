@@ -73,8 +73,10 @@ describe.skipIf(!run)('documents against PostgreSQL', () => {
     await expect(expenses.attachFile(b.id, e.id, inv.id, { mime: 'application/pdf', dataBase64: invoice.toString('base64') }, manager.id, ['MANAGER'])).rejects.toThrow('قبلاً');
     await expenses.attachFile(b.id, e.id, ph.id, { mime: 'image/jpeg', dataBase64: photo.toString('base64') }, manager.id, ['MANAGER']);
     expect((await expenses.file(b.id, e.id, ph.id)).bytes.equals(photo)).toBe(true);
-    // stored files are final, like the evidence
-    await expect(prisma.evidenceFile.update({ where: { evidenceId: inv.id }, data: { mime: 'image/png' } })).rejects.toThrow();
+    // stored files are final, like the evidence. Assert the intended trigger message,
+    // not merely any database error (the old trigger referenced OLD.id, which EvidenceFile lacks).
+    await expect(prisma.evidenceFile.update({ where: { evidenceId: inv.id }, data: { mime: 'image/png' } })).rejects.toThrow(/append-only/);
+    await expect(prisma.evidenceFile.delete({ where: { evidenceId: inv.id } })).rejects.toThrow(/append-only/);
     // not reachable through another building
     const other = await prisma.building.create({ data: { slug: `doc2-${t}`, name: 'دیگری' } });
     await expect(expenses.file(other.id, e.id, ph.id)).rejects.toThrow();
