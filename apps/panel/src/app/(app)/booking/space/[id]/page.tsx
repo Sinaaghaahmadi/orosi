@@ -1,6 +1,8 @@
 'use client';
+import { useLoad } from '@/components/ServiceHub';
+import { Retry } from '@/components/Retry';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { Card, ErrorNote, Skeleton } from '@/components/ui';
 import { api, type BookingDetail, type DaySlot, type Facility } from '@/lib/api';
@@ -13,9 +15,7 @@ export default function SpacePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { buildingId, me } = useSession();
-  const [f, setF] = useState<Facility | null>(null);
   const [date, setDate] = useState(tehranDate());
-  const [day, setDay] = useState<{ date: string; slots: DaySlot[] } | null>(null);
   const [pick, setPick] = useState<DaySlot | null>(null);
   const [people, setPeople] = useState(1);
   const [agree, setAgree] = useState(false);
@@ -29,8 +29,8 @@ export default function SpacePage() {
   const units = useMemo(() => (me?.memberships ?? []).filter((m) => m.building.id === buildingId && m.unit && ['OWNER', 'TENANT', 'PROXY'].includes(m.role)).map((m) => m.unit!).filter((u, i, a) => a.findIndex((x) => x.id === u.id) === i), [me, buildingId]);
   const unitId = unitPick || units[0]?.id || '';
 
-  useEffect(() => { if (base) api<Facility>(base).then(setF).catch((e) => setError(e.message)); }, [base]);
-  useEffect(() => { if (base) api<{ date: string; slots: DaySlot[] }>(`${base}/day?date=${date}`).then(setDay).catch((e) => setError(e.message)); }, [base, date]);
+  const { data: f, error: facilityError, refresh } = useLoad<Facility>(base);
+  const { data: day, error: dayError, refresh: retryDay } = useLoad<{ date: string; slots: DaySlot[] }>(base ? `${base}/day?date=${date}` : '');
 
   const days = useMemo(() => (f ? Array.from({ length: Math.min(f.advanceDays + 1, 14) }, (_, i) => tehranDate(i)) : []), [f]);
   const open = (d: string) => !!f?.hours.some((h) => h.day === weekdayOf(d));
@@ -57,7 +57,7 @@ export default function SpacePage() {
     <>
       <TopBar title={f?.name ?? 'تالار'} sub={f ? KIND[f.kind].fa : undefined} back="/booking" />
       <main className="screen">
-        {!f ? <Skeleton h={140} n={2} /> : (
+        {facilityError ? <Retry message={facilityError} retry={refresh} /> : !f ? <Skeleton h={140} n={2} /> : (
           <>
             <Card className="royal">
               <dl className="kv">
@@ -82,7 +82,7 @@ export default function SpacePage() {
             </div>
 
             <Card>
-              {slots === null ? <Skeleton h={56} n={4} /> : slots.length === 0 ? <p className="lbl">این روز سانسی ندارد.</p> : (
+              {dayError ? <Retry message={dayError} retry={retryDay} /> : slots === null ? <Skeleton h={56} n={4} /> : slots.length === 0 ? <p className="lbl">این روز سانسی ندارد.</p> : (
                 <div className="slots">
                   {slots.map((s) => {
                     const pct = f.mode === 'SHARED' ? Math.min(100, Math.round((100 * s.people) / f.capacity)) : s.bookings ? 100 : 0;

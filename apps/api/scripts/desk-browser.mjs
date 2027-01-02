@@ -183,7 +183,19 @@ try{
    page.setDefaultTimeout(12000);
    await page.setViewportSize({width:390,height:844});
    const go=path=>page.goto('http://localhost:3002/app/'+path);
+   async function retrySection(view, suffix, message) {
+     const pattern='**/buildings/*/'+suffix;
+     await page.route(pattern, route=>route.fulfill({status:503,json:{message:'test'}}),{times:1});
+     await go(view);
+     const alert=page.getByRole('alert').filter({hasText:message});
+     await alert.waitFor();
+     const response=page.waitForResponse(r=>r.url().endsWith('/'+suffix)&&r.ok());
+     await alert.locator('..').getByRole('button',{name:'تلاش دوباره'}).click();
+     await response;
+     await alert.waitFor({state:'hidden'});
+   }
    if(role==='TENANT'){
+     await retrySection('home','polls','دریافت نظرسنجی‌ها');
      await go('requests/new');
      const title=page.getByPlaceholder('مثلاً: شیر آب آشپزخانه چکه می‌کند');
      await title.fill('آزمون متن پیش‌نویس');
@@ -196,6 +208,7 @@ try{
      await page.getByText('پاک کردن متن',{exact:true}).click();
      assert.equal(await title.inputValue(),'');
    } else if(role==='ACCOUNTANT'){
+     await retrySection('console','charges/checklist','دریافت کارهای امروز');
      await go('console/payments');
      await go('console/close');
      await page.getByText('کنترل پیش از بستن · کل ساختمان',{exact:true}).waitFor();
@@ -258,7 +271,7 @@ try{
        await page.waitForFunction(n=>document.documentElement.style.fontSize===n,['100%','112%','125%','140%'][i]);
        for(const view of ['profile','help','home','wallet','dues','notifications','changes','inbox']){
          if(view==='help'){await page.locator('.topbar .help:not(.bell)').click();await page.waitForURL(/\/help\/?$/)}
-         if(view==='home'){await go('home');await page.locator('.walletLine').waitFor();await page.getByText('حساب امروز واحد',{exact:false}).waitFor()}
+         if(view==='home'){await go('home');await page.getByRole('link',{name:'مانده و ثبت رسید',exact:true}).waitFor();assert.equal(await page.locator('.walletLine').count(),0);await page.getByText('حساب امروز واحد',{exact:false}).waitFor()}
          if(!['profile','help','home'].includes(view)){await go(view);await page.locator('header.topbar').waitFor()}
          await page.evaluate(()=>document.fonts.ready.then(()=>true));
          for(const width of [320,360,390,768,1440]){
@@ -269,7 +282,7 @@ try{
            });
            assert.equal(bad,false,view+' size '+i+' width '+width);
          }
-         if(view==='help'){await page.locator('.topbar .back').click();await page.waitForURL(/\/profile\/?$/)}
+         if(view==='help'){await page.getByText('آموزش پرداخت با کیف پول تمرینی',{exact:true}).waitFor();await page.locator('.topbar .back').click();await page.waitForURL(/\/profile\/?$/)}
        }
      }
      console.log('160 layout checks and help returns passed');

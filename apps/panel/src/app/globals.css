@@ -3,8 +3,7 @@
 /* ------------------------------------------------------------------
    Orosi panel — mobile-first, in the language of the approved redesign
    (design/redesign): lapis night, gold hairlines, Nastaliq titles, jewel
-   glass, wax seals, parchment ledgers. On desktop the app stays a
-   phone-width column (430px) inside a lattice room; on phones it is the screen.
+   glass, wax seals, parchment ledgers. Financial tools expand on larger screens.
    ------------------------------------------------------------------ */
 :root{
   --font-ui:var(--font-vazir),Tahoma,sans-serif; --font-latin:var(--font-ui);
@@ -430,7 +429,7 @@ button.row.note{font:inherit} .row.note.urgent .t{color:var(--gold2)} .row.note 
 .docs.sm .cap small{display:none}
 .card.parch .docs .doc{color:var(--sepia)} .card.parch .docs .cap small{color:var(--sepia2)}
 
-.viewer{position:fixed; inset:0; z-index:100; display:grid; grid-template-rows:auto 1fr auto; background:rgba(5,6,16,.94); color:#fff; animation:vfade .15s ease-out}
+.viewer{width:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:0;margin:0;position:fixed; inset:0; z-index:100; display:grid; grid-template-rows:auto minmax(0,1fr) auto auto; background:rgba(5,6,16,.94); color:#fff; animation:vfade .15s ease-out}
 @keyframes vfade{from{opacity:0}}
 .viewer header{display:flex; align-items:center; gap:10px; padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px}
 .viewer .vt{flex:1; display:grid; line-height:1.5; min-width:0} .viewer .vt b{font-size:.9375rem} .viewer .vt small{font-size:.75rem; color:#c9c9d6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
@@ -443,11 +442,12 @@ button.row.note{font:inherit} .row.note.urgent .t{color:var(--gold2)} .row.note 
 .viewer .pages canvas{width:100%; height:auto; background:#fff; border-radius:3px; box-shadow:0 20px 50px -20px #000}
 .viewer .pages canvas:not([width]){display:none}
 .viewer .vload{padding:40px 10px; color:#c9c9d6; font-size:.875rem; text-align:center}
-.viewer .vnav{position:absolute; top:50%; translate:0 -50%; width:46px; height:64px; border:0; border-radius:10px; background:rgba(255,255,255,.12); color:#fff; font-size:2rem; cursor:pointer}
-.viewer .vnav.prev{inset-inline-start:10px} .viewer .vnav.next{inset-inline-end:10px}
+.viewerControls{display:flex;justify-content:center;gap:6px;padding-inline:6px}
+.viewer .vnav{min-height:44px;padding:4px 10px;border:0;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:.9rem;cursor:pointer}
+.viewer :focus-visible{outline:2px solid white;outline-offset:-3px}
 .viewer footer{display:flex; justify-content:center; gap:22px; padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 12px)}
 .viewer footer a{color:var(--gold2); font-size:.875rem}
-@media (max-width:560px){.viewer .vnav{display:none}}
+
 .stline{display:grid; gap:8px; padding-block-end:10px; border-block-end:1px solid rgba(125,93,39,.25)} .stline .row{border:0} .stline:last-child{border:0}
 .viewer .vt small{text-align:right} .viewer .stage.zoom{place-items:start}
 
@@ -626,8 +626,78 @@ body[data-theme=day] .panes small{opacity:1}
 .shell .walletLine{display:grid;gap:4px;text-decoration:none;color:var(--text);border-inline-start:4px solid var(--gold);background:var(--lac);padding:14px 18px;border-radius:16px}
 .walletLine b{font-size:1.25rem;color:var(--gold2)}
 @media(max-width:380px){.shell main.screen .grid2{grid-template-columns:minmax(0,1fr)}.shell .topbar .tt{flex-basis:92px}}
-html[style*="font-size"] .shell main.screen .grid2{grid-template-columns:minmax(0,1fr)}
-html[style*="font-size"] .shell main.screen{font-size:1rem}
-html[style*="font-size"] .shell .tabbar a{font-size:.72rem}
+html:is([style*="112%"],[style*="125%"],[style*="140%"]) .shell:has(> .tabbar) main.screen .grid2{grid-template-columns:minmax(0,1fr)}
+
 
 .shell{font-size:1rem}.shell .walletLine{min-width:0;overflow-wrap:anywhere}.shell .topbar .badge{transform:none}.shell .topbar .bell svg{flex:none;width:24px;height:24px}
+
+/* Signed-in customer workspace. Navigation height follows the rendered labels. */
+.shell:has(> .tabbar) .topbar .tt h1 {
+  margin:0; min-width:0; font:inherit; line-height:1.65;
+}
+.shell:has(> .tabbar) .topbar .tt h1 b {display:block; font-weight:700}
+.shell:has(> .tabbar) main.screen {
+  padding-bottom:calc(var(--nav-height, 110px) + 1.5rem);
+  gap:1rem;
+}
+.shell:has(> .tabbar) main.screen :focus-visible {
+  scroll-margin-block:5rem calc(var(--nav-height, 110px) + 1rem);
+}
+.shell:has(> .tabbar) main.screen > .card {
+  gap:.8rem; border-radius:1.125rem;
+  box-shadow:0 5px 14px -10px rgb(5 19 29 / 32%);
+}
+.shell:has(> .tabbar) main.screen > .card > .cardh {
+  font-size:1.1rem; line-height:1.7; margin-block:0;
+}
+.shell:has(> .tabbar) main.screen .row .trail {max-width:100%; min-width:0}
+.shell:has(> .tabbar) main.screen .amount .num {font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.shell > .tabbar a.on {
+  font-weight:700; background:color-mix(in srgb, var(--gold2) 9%, transparent);
+  box-shadow:inset 0 3px var(--gold2);
+}
+.shell > .tabbar a:focus-visible {outline-offset:-4px}
+@media (min-width:520px) {
+  .shell:has(> .tabbar) main.screen {padding-bottom:1.5rem}
+}
+/* Leave enough room for a readable title above the controls on small screens. */
+@media (max-width:380px) {
+  .shell:has(> .tabbar) .topbar .tt {order:1; flex:1 0 100%; padding:0 4px 6px; justify-content:space-between}
+  .shell:has(> .tabbar) header.topbar > .bell {margin-inline-start:auto}
+}
+@media (max-height:520px) {
+  .shell:has(> .tabbar) header.topbar {position:relative}
+  .shell > .tabbar {position:static; margin-top:auto; width:100%}
+  .shell:has(> .tabbar) main.screen {padding-bottom:1rem}
+}
+@media (min-width:700px) {
+  .shell:has(> main.financeDesk) {
+    --shell-w:min(90vw, 840px);
+    border-radius:24px;
+    box-shadow:0 16px 44px -24px rgb(0 0 0 / 45%), 0 0 0 1px var(--line);
+  }
+  .shell:has(> main.financeDesk) header.topbar {padding-inline:24px; gap:10px}
+  .shell:has(> main.financeDesk) .topbar .tt h1 b {font-size:1.3rem}
+  .shell:has(> main.financeDesk) > .tabbar {border-radius:0 0 24px 24px}
+  .shell:has(> main.financeDesk) > .tabbar a {font-size:.9rem}
+  .shell main.screen.financeDesk {padding:24px;gap:20px}
+  .shell main.screen.financeDesk > .card {padding:24px;align-content:start}
+  .shell main.screen.financeDesk .row {padding-block:14px}
+}
+@media (min-width:1024px) {
+  .shell:has(> main.pairedDesk) {--shell-w:min(92vw, 1180px)}
+  .shell main.screen.pairedDesk {grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start}
+  .shell main.screen.pairedDesk > :not(.card,.payment-lists),
+  .shell main.screen.pairedDesk > .card:has(> details:only-child) {grid-column:1/-1}
+}
+/* Payment queues stack independently of the height of the entry form. */
+.shell main.screen.pairedDesk > .payment-lists {
+  display:grid;
+  grid-column:auto;
+  grid-template-columns:minmax(0,1fr);
+  gap:inherit;
+  min-width:0;
+}
+@media (min-width:1024px) {
+  .shell main.screen .payment-lists > .card {padding:24px;align-content:start}
+}

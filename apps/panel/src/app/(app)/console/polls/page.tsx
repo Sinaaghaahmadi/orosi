@@ -1,6 +1,8 @@
 'use client';
+import { Retry } from '@/components/Retry';
+import { useLoad } from '@/components/ServiceHub';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
 import { Card, ErrorNote } from '@/components/ui';
@@ -11,12 +13,17 @@ import { useSession } from '@/lib/session';
 
 /** PL-03 A new poll: the question, options, who votes, how votes weigh, quorum and the closing day. */
 export default function NewPollPage() {
-  return <StaffGate roles={['MANAGER', 'BOARD']} title="رأی‌گیری تازه" back="/polls"><NewPoll /></StaffGate>;
+  const { buildingId } = useSession();
+  return <StaffGate roles={['MANAGER', 'BOARD']} title="رأی‌گیری تازه" back="/polls"><NewPoll key={buildingId} /></StaffGate>;
 }
 
 function NewPoll() {
   const router = useRouter();
-  const { buildingId } = useSession();
+  const { buildingId, me } = useSession();
+  const building = me?.memberships.find(m => m.building.id === buildingId)?.building;
+  const desk = useLoad<{ blocks: string[] }>(buildingId ? `/buildings/${buildingId}/lobby/desk` : '');
+  const allBlocks = desk.data?.blocks ?? [];
+  const [everyone, setEveryone] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [kind, setKind] = useState<'yesno' | 'choice'>('yesno');
@@ -24,20 +31,18 @@ function NewPoll() {
   const [voters, setVoters] = useState<'OWNERS' | 'RESIDENTS'>('OWNERS');
   const [weight, setWeight] = useState<'UNIT' | 'AREA'>('UNIT');
   const [blocks, setBlocks] = useState<string[]>([]);
-  const [allBlocks, setAllBlocks] = useState<string[]>([]);
+
   const [quorum, setQuorum] = useState(50);
   const [days, setDays] = useState(7);
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (buildingId) api<{ blocks: string[] }>(`/buildings/${buildingId}/lobby/desk`).then((d) => setAllBlocks(d.blocks)).catch(() => {});
-  }, [buildingId]);
-
+  const audienceReady = !!building && !!desk.data && (everyone || (blocks.length > 0 && blocks.every(b => allBlocks.includes(b))));
   const opts = options.map((o) => o.trim()).filter(Boolean);
   const okOpts = kind === 'yesno' || (opts.length >= 2 && new Set(opts).size === opts.length);
   const submit = () => {
+    if (!audienceReady || busy) return;
     setBusy(true); setError(null);
     const audience: NoticeAudience = blocks.length ? { blocks } : { all: true };
     // closes at 22:00 Tehran on the chosen day
@@ -72,9 +77,14 @@ function NewPoll() {
                 <button type="button" aria-pressed={voters === 'RESIDENTS'} onClick={() => setVoters('RESIDENTS')}>ساکنان (مستأجر اگر هست)</button>
               </div>
             </div>
+            {desk.error ? <Retry message={desk.error} retry={desk.refresh} /> : !desk.data ? <p role="status">در حال دریافت بلوک‌ها…</p> : (
+              <button type="button" className="btn sec" aria-pressed={everyone} onClick={() => { setEveryone(!everyone); setBlocks([]); }}>
+                {everyone ? '✓ تمام ساختمان' : 'انتخاب تمام ساختمان'}
+              </button>
+            )}
             {allBlocks.length ? (
-              <div className="field"><span>کدام بلوک (هیچ‌کدام یعنی همه)</span>
-                <div className="wk wide" role="group" aria-label="بلوک">{allBlocks.map((b) => <button key={b} type="button" aria-pressed={blocks.includes(b)} onClick={() => setBlocks((x) => (x.includes(b) ? x.filter((y) => y !== b) : [...x, b]))}>بلوک {b}</button>)}</div>
+              <div className="field"><span>یا بلوک‌های مشخص را انتخاب کنید</span>
+                <div className="wk wide" role="group" aria-label="بلوک">{allBlocks.map((b) => <button key={b} type="button" aria-pressed={blocks.includes(b)} onClick={() => { setEveryone(false); setBlocks((x) => (x.includes(b) ? x.filter((y) => y !== b) : [...x, b])); }}>بلوک {b}</button>)}</div>
               </div>
             ) : null}
             <div className="field"><span>وزن رأی</span>
@@ -89,7 +99,8 @@ function NewPoll() {
             </div>
             <label className="check"><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> هر کس رأی داد، نتیجهٔ لحظه‌ای را ببیند</label>
             <p className="lbl" style={{ margin: 0 }}>رأی‌گیری ساعت ۲۲ روز آخر خودکار بسته می‌شود و نتیجه برای همهٔ رأی‌دهندگان می‌رود.</p>
-            <button className="btn" type="submit" disabled={busy || title.trim().length < 5 || !okOpts}>شروع رأی‌گیری و خبر به رأی‌دهندگان</button>
+            <p role="status">{audienceReady ? `مخاطبان در ${building?.name} · ${voters === 'OWNERS' ? 'مالکان' : 'ساکنان'} · ${everyone ? 'تمام ساختمان' : 'بلوک‌های ' + blocks.join('، ')}` : 'برای انتشار، مخاطبان را مشخص کنید.'}</p>
+            <button className="btn" type="submit" disabled={!audienceReady || busy || title.trim().length < 5 || !okOpts}>شروع رأی‌گیری و خبر به رأی‌دهندگان</button>
           </form>
         </Card>
       </main>

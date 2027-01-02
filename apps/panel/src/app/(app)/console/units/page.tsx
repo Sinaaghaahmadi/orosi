@@ -35,7 +35,7 @@ function Units() {
   return (
     <>
       <TopBar title="واحدها و افراد" sub={stats ? `${faDigits(stats.total)} واحد · ${faDigits(stats.paid)} پرداخت‌شده · ${faDigits(stats.billed - stats.paid)} باقی‌مانده` : undefined} back="/console" />
-      <main className="screen">
+      <main className="screen financeDesk">
         {error ? <ErrorNote message={error} /> : null}
         <div className="filters" role="group" aria-label="فیلتر وضعیت">
           {([['all', 'همه'], ['DUE', 'در مهلت'], ['PARTIAL', 'جزئی'], ['OVERDUE', 'سررسیدگذشته'], ['PAID', 'پرداخت‌شده']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}

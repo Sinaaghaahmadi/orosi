@@ -44,6 +44,7 @@ export interface BuildingSummary {
   collectionPeriod: { year: number; month: number } | null;
 }
 export interface Statement {
+  outstandingRial?: string; // Detail only. List entries carry the original face value.
   id: string; amountRial: string; dueDate: string; status: 'DUE' | 'PARTIAL' | 'PAID' | 'OVERDUE'; hash: string; issuedAt: string;
   lines: { label: string; split?:{owner:string;tenant:string;percent:number}|null; basis: string; amountRial: string; docs?: StatementDoc[] }[];
   period: { id: string; year: number; month: number; label: string; labelEn: string; closedAt: string | null; publishedAt: string | null; closedBy: string | null };

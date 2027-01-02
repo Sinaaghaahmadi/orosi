@@ -60,6 +60,18 @@ describe.skipIf(!run)('dues against PostgreSQL', () => {
     await charges.issueMonthlyCharges(b.id, { year: 1404, month: 2, operatingTotalRial: '10000000', reservePerUnitRial: '0', dueDay: 15 }, r.manager.id);
     return r;
   }
+  it('binds the report to a published unit statement and rechecks its balance', async () => {
+    const { b, u1, u2, owner1, owner2, accountant } = await setup();
+    const statement = await prisma.statement.findFirstOrThrow({ where: { unitId: u1.id } });
+    const input = { statementId: statement.id, unitId: u1.id, amountRial: '1200000',
+      expectedOutstandingRial: '5000000', bankReference: 'TEST-2041', paidOn: today() };
+    await expect(dues.report(b.id, input, owner1.id)).rejects.toBeInstanceOf(ForbiddenException);
+    await periods.publish(b.id, 1404, 1, accountant.id);
+    await expect(dues.report(b.id, { ...input, unitId: u2.id }, owner2.id)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(dues.report(b.id, { ...input, expectedOutstandingRial: '1' }, owner1.id)).rejects.toBeInstanceOf(ConflictException);
+    await expect(dues.report(b.id, input, owner1.id)).resolves.toMatchObject({ unit: '101', status: 'PENDING' });
+  });
+
   const today = () => new Date().toISOString();
 
   it('a tenant reports a transfer with its receipt; the accountant confirms it and the tenant hears', async () => {

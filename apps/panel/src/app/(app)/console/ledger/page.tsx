@@ -1,5 +1,7 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useLoad } from '@/components/ServiceHub';
+import { Retry } from '@/components/Retry';
+import { useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
 import { Card, Empty, ErrorNote, Skeleton } from '@/components/ui';
@@ -17,20 +19,13 @@ export default function LedgerPage() {
 
 function Ledger() {
   const { buildingId } = useSession();
-  const [summary, setSummary] = useState<BuildingSummary | null>(null);
-  const [rows, setRows] = useState<StaffLedgerEntry[] | null>(null);
+  const { data: summary, error: summaryError, refresh: refreshSummary } = useLoad<BuildingSummary>(buildingId ? `/buildings/${buildingId}` : '');
+  const { data: rows, error: ledgerError, refresh } = useLoad<StaffLedgerEntry[]>(buildingId ? `/buildings/${buildingId}/ledger` : '');
   const [target, setTarget] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    if (!buildingId) return;
-    api<BuildingSummary>(`/buildings/${buildingId}`).then(setSummary).catch((e) => setError(e.message));
-    api<StaffLedgerEntry[]>(`/buildings/${buildingId}/ledger`).then(setRows).catch((e) => setError(e.message));
-  }, [buildingId]);
-  useEffect(() => { load(); }, [load]);
 
   const reverse = async (e: StaffLedgerEntry) => {
     if (!buildingId || !summary?.openPeriod) return;
@@ -38,7 +33,7 @@ function Ledger() {
     try {
       const r = await api<{ seq: number }>(`/buildings/${buildingId}/entries/${e.id}/reverse`, { json: { periodId: summary.openPeriod.id, reason: reason.trim() } });
       setOk(`سند #${faDigits(e.seq)} با سند معکوس #${faDigits(r.seq)} در ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)} اصلاح شد.`);
-      setTarget(null); setReason(''); load();
+      setTarget(null); setReason(''); refreshSummary(); refresh();
     } catch (er) { setError(er instanceof ApiError ? er.message : 'خطا'); }
     finally { setBusy(false); }
   };
@@ -46,13 +41,14 @@ function Ledger() {
   return (
     <>
       <TopBar title="دفتر و سند معکوس" sub={summary?.openPeriod ? `دوره‌ی باز: ${periodLabel(summary.openPeriod.year, summary.openPeriod.month)}` : undefined} back="/console" />
-      <main className="screen">
+      <main className="screen financeDesk">
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
+        {summaryError && <Retry message={summaryError} retry={refreshSummary} />}
         {summary && !summary.openPeriod ? <div className="banner info">دوره‌ی بازی نیست؛ سند معکوس فقط در دوره‌ی باز ثبت می‌شود.</div> : null}
         <Card>
           <span className="lbl cardh">آخرین سندهای دفتر</span>
-          {rows === null ? <Skeleton h={80} n={4} /> : rows.length === 0 ? <Empty text="هنوز سندی ثبت نشده است." /> : (
+          {ledgerError ? <Retry message={ledgerError} retry={refresh} /> : !rows ? <Skeleton h={80} n={4} /> : rows.length === 0 ? <Empty text="هنوز سندی ثبت نشده است." /> : (
             <div className="ledger">
               {rows.map((e) => {
                 const reversible = e.kind !== 'REVERSAL' && !e.reversedById && !!summary?.openPeriod;

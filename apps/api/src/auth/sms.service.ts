@@ -13,7 +13,7 @@ export class SmsService {
     if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') return;
     const key = process.env.KAVENEGAR_API_KEY;
     const template = process.env.KAVENEGAR_OTP_TEMPLATE;
-    if (process.env.SMS_PROVIDER === 'kavenegar' && process.env.KAVENEGAR_ENABLED === 'true' && key && template) {
+    if (process.env.SMS_PROVIDER === 'kavenegar' && process.env.KAVENEGAR_ENABLED === 'true' && key?.trim() && template?.trim()) {
       try {
         const response = await fetch('https://api.kavenegar.com/v1/' + encodeURIComponent(key) + '/verify/lookup.json', {
           method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
@@ -37,7 +37,7 @@ export class SmsService {
       if(process.env.OROSI_LAB==='yes')return false;
       if (process.env.SMS_PROVIDER !== 'kavenegar' || process.env.KAVENEGAR_ENABLED !== 'true') return false;
       const key=process.env.KAVENEGAR_API_KEY, sender=process.env.KAVENEGAR_SENDER;
-      if(!key || !sender || !text.trim()) return false;
+      if(!key?.trim() || !sender?.trim() || !text.trim()) return false;
       const result=await fetch('https://api.kavenegar.com/v1/'+encodeURIComponent(key)+'/sms/send.json',{
         method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
         body:new URLSearchParams({receptor:phone.replace(/^\+98/,'0'),sender,message:text})

@@ -1,14 +1,60 @@
 # Full stack: Postgres + API (NestJS) + landing (Next.js) + panel (Next.js) behind nginx.
-# `docker compose up -d --build`  →  http://localhost  (/, /app, /api, /api/docs)
+# Production behind a TLS reverse proxy. See docs/compose-fa.md.
 name: orosi
 
+x-api-env: &api-env
+  OROSI_REVISION: ${OROSI_REVISION:-}
+  OROSI_PROXY_HOPS: "2" # TLS edge + internal nginx
+  JWT_SECRET: ${JWT_SECRET:?Set production signing secret}
+  JWT_TTL_DAYS: ${JWT_TTL_DAYS:-30}
+  COOKIE_SECURE: "true"
+  SMS_PROVIDER: kavenegar
+  KAVENEGAR_ENABLED: "true"
+  KAVENEGAR_API_KEY: ${KAVENEGAR_API_KEY:?Set SMS provider key}
+  KAVENEGAR_OTP_TEMPLATE: ${KAVENEGAR_OTP_TEMPLATE:?Set approved template}
+  KAVENEGAR_SENDER: ${KAVENEGAR_SENDER:-}
+  VAPID_PRIVATE: ${VAPID_PRIVATE:-}
+  VAPID_PUBLIC: ${VAPID_PUBLIC:-}
+  VAPID_CONTACT: ${VAPID_CONTACT:-}
+  LEAD_OTP_SECRET: ${LEAD_OTP_SECRET:?Set lead verification secret}
+  PLATFORM_USER: ${PLATFORM_USER:?Set initial administrator}
+  PLATFORM_HASH: ${PLATFORM_HASH:?Set initial administrator digest}
+  CORS_ORIGIN: https://${PUBLIC_HOST:?Set public hostname}
+
 services:
+  preflight:
+    image: node:22-alpine
+    network_mode: none
+    environment:
+      <<: *api-env
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set production database password}
+    command:
+      - node
+      - -e
+      - |
+        const e = process.env;
+        const secrets = [e.POSTGRES_PASSWORD, e.JWT_SECRET, e.LEAD_OTP_SECRET];
+        const push = [e.VAPID_PRIVATE, e.VAPID_PUBLIC, e.VAPID_CONTACT];
+        if ((push.some(Boolean) && !push.every(v => v?.trim())) ||
+            !e.KAVENEGAR_API_KEY.trim() || !e.KAVENEGAR_OTP_TEMPLATE.trim() ||
+            new Set(secrets).size !== 3 ||
+            secrets.some(v => v.trim().length < 32 || v === 'change-me-to-a-long-random-string') ||
+            !/^[A-Za-z0-9._~-]+$$/.test(e.POSTGRES_PASSWORD) ||
+            !/^[a-f0-9]{48}:[a-f0-9]{64}$$/.test(e.PLATFORM_HASH) ||
+            !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}$$/i.test(e.CORS_ORIGIN)) {
+          console.error('Invalid production configuration. See docs/compose-fa.md');
+          process.exit(1);
+        }
+
   db:
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-orosi}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orosi_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set production database password}
       POSTGRES_DB: ${POSTGRES_DB:-orosi}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -25,7 +71,7 @@ services:
       dockerfile: apps/api/Dockerfile
     command: ['pnpm', 'prisma', 'migrate', 'deploy']
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-orosi}:${POSTGRES_PASSWORD:-orosi_dev_password}@db:5432/${POSTGRES_DB:-orosi}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-orosi}:${POSTGRES_PASSWORD:?Set production database password}@db:5432/${POSTGRES_DB:-orosi}?schema=public
     depends_on:
       db:
         condition: service_healthy
@@ -39,13 +85,10 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      <<: *api-env
       API_PORT: 3001
-      DATABASE_URL: postgresql://${POSTGRES_USER:-orosi}:${POSTGRES_PASSWORD:-orosi_dev_password}@db:5432/${POSTGRES_DB:-orosi}?schema=public
-      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string}
-      JWT_TTL_DAYS: ${JWT_TTL_DAYS:-30}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      OTP_DEV_CODE: ${OTP_DEV_CODE:-}
-      CORS_ORIGIN: http://${PUBLIC_HOST:-localhost}
+      FINANCE_V2: "${FINANCE_V2:-false}"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-orosi}:${POSTGRES_PASSWORD:?Set production database password}@db:5432/${POSTGRES_DB:-orosi}?schema=public
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -61,7 +104,7 @@ services:
       context: .
       dockerfile: apps/landing/Dockerfile
       args:
-        NEXT_PUBLIC_SITE_URL: http://${PUBLIC_HOST:-localhost}
+        NEXT_PUBLIC_SITE_URL: https://${PUBLIC_HOST:?Set public hostname}
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -75,6 +118,7 @@ services:
       dockerfile: apps/panel/Dockerfile
       args:
         NEXT_PUBLIC_API_URL: /api
+        NEXT_PUBLIC_FINANCE_V2: "${FINANCE_V2:-false}"
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -86,7 +130,7 @@ services:
     image: nginx:1.27-alpine
     restart: unless-stopped
     ports:
-      - '${HTTP_PORT:-80}:80'
+      - '127.0.0.1:${HTTP_PORT:-8080}:80'
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro

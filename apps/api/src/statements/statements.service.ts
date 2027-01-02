@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { periodLabel } from '../common/jalali.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { sweepOverdue } from './statement-status.js';
+import { statementAllocation, sweepOverdue } from './statement-status.js';
 
 interface StatementLine { label: string; basis?: string; amountRial: string; evidenceCount?: number; fund?: string; category?: string }
 interface PeriodExpense { id: string; title: string; fund: string; category: string; evidence: { id: string; kind: string; mime: string | null }[] }
@@ -33,7 +33,16 @@ export class StatementsService {
     if (!s) throw new NotFoundException('صورت‌حساب پیدا نشد');
     const allowed = await this.prisma.membership.findFirst({ where: { userId, buildingId: s.buildingId, OR: [{ unitId: s.unitId }, { role: { in: ['MANAGER', 'ACCOUNTANT', 'BOARD', 'ADMIN'] } }] } });
     if (!allowed) throw new NotFoundException('صورت‌حساب پیدا نشد');
-    return this.view(s, await this.periodDocs([s.period.id]));
+    const allocation = await this.prisma.$transaction(
+      (tx) => statementAllocation(tx, s.unitId, id),
+      { isolationLevel: 'RepeatableRead' },
+    );
+    if (!allocation) throw new NotFoundException('صورت‌حساب پیدا نشد');
+    return {
+      ...this.view(s, await this.periodDocs([s.period.id])),
+      status: allocation.status,
+      outstandingRial: allocation.outstandingRial.toString(),
+    };
   }
 
   /** Public verification (PB-01): validity, building, period, hash and close date. No amounts, no names. */

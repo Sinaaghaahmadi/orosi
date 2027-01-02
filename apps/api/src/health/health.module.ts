@@ -1,3 +1,4 @@
+import { apiVersion, deployedRevision } from '../release.js';
 import { Controller, Get, Module, Header, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/decorators.js';
@@ -19,7 +20,7 @@ class HealthController {
       Logger.error('Database health check failed', 'HealthController');
       throw new ServiceUnavailableException({ status: 'degraded', db: 'down', time: new Date().toISOString() });
     }
-    return { status: 'ok', db, version: '0.3.0', time: new Date().toISOString() };
+    return { status: 'ok', db, version: apiVersion, revision: deployedRevision(), time: new Date().toISOString() };
   }
 }
 

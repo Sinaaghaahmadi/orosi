@@ -54,8 +54,8 @@ function Review() {
   };
 
   const rows = useMemo(() => job?.rows.filter((r) => filter === 'all' || r.status === filter) ?? [], [job, filter]);
-  if (error && !job) return <><TopBar title="پیش‌نمایش بارگذاری" back="/console/import" /><main className="screen"><ErrorNote message={error} /></main></>;
-  if (!job) return <><TopBar title="پیش‌نمایش بارگذاری" back="/console/import" /><main className="screen"><Skeleton h={120} n={3} /></main></>;
+  if (error && !job) return <><TopBar title="پیش‌نمایش بارگذاری" back="/console/import" /><main className="screen financeDesk pairedDesk"><ErrorNote message={error} /></main></>;
+  if (!job) return <><TopBar title="پیش‌نمایش بارگذاری" back="/console/import" /><main className="screen financeDesk pairedDesk"><Skeleton h={120} n={3} /></main></>;
 
   const s = job.summary;
   const draft = job.status === 'DRAFT';
@@ -65,7 +65,7 @@ function Review() {
   return (
     <>
       <TopBar title="پیش‌نمایش بارگذاری" sub={job.fileName} back="/console/import" />
-      <main className="screen">
+      <main className="screen financeDesk pairedDesk">
         {error ? <ErrorNote message={error} /> : null}
         {job.status === 'COMMITTED' && s.committed ? (
           <div className="banner ok" role="status">

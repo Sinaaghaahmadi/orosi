@@ -14,6 +14,14 @@ import { CurrentUser, Public } from './decorators.js';
 import type { SessionUser } from './auth.service.js';
 
 const qa=process.env.VERCEL_ENV==='preview' && process.env.PLATFORM_QA==='isolated';
+const platformFinanceEnabled = () => process.env.FINANCE_V2 === undefined ? qa : process.env.FINANCE_V2 === 'true';
+const operators = new WeakMap<Request, string>();
+function auditOperator(req: Request) {
+  const operator = operators.get(req);
+  if (!operator) throw new UnauthorizedException();
+  // The platform has a single credential with a stable primary key, even after a rename.
+  return {operatorId: 'platform:1', operator};
+}
 const prefix=qa&&process.env.OROSI_LAB!=='yes'?Prisma.sql`"orosi_qa_26".`:Prisma.empty;
 const cookie = 'orosi_platform';
 const options = { httpOnly:true, secure: process.env.NODE_ENV === 'production', sameSite:'strict' as const, path:'/' };
@@ -79,7 +87,11 @@ export class PlatformGuard implements CanActivate {
     const req=ctx.switchToHttp().getRequest<Request>();
     check(req);
     const row=await this.db.platformAccess.findUnique({where:{id:sessionId(req)}});
-    if(!row || row.expires<=new Date() || row.scope!==(await identity(this.db)).scope) throw new UnauthorizedException();
+    operators.delete(req);
+    if(!row || row.expires<=new Date()) throw new UnauthorizedException();
+    const account=await identity(this.db);
+    if(!account.username || row.scope!==account.scope) throw new UnauthorizedException();
+    operators.set(req,account.username);
     return true;
   }
 }
@@ -110,7 +122,7 @@ export class PlatformController {
       if(account.configured)await tx.platformCredential.update({where:{id:1,digest:account.digest},data});
       else await tx.platformCredential.create({data:{id:1,...data}});
       await tx.platformAccess.deleteMany({where:{scope:account.scope}});
-      await this.audit.record(tx,{action:'platform.credentials.changed',targetType:'platform',targetId:'1'});
+      await this.audit.record(tx,{action:'platform.credentials.changed',targetType:'platform',targetId:'1',payload:{...auditOperator(req),newUsername:b.username}});
     },{isolationLevel:'Serializable'});
     res.clearCookie(cookie,options);
     return {ok:true};
@@ -155,19 +167,23 @@ export class PlatformController {
       ,this.db.serviceRequest.findMany({where:{OR:[{createdAt:{gte:since}},{status:{in:['RECEIVED','REVIEWING','ASSIGNED']}}]},select:{id:true,title:true,number:true,body:true,unitId:true,requesterId:true,assigneeId:true,buildingId:true,createdAt:true,status:true,dueAt:true}}),
       this.db.payment.findMany({where:{status:'PENDING'},select:{id:true,unitId:true,makerId:true,bankReference:true,paidOn:true,source:true,memo:true,receiptMime:true,buildingId:true,createdAt:true,amountRial:true}}),
       this.db.invite.findMany({where:{createdAt:{gte:since}},select:{id:true,unitId:true,phone:true,displayName:true,role:true,expiresAt:true,invitedById:true,buildingId:true,createdAt:true,usedAt:true}}),
-      this.db.statement.findMany({where:{period:{publishedAt:{lte:new Date(start)}}},select:{unitId:true,status:true,dueDate:true},orderBy:{dueDate:"desc"}})
+      // One state per unit. An unpaid past deadline takes precedence over a newer paid bill.
+      this.db.$queryRaw<Array<{unitId:string;status:string}>>`
+        SELECT DISTINCT ON (s."unitId") s."unitId",
+          CASE WHEN s.status <> 'PAID' AND s."dueDate" < ${new Date(start)}
+            THEN 'OVERDUE' ELSE s.status::text END AS status
+        FROM ${prefix}"Statement" s
+        JOIN ${prefix}"FiscalPeriod" p ON p.id = s."periodId"
+        WHERE p."publishedAt" <= ${new Date(start)}
+        ORDER BY s."unitId", (s.status <> 'PAID' AND s."dueDate" < ${new Date(start)}) DESC,
+                 (s.status <> 'PAID') DESC, s."dueDate" DESC, s.id DESC`
     ]);
     const directory=new Map(contacts.map(c=>[c.userId,c.phone]));
-    const billState:Record<string,string>={};
-    for(const row of bills){
-      if(billState[row.unitId]==='OVERDUE')continue;
-      if(row.status!=='PAID'&&row.dueDate.getTime()<start)billState[row.unitId]='OVERDUE';
-      else if(!billState[row.unitId]||billState[row.unitId]==='PAID')billState[row.unitId]=row.status;
-    }
-    return {billState,sampleMap:qa||process.env.CI==='true',asOf:start,username:(await identity(this.db)).username,plans,flows,requests,pending,invites,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
+    const billState=Object.fromEntries(bills.map(row=>[row.unitId,row.status]));
+    return {billState,financeEnabled:platformFinanceEnabled(),sampleMap:qa||process.env.CI==='true',asOf:start,username:(await identity(this.db)).username,plans,flows,requests,pending,invites,buildings,people:people.map(u=>({...u,contact:directory.get(u.id)??u.phone})),balances,events,activity,devices,ms:Date.now()-start,analytics:process.env.PLATFORM_ANALYTICS==='true',push:!!process.env.VAPID_PRIVATE && !!process.env.VAPID_PUBLIC && !!process.env.VAPID_CONTACT};
   }
   @Post('location')
-  async location(@Body() b:{id:string;city:string;latitude:number;longitude:number;previous:string}){
+  async location(@Req() req:Request,@Body() b:{id:string;city:string;latitude:number;longitude:number;previous:string}){
     if(typeof b?.id!=='string'||typeof b.city!=='string'||!b.city.trim()||b.city.length>60||
        !Number.isFinite(b.latitude)||b.latitude<24.7||b.latitude>40||!Number.isFinite(b.longitude)||b.longitude<43.8||b.longitude>63.6)
       throw new BadRequestException('نام شهر و مختصات ایران را بررسی کنید');
@@ -177,17 +193,17 @@ export class PlatformController {
       const data={city:b.city.trim(),latitude:b.latitude,longitude:b.longitude};
       const r=await tx.building.updateMany({where:{id:b.id,...prev},data});
       if(!r.count)throw new HttpException('موقعیت تغییر کرده است',409);
-      await this.audit.record(tx,{action:'platform.location',buildingId:b.id,targetType:'building',targetId:b.id,payload:{before:prev,after:data}});
+      await this.audit.record(tx,{action:'platform.location',buildingId:b.id,targetType:'building',targetId:b.id,payload:{...auditOperator(req),before:prev,after:data}});
       return {ok:true};
     });
   }
   @Post('duty')
-  async duty(@Body() b:{id:string;buildingId:string;guardDuty:boolean}){
+  async duty(@Req() req:Request,@Body() b:{id:string;buildingId:string;guardDuty:boolean}){
     if(typeof b?.id!=='string'||typeof b.buildingId!=='string'||typeof b.guardDuty!=='boolean')throw new BadRequestException();
     return this.db.$transaction(async tx=>{
       const r=await tx.membership.updateMany({where:{id:b.id,buildingId:b.buildingId,role:'LOBBY',guardDuty:!b.guardDuty},data:{guardDuty:b.guardDuty}});
       if(!r.count)throw new HttpException('نقش یا مسئولیت تغییر کرده است',409);
-      await this.audit.record(tx,{action:'platform.duty',buildingId:b.buildingId,targetType:'membership',targetId:b.id,payload:{guardDuty:b.guardDuty}});
+      await this.audit.record(tx,{action:'platform.duty',buildingId:b.buildingId,targetType:'membership',targetId:b.id,payload:{...auditOperator(req),guardDuty:b.guardDuty}});
       return {ok:true};
     });
   }
@@ -195,26 +211,33 @@ export class PlatformController {
   @Header('Cache-Control','private, no-store')
   async pulse(){
     const now=Date.now(),since=new Date(now-30*86400000);
-    const [audit,payments,requests,seen,bills,lines,bookingSteps]=await Promise.all([
+    const [audit,payments,requests,seen,bills,bookingSteps]=await Promise.all([
       this.db.auditEvent.findMany({where:{buildingId:{not:null},createdAt:{gte:since}},select:{buildingId:true,createdAt:true,actorId:true,action:true,targetType:true,targetId:true}}),
       this.db.payment.findMany({where:{OR:[{createdAt:{gte:since}},{decidedAt:{gte:since}},{status:'PENDING'}]},select:{id:true,buildingId:true,unitId:true,createdAt:true,makerId:true,checkerId:true,status:true,amountRial:true,decidedAt:true}}),
       this.db.requestEvent.findMany({where:{createdAt:{gte:since}},select:{actorId:true,createdAt:true,kind:true,status:true,request:{select:{id:true,buildingId:true,unitId:true,number:true}}}}),
       this.db.user.findMany({where:{lastSeenAt:{gte:since}},select:{id:true,lastSeenAt:true}}),
-      this.db.statement.findMany({where:{period:{publishedAt:{not:null}},dueDate:{lte:new Date(now)}},orderBy:{dueDate:'desc'},distinct:['unitId'],select:{unitId:true,dueDate:true,issuedAt:true,amountRial:true}}),
-      this.db.journalLine.findMany({where:{account:'receivable',unitId:{not:null},entry:{createdAt:{lte:new Date(now)}}},select:{unitId:true,debitRial:true,creditRial:true,entry:{select:{createdAt:true}}}}),
+      // Keep zero balances with ledger activity, excluding units without a qualifying line.
+      this.db.$queryRaw<Array<{unitId:string;dueDate:Date;issuedAt:Date;amountRial:string;balance:string}>>`
+        WITH latest AS (
+          SELECT DISTINCT ON (s."unitId") s."unitId", s."dueDate", s."issuedAt", s."amountRial"
+          FROM ${prefix}"Statement" s
+          JOIN ${prefix}"FiscalPeriod" p ON p.id = s."periodId"
+          WHERE p."publishedAt" IS NOT NULL AND s."dueDate" <= ${new Date(now)}
+          ORDER BY s."unitId", s."dueDate" DESC, s.id DESC
+        )
+        SELECT b."unitId", b."dueDate", b."issuedAt", b."amountRial"::text AS "amountRial",
+               SUM(l."debitRial" - l."creditRial")::text AS balance
+        FROM latest b
+        JOIN ${prefix}"JournalLine" l ON l."unitId" = b."unitId" AND l.account = 'receivable'
+        JOIN ${prefix}"JournalEntry" e ON e.id = l."entryId" AND e."createdAt" <= b."dueDate"
+        WHERE b."issuedAt" <= b."dueDate"
+        GROUP BY b."unitId", b."dueDate", b."issuedAt", b."amountRial"
+        ORDER BY b."dueDate" DESC, b."unitId"`,
       this.db.bookingEvent.findMany({where:{createdAt:{gte:since}},select:{createdAt:true,actorId:true,kind:true,status:true,booking:{select:{id:true,unitId:true,buildingId:true,facility:{select:{name:true}}}}}})
     ]);
     const recordedBookings=new Set(bookingSteps.map(x=>x.booking.id));
     const paymentUnits=new Map(payments.map(x=>[x.id,x.unitId]));
-    const deadlines=new Map(bills.map(x=>[x.unitId,x]));
-    const balances=new Map<string,bigint>();
-    for(const l of lines){
-      if(!l.unitId)continue;
-      const bill=deadlines.get(l.unitId);
-      if(!bill||l.entry.createdAt>bill.dueDate)continue;
-      balances.set(l.unitId,(balances.get(l.unitId)??BigInt(0))+BigInt(String(l.debitRial))-BigInt(String(l.creditRial)));
-    }
-    return {now,seen,bills:bills.filter(x=>x.issuedAt<=x.dueDate&&balances.has(x.unitId)).map(x=>({...x,balance:String(balances.get(x.unitId))})),events:[
+    return {now,seen,bills,events:[
       ...bookingSteps.map(x=>({b:x.booking.buildingId,u:x.booking.unitId,a:x.actorId,t:x.createdAt,s:'رزرو '+x.booking.facility.name,bookingState:x.status||x.kind,id:x.booking.id})),
       ...audit.filter(x=>x.targetType!=='Booking'||!recordedBookings.has(x.targetId)).map(x=>({b:x.buildingId,u:x.targetType.toLowerCase()==='unit'?x.targetId:paymentUnits.get(x.targetId),a:x.actorId,t:x.createdAt,s:x.action,id:x.targetId})),
       ...requests.map(x=>({b:x.request.buildingId,u:x.request.unitId,a:x.actorId,t:x.createdAt,s:'درخواست '+x.request.number+' • '+x.kind,id:x.request.id})),
@@ -223,7 +246,7 @@ export class PlatformController {
   }
   @Post('journeys')
   @Header('Cache-Control','private, no-store')
-  async journeys(@Body() b:{id:string;unit?:string}){
+  async journeys(@Req() req:Request,@Body() b:{id:string;unit?:string}){
     if(!b||typeof b.id!=='string'||!b.id||typeof b.unit!=='string')throw new BadRequestException();
     const buildingId=b.id,where={buildingId,...(b.unit?{unitId:b.unit}:{})};
     if(b.unit&&!await this.db.unit.findFirst({where:{buildingId,id:b.unit},select:{id:true}}))throw new BadRequestException();
@@ -256,7 +279,7 @@ export class PlatformController {
       ...bookings.map(x=>({...card(x.id,x.unitId,'رزرو','رزرو '+x.facility.name,x.status,[step(x.createdAt,'ثبت رزرو '+x.facility.name,x.userId,x.reason),...x.events.filter(e=>e.kind!=='created'||e.note).map(e=>step(e.createdAt,e.kind,e.actorId,e.note,e.status))],null,x.startAt),facility:x.facility.name,ends:x.endAt,people:x.people})),
       ...payments.map(x=>card(x.id,x.unitId,'مالی','پرداخت '+x.amountRial.toString()+' ریال',x.status,[step(x.createdAt,'ثبت پرداخت',x.makerId,x.memo),step(x.decidedAt,'بررسی مالی',x.checkerId,x.reason,x.status)]))
     ].sort((a,b)=>Number(b.latest)-Number(a.latest));
-    await this.db.$transaction(async tx=>this.audit.record(tx,{buildingId,targetType:b.unit?'unit':'building',targetId:b.unit||buildingId,action:'platform.journeys.read',payload:{count:rows.length}}));
+    await this.db.$transaction(async tx=>this.audit.record(tx,{buildingId,targetType:b.unit?'unit':'building',targetId:b.unit||buildingId,action:'platform.journeys.read',payload:{...auditOperator(req),count:rows.length}}));
     return {rows};
   }
   @Post('building')
@@ -305,7 +328,7 @@ export class PlatformController {
     return {checks:checks.map(x=>({...x,required:BANDS[x.band].approvals,roles:[...BANDS[x.band].approverRoles,'ADMIN']})),events,periods,statements,plan,debts:debts.map(x=>({unit:x.unitId,amount:String(BigInt(String(x._sum.debitRial??0))-BigInt(String(x._sum.creditRial??0)))}))};
   }
   @Post('unit')
-  async updateUnit(@Body() b:{id:string;buildingId:string;number:string;floor:number;block:string|null;areaM2:string;version:string}){
+  async updateUnit(@Req() req:Request,@Body() b:{id:string;buildingId:string;number:string;floor:number;block:string|null;areaM2:string;version:string}){
     if(!b || ![b.id,b.buildingId,b.number,b.areaM2,b.version].every(x=>typeof x==='string'&&x.trim())||b.number.length>10||
       (b.block!==null&&(typeof b.block!=='string'||b.block.length>40))||!Number.isInteger(b.floor)||b.floor< -5||b.floor>1000||
       !/^\d{1,6}(\.\d{1,2})?$/.test(b.areaM2)||Number(b.areaM2)<=0)throw new BadRequestException('شماره، طبقه یا متراژ نامعتبر است');
@@ -315,12 +338,12 @@ export class PlatformController {
       if(!prev||JSON.stringify([prev.number,prev.floor,prev.block,String(prev.areaM2)])!==b.version)throw new HttpException('واحد تغییر کرده است. تازه‌سازی کنید',409);
       const data={number:b.number.trim(),floor:b.floor,block:b.block?.trim()||null,areaM2:b.areaM2};
       await tx.unit.update({where,data});
-      await this.audit.record(tx,{buildingId:b.buildingId,targetType:'unit',targetId:b.id,action:'platform.unit',payload:{before:b.version,after:data,operator:process.env.PLATFORM_USER!}});
+      await this.audit.record(tx,{buildingId:b.buildingId,targetType:'unit',targetId:b.id,action:'platform.unit',payload:{before:b.version,after:data,...auditOperator(req)}});
       return {ok:true};
     },{isolationLevel:'Serializable'}).catch(e=>{if(['P2002','P2034'].includes(e.code))throw new HttpException('شماره تکراری یا تغییر هم‌زمان',409);throw e});
   }
   @Post('plan')
-  async updatePlan(@Body() b:{id:string;tier:string;state:string;until:string|null;revision:number}){
+  async updatePlan(@Req() req:Request,@Body() b:{id:string;tier:string;state:string;until:string|null;revision:number}){
     if(typeof b?.id!=='string'||!Number.isInteger(b.revision)||!['FREE','PANJEREH','TALAR','EMARAT'].includes(b.tier)||!['trial','active','paused','expired'].includes(b.state)||
       (b.until!==null&&(typeof b.until!=='string'||!/^\d{4}-\d\d-\d\d$/.test(b.until)||!Number.isFinite(Date.parse(b.until))||new Date(b.until).toISOString().slice(0,10)!==b.until)))throw new BadRequestException();
     return this.db.$transaction(async tx=>{
@@ -330,23 +353,23 @@ export class PlatformController {
       if((before?.revision??0)!==b.revision)throw new HttpException('نسخه عضویت تغییر کرده است',409);
       if(before)await tx.platformPlan.update({where:{...where,revision:b.revision},data:{...data,revision:{increment:1}}});
       else await tx.platformPlan.create({data:{...data,...where}});
-      await this.audit.record(tx,{buildingId:b.id,targetId:b.id,targetType:'building',action:'platform.plan',payload:{after:data,operator:process.env.PLATFORM_USER!}});
+      await this.audit.record(tx,{buildingId:b.id,targetId:b.id,targetType:'building',action:'platform.plan',payload:{after:data,...auditOperator(req)}});
       return {ok:true};
     });
   }
   @Post('edit')
-  async edit(@Body() b:{id:string;type:string;name:string;previous:string|null}){
+  async edit(@Req() req:Request,@Body() b:{id:string;type:string;name:string;previous:string|null}){
     if(!b?.id || typeof b.id!=='string'||typeof b.name!=='string'|| !b.name.trim() || b.name.length>100 || !['building','user'].includes(b.type) || !(b.previous===null||typeof b.previous==='string')) throw new BadRequestException();
     return this.db.$transaction(async tx=>{
       const name=b.name.trim();
       const result=b.type==='building'?await tx.building.updateMany({where:{id:b.id,name:b.previous??''},data:{name}}):await tx.user.updateMany({where:{id:b.id,displayName:b.previous},data:{displayName:name}});
       if(!result.count) throw new HttpException('داده تغییر کرده است. تازه‌سازی کنید',409);
-      await this.audit.record(tx,{buildingId:b.type==='building'?b.id:null,action:'platform.rename',targetType:b.type,targetId:b.id,payload:{operator:process.env.PLATFORM_USER!,before:b.previous,after:name}});
+      await this.audit.record(tx,{buildingId:b.type==='building'?b.id:null,action:'platform.rename',targetType:b.type,targetId:b.id,payload:{...auditOperator(req),before:b.previous,after:name}});
       return result;
     });
   }
   @Post('contact')
-  async contact(@Body() b:{id:string;phone:string;previous:string}){
+  async contact(@Req() req:Request,@Body() b:{id:string;phone:string;previous:string}){
     if(typeof b?.id!=='string'||typeof b.phone!=='string'||typeof b.previous!=='string')throw new BadRequestException();
     const phone=normalizePhone(b.phone);
     return this.db.$transaction(async tx=>{
@@ -355,18 +378,18 @@ export class PlatformController {
       const old=await tx.directoryContact.findUnique({where});
       if((old?.phone??u.phone)!==b.previous)throw new HttpException('اطلاعات تغییر کرده است',409);
       await tx.directoryContact.upsert({where,update:{phone},create:{...where,phone}});
-      await this.audit.record(tx,{targetType:'user',targetId:u.id,action:'platform.contact',payload:{operator:process.env.PLATFORM_USER!}});
+      await this.audit.record(tx,{targetType:'user',targetId:u.id,action:'platform.contact',payload:{...auditOperator(req)}});
       return {ok:true};
     },{isolationLevel:'Serializable'});
   }
   @Post('finance')
   finance(@Body() b:{id:string}){
     if(typeof b?.id!=='string'||!b.id)throw new BadRequestException();
-    if(!qa&&process.env.FINANCE_V2!=='true')throw new HttpException('Not Found',404);
+    if(!platformFinanceEnabled())throw new HttpException('Not Found',404);
     return financeReport(this.db,b.id);
   }
   @Post('annotation')
-  async annotation(@Body() b:{id:string;buildingId:string;kind:string;previous:string|null;value:string}){
+  async annotation(@Req() req:Request,@Body() b:{id:string;buildingId:string;kind:string;previous:string|null;value:string}){
     if(!b||![b.id,b.buildingId,b.value].every(v=>typeof v==='string'&&v.trim())||
       !['payment','invite'].includes(b.kind)||b.value.length>100||
       (b.previous!==null&&typeof b.previous!=='string'))throw new BadRequestException();
@@ -377,12 +400,12 @@ export class PlatformController {
         ?await tx.payment.updateMany({where:{...where,status:'PENDING',memo:b.previous},data:{memo:value}})
         :await tx.invite.updateMany({where:{...where,usedAt:null,expiresAt:{gt:new Date()},displayName:b.previous},data:{displayName:value}});
       if(result.count!==1)throw new HttpException('وضعیت یا اطلاعات تغییر کرده است. صفحه را تازه کنید.',409);
-      await this.audit.record(tx,{buildingId:b.buildingId,targetType:b.kind,targetId:b.id,action:'platform.annotation',payload:{before:b.previous,after:value}});
+      await this.audit.record(tx,{buildingId:b.buildingId,targetType:b.kind,targetId:b.id,action:'platform.annotation',payload:{...auditOperator(req),before:b.previous,after:value}});
       return {ok:true};
     });
   }
   @Post('support')
-  async support(@Body() b:{buildingId:string;id:string;note:string;assignee:string;status:string;previous:string|null}){
+  async support(@Req() req:Request,@Body() b:{buildingId:string;id:string;note:string;assignee:string;status:string;previous:string|null}){
     if(!b||![b.buildingId,b.id,b.note,b.status].every(x=>typeof x==='string'&&x.trim())||b.note.trim().length<5||b.note.length>500||typeof b.assignee!=='string')throw new BadRequestException('شرح رسیدگی بین ۵ و ۵۰۰ نویسه لازم است');
     return this.db.$transaction(async tx=>{
       const r=await tx.serviceRequest.findFirst({where:{buildingId:b.buildingId,id:b.id}});
@@ -394,7 +417,7 @@ export class PlatformController {
       }
       await tx.requestEvent.create({data:{requestId:r.id,kind:b.assignee?'assign':'note',note:'مدیر کل • '+b.note.trim(),status:b.assignee?'ASSIGNED':r.status,internal:!!b.assignee}});
       await tx.notification.create({data:{userId:b.assignee||r.requesterId,buildingId:r.buildingId,title:'پیگیری درخواست '+r.number,kind:'request',link:'/requests/'+r.id,body:b.note.trim()}});
-      await this.audit.record(tx,{buildingId:r.buildingId,targetType:'ServiceRequest',targetId:r.id,action:b.assignee?'platform.assign':'platform.respond',payload:{previous:r.assigneeId,next:b.assignee||r.assigneeId}});
+      await this.audit.record(tx,{buildingId:r.buildingId,targetType:'ServiceRequest',targetId:r.id,action:b.assignee?'platform.assign':'platform.respond',payload:{...auditOperator(req),previous:r.assigneeId,next:b.assignee||r.assigneeId}});
       return {ok:true};
     },{isolationLevel:'Serializable'});
   }
@@ -414,7 +437,7 @@ export class PlatformController {
     const devices=await this.db.pushDevice.findMany({where:{userId:b.userId}});
     const note=await this.db.$transaction(async tx=>{
       const n=await tx.notification.create({data:{...where,id:'msg'+nonce,link:b.link,title:b.title.trim(),kind:'platform'}});
-      await this.audit.record(tx,{action:'platform.notify',buildingId:b.buildingId,targetType:'notification',targetId:n.id,payload:{operator:process.env.PLATFORM_USER!}});
+      await this.audit.record(tx,{action:'platform.notify',buildingId:b.buildingId,targetType:'notification',targetId:n.id,payload:{...auditOperator(req)}});
       return n;
     });
     const delivered=await Promise.allSettled(devices.map(async ({endpoint})=>{
@@ -446,6 +469,16 @@ export class DeviceController {
   constructor(private db:PrismaService){}
   @Get('key')
   key(){return {key:process.env.VAPID_PRIVATE && process.env.VAPID_CONTACT ? process.env.VAPID_PUBLIC : null};}
+  @Post('status')
+  @Header('Cache-Control', 'no-store')
+  async status(@CurrentUser() user: SessionUser, @Body() body: { endpoint: string }) {
+    validateEndpoint(body?.endpoint);
+    const device = await this.db.pushDevice.findFirst({
+      where: { endpoint: body.endpoint, userId: user.id },
+      select: { userId: true },
+    });
+    return { active: !!device };
+  }
   @Post('register')
   async register(@CurrentUser() user:SessionUser,@Body() b:{endpoint:string;remove?:boolean}){
     validateEndpoint(b?.endpoint);

@@ -1,10 +1,12 @@
 'use client';
+import { useLoad } from '@/components/ServiceHub';
+import { Retry } from '@/components/Retry';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
 import { Card, Empty, ErrorNote, Row, Skeleton } from '@/components/ui';
-import { api, ApiError } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import { faDigits, jalaliDate } from '@/lib/format';
 import { type ImportListItem, JOB_FA, templateUrl, uploadSheet } from '@/lib/imports';
 import { useSession } from '@/lib/session';
@@ -21,8 +23,7 @@ function Upload() {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [list, setList] = useState<ImportListItem[] | null>(null);
-  useEffect(() => { if (buildingId) api<ImportListItem[]>(`/buildings/${buildingId}/imports`).then(setList).catch(() => setList([])); }, [buildingId]);
+  const { data: list, error: listError, refresh } = useLoad<ImportListItem[]>(buildingId ? `/buildings/${buildingId}/imports` : '');
 
   const send = async (f: File | undefined) => {
     if (!f || !buildingId) return;
@@ -36,7 +37,7 @@ function Upload() {
   return (
     <>
       <TopBar title="بارگذاری از اکسل" sub="واحدها و ساکنان، یک‌جا" back="/console/units" />
-      <main className="screen">
+      <main className="screen financeDesk pairedDesk">
         {error ? <ErrorNote message={error} /> : null}
         <Card className="form">
           <span className="lbl cardh">فایل واحدها و ساکنان</span>
@@ -61,7 +62,7 @@ function Upload() {
         <Card>
           <span className="lbl cardh">بارگذاری‌های پیشین</span>
           <div className="list">
-            {list === null ? <Skeleton h={56} n={2} /> : list.length === 0 ? <Empty text="هنوز فایلی بارگذاری نشده است." /> : list.map((j) => (
+            {listError ? <Retry message={listError} retry={refresh} /> : !list ? <Skeleton h={56} n={2} /> : list.length === 0 ? <Empty text="هنوز فایلی بارگذاری نشده است." /> : list.map((j) => (
               <Row key={j.id} onClick={() => router.push(`/console/import/${j.id}`)} title={<bdi>{j.fileName}</bdi>}
                 sub={`${jalaliDate(j.createdAt)}${j.actor.displayName ? ` · ${j.actor.displayName}` : ''} · ${faDigits(j.summary.rows)} ردیف${j.summary.committed ? ` · ${faDigits(j.summary.committed.units)} واحد، ${faDigits(j.summary.committed.added + j.summary.committed.invited)} نفر` : ''}`}
                 trailing={<span className={`chip ${JOB_FA[j.status].tone}`}>{JOB_FA[j.status].fa}</span>} />

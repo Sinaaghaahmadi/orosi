@@ -1,0 +1,61 @@
+/* Shared navigation and type rhythm */
+.menu,#language{min-width:44px;min-height:44px}
+.way a,.controls>*{display:inline-flex;align-items:center;min-height:44px;font-size:14px}
+h1:focus{outline:none}
+h1,.identity,.hero p{text-wrap:balance}
+[data-place=window] .hero p{line-height:1.95;margin-block:16px 28px}
+[data-place=window] .identity{font-weight:550}
+.hot span{opacity:1;background:#04142ce8;color:white;font-size:14px}
+html[lang=en] .primary svg{transform:rotate(180deg)}
+html[lang=en] h1{line-height:1.2;letter-spacing:-.035em}
+html[lang=en] .hero p{line-height:1.65}
+@media(max-width:1150px){
+ nav.open{gap:0;padding:10px;max-height:calc(100svh - 90px);overflow:auto;align-items:stretch}
+ nav.open a{display:flex;align-items:center;min-height:46px;padding-inline:18px}
+ nav.open a.current{background:#ffffff10;border-radius:12px;color:var(--gold)}
+}
+@media(max-width:740px),(max-aspect-ratio:4/5){
+ header{gap:4px;margin-inline:4%}
+ header .pill{padding:9px 12px;min-height:44px}
+ [data-place=window] .hero p{font-size:16px;margin:14px auto 20px;line-height:1.9}
+ [data-place=window] .hero h1{font-size:clamp(25px,7.6vw,38px);line-height:1.52}
+ [data-place=window] .identity{font-size:14px;margin-bottom:12px}
+ [data-place=window] .row{gap:14px;flex-wrap:wrap}
+ [data-place=window] .row a{min-height:46px;font-size:14px}
+ [data-place=window] .row .primary{padding:12px 16px;gap:8px}
+ [data-place=window] .watch svg{display:none}
+ body[data-place=window] .art{bottom:6%;height:46%}
+ body[data-place=window] .scene:after{background:linear-gradient(transparent 87%,#01112a 95%)}
+ .hot span{font-size:13px}
+ .tools{gap:8px}
+ html[lang=en] [data-place=window] .hero h1{line-height:1.25}
+}
+@media(max-width:359px){
+ header .pill svg,[data-place=window] .primary svg{display:none}
+ [data-place=window] .hero p{font-size:15px}
+ [data-place=window] .row{gap:8px}
+ [data-place=window] .row a{font-size:13px}
+}
+/* Keep quotes independent of the contrast of the building photograph. */
+.inside:has(#count) .scene{opacity:.11}
+.inside:has(#count) main{margin-top:clamp(14px,3vh,40px)}
+.inside:has(#count) h1{margin:0 0 8px;font-size:clamp(24px,3vw,44px)}
+.inside:has(#count) .intro>p{line-height:1.85;margin:0 0 22px;color:#c4d3ed}
+.intro>label:has(#count){display:flex;justify-content:space-between;align-items:center;font-weight:600}
+#count{text-align:center;border-color:#8297b5;margin:0;font-size:18px;direction:ltr}
+.roles:has(+.comparison){display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0 20px}
+.roles:has(+.comparison) button{padding:5px;border-radius:12px;border-color:#526884}
+.roles:has(+.comparison) button[aria-pressed=true]{background:var(--gold);color:#031630;font-weight:700}
+.comparison{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.comparison a{display:flex;flex-direction:column;gap:8px;padding:20px;background:#0a2245;border-color:#345070;font-variant-numeric:tabular-nums}
+.comparison a[aria-current]{border-color:var(--gold);color:var(--gold)}
+.comparison+.guide{border-block:1px solid #ffffff25}
+.comparison+.guide summary{border:0}
+#annualTotal{margin:4px 0;color:#fff}
+.inside:has(#count) .tabs a{flex:1;text-align:center;min-height:44px}
+@media(max-width:740px){
+ .comparison{grid-template-columns:1fr;gap:8px;margin-block:16px}
+ .comparison a{flex-direction:row;align-items:center;justify-content:space-between;padding:14px;font-size:15px;flex-wrap:wrap}
+ .inside:has(#count) .tabs{margin-block:18px}
+ .inside:has(#count) .tabs a{padding:10px 4px}
+}

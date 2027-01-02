@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Get, Header, HttpException, Ip, Post, ServiceUnavailableException } from '@nestjs/common';
-import { Equals, IsInt, Length, Matches, Max, Min } from 'class-validator';
+import { Equals, IsIn, IsOptional, IsInt, Length, Matches, Max, Min } from 'class-validator';
 import { randomUUID, createHmac } from 'node:crypto';
 import { otpCode } from '../common/hash.js';
 import { normalizePhone } from '../common/phone.js';
@@ -12,6 +12,7 @@ class Contact {
   @Equals(true) consent!: boolean;
 }
 class BuildingContact extends Contact {
+  @IsOptional() @IsIn(['price','hall','house']) plan?: string;
   @Length(1, 90) @Matches(/\S/) name!: string;
   @Length(0, 80) area!: string;
   @IsInt() @Min(2) @Max(10000) units!: number;
@@ -40,7 +41,7 @@ export class LeadsController {
   options() {
     const env=process.env;
     return { sms: Boolean(env.LEAD_OTP_SECRET && env.LEAD_OTP_SECRET.length>=32 &&
-      env.KAVENEGAR_API_KEY && env.KAVENEGAR_OTP_TEMPLATE &&
+      env.KAVENEGAR_API_KEY?.trim() && env.KAVENEGAR_OTP_TEMPLATE?.trim() &&
       env.SMS_PROVIDER==='kavenegar' && env.KAVENEGAR_ENABLED==='true') };
   }
 
@@ -62,7 +63,7 @@ export class LeadsController {
       if(await table.count({where:{network}})>=12)throw new HttpException('بعداً تلاش کنید',429);
       await table.create({data:{id:randomUUID(),phone,network,tries:5,digest:'callback'}});
       if(await tx.siteLead.count({where:{phone,createdAt:{gt:since}}})>=3)return;
-      await tx.siteLead.createMany({data:[{id:randomUUID(),phone,name,area:body.area.trim(),units:body.units,verified:false}],skipDuplicates:true});
+      await tx.siteLead.createMany({data:[{id:randomUUID(),phone,name,area:body.area.trim(),plan:body.plan,units:body.units,verified:false}],skipDuplicates:true});
     },{isolationLevel:'Serializable'});
     return {received:true};
   }
@@ -84,7 +85,13 @@ export class LeadsController {
         throw new HttpException('کمی بعد دوباره تلاش کنید',429);
       await table.create({data:{id,phone,network,digest:digest(id+code)}});
     }, {isolationLevel:'Serializable'});
-    await this.sms.sendOtp(phone, code);
+    try {
+      await this.sms.sendOtp(phone, code);
+    } catch (error) {
+      // Retain the rate limit record while invalidating the undelivered challenge.
+      await this.db.leadChallenge.updateMany({where:{id},data:{tries:5}});
+      throw error;
+    }
     return { challenge: id };
   }
 
@@ -105,10 +112,10 @@ export class LeadsController {
       await tx.leadChallenge.delete({where:{id}});
       const existing = await tx.siteLead.findFirst({where:{phone,name,closed:false}});
       if(existing){
-        if(!existing.verified)await tx.siteLead.update({where:{id:existing.id},data:{verified:true,units:body.units,area:body.area.trim()}});
+        if(!existing.verified)await tx.siteLead.update({where:{id:existing.id},data:{verified:true,units:body.units,area:body.area.trim(),plan:body.plan}});
         return {id:existing.id,duplicate:existing.verified};
       }
-      await tx.siteLead.create({data:{verified:true,id,phone,name,area:body.area.trim(),units:body.units}});
+      await tx.siteLead.create({data:{verified:true,id,phone,name,area:body.area.trim(),plan:body.plan,units:body.units}});
       return { id, duplicate:false };
     });
     if (!lead) throw new BadRequestException();

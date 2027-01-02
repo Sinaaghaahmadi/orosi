@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { apiVersion } from './release.js';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -14,7 +15,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
   const logger = new Logger('bootstrap');
 
-  app.set('trust proxy', 1); // behind nginx
+  app.set('trust proxy', process.env.OROSI_PROXY_HOPS === '2' ? 2 : 1);
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cookieParser());
   // photos and documents travel as base64 JSON (at most 700 KB of file, about 950 KB encoded); everything else is far smaller
@@ -33,7 +34,7 @@ async function bootstrap() {
   const doc = new DocumentBuilder()
     .setTitle('Orosi API')
     .setDescription('Building fiduciary finance. Amounts are integer rials as decimal strings.')
-    .setVersion('0.3.0')
+    .setVersion(apiVersion)
     .addCookieAuth('orosi_session')
     .build();
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, doc));

@@ -1,5 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useLoad } from '@/components/ServiceHub';
+import { Retry } from '@/components/Retry';
+import { useState } from 'react';
 import { TopBar } from '@/components/Shell';
 import { StaffGate } from '@/components/StaffGate';
 import { Card, ErrorNote } from '@/components/ui';
@@ -23,7 +25,7 @@ export default function InvitesPage() {
 function Invite() {
   const { buildingId, roles } = useSession();
   const allowed = [...new Set(roles.flatMap((r) => INVITABLE[r] ?? []))];
-  const [units, setUnits] = useState<UnitRow[] | null>(null);
+  const { data: units, error: unitError, refresh } = useLoad<UnitRow[]>(buildingId ? `/buildings/${buildingId}/units` : '');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<Role>('OWNER');
   const [unitId, setUnitId] = useState('');
@@ -31,7 +33,6 @@ function Invite() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ phone: string; role: Role; unit: string | null; expiresAt: string } | null>(null);
 
-  useEffect(() => { if (buildingId) api<UnitRow[]>(`/buildings/${buildingId}/units`).then(setUnits).catch(() => setUnits([])); }, [buildingId]);
 
   const needsUnit = UNIT_ROLES.includes(role);
   const digits = asciiDigits(phone);
@@ -70,6 +71,7 @@ function Invite() {
                 <option value="">انتخاب واحد…</option>
                 {units?.map((u) => <option key={u.id} value={u.id}>واحد {faDigits(u.number)}</option>)}
               </select>
+              {unitError ? <Retry message={unitError} retry={refresh} /> : !units ? <span role="status">در حال دریافت واحدها…</span> : null}
               {units && units.length === 0 ? <span className="hint">ساختمان هنوز واحدی ندارد. ابتدا از «واحدها و افراد» واحد اضافه کنید.</span> : null}
             </div>
           ) : null}

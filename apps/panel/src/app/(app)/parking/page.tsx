@@ -1,5 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { Retry } from '@/components/Retry';
+import { useLoad } from '@/components/ServiceHub';
+import { useState } from 'react';
 import { PlateInput, type PlateParts, PlateView, emptyPlate, plateOf } from '@/components/Plate';
 import { TopBar } from '@/components/Shell';
 import { Card, Empty, ErrorNote, Eyebrow, Row, Skeleton } from '@/components/ui';
@@ -19,16 +21,12 @@ const dayFa = (plus: number) => {
 export default function ParkingPage() {
   const { buildingId, roles, unit, atDesk } = useSession();
   const desk = atDesk || roles.some((r) => ['MANAGER', 'BOARD', 'ADMIN'].includes(r));
-  const [data, setData] = useState<ParkingMine | null>(null);
+  const { data, error: loadError, refresh } = useLoad<ParkingMine>(buildingId && unit ? `/buildings/${buildingId}/parking/mine` : '');
   const [tick, setTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const reload = () => setTick((t) => t + 1);
-
-  useEffect(() => {
-    if (buildingId && unit) api<ParkingMine>(`/buildings/${buildingId}/parking/mine`).then(setData).catch((e) => setError(e.message));
-  }, [buildingId, unit, tick]);
+  const reload = () => { refresh(); setTick((t) => t + 1); };
 
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true); setError(null); setOk(null);
@@ -42,8 +40,8 @@ export default function ParkingPage() {
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
         {desk ? <DeskLookup buildingId={buildingId} /> : null}
-        {unit ? (data === null ? <Skeleton h={120} n={3} /> : <Resident data={data} buildingId={buildingId!} busy={busy} act={act} />) : null}
-        {desk ? <GuestBoard buildingId={buildingId} tick={tick} /> : null}
+        {unit ? (loadError ? <Retry message={loadError} retry={refresh} /> : !data ? <Skeleton h={120} n={3} /> : <Resident data={data} buildingId={buildingId!} busy={busy} act={act} />) : null}
+        {desk ? <GuestBoard key={tick} buildingId={buildingId} /> : null}
       </main>
     </>
   );
@@ -133,27 +131,24 @@ function HoldForm({ data, buildingId, busy, act, onDone }: { data: ParkingMine; 
   const [hours, setHours] = useState(3);
   const [name, setName] = useState('');
   const [plate, setPlate] = useState<PlateParts>(emptyPlate);
-  const [day, setDay] = useState<GuestSpotDay[] | null>(null);
-  useEffect(() => {
-    api<GuestSpotDay[]>(`/buildings/${buildingId}/parking/guest?day=${tehranDay(plus)}`).then(setDay).catch(() => setDay([]));
-  }, [buildingId, plus]);
+  const { data: day, error: dayError, refresh } = useLoad<GuestSpotDay[]>(buildingId ? `/buildings/${buildingId}/parking/guest?day=${tehranDay(plus)}` : '');
   const h = Math.max(hour, firstHour);
   const startsAt = new Date(`${tehranDay(plus)}T${String(h).padStart(2, '0')}:00:00+03:30`);
   const endsAt = new Date(startsAt.getTime() + hours * 3600_000);
   const free = day?.filter((s) => !s.holds.some((x) => new Date(x.startsAt) < endsAt && startsAt < new Date(x.endsAt))).length ?? null;
   const p = plateOf(plate);
   return (
-    <form className="form" onSubmit={(e) => { e.preventDefault(); void act(() => api(`/buildings/${buildingId}/parking/holds`, { json: { unitId, startsAt: startsAt.toISOString(), hours, ...(name.trim() ? { guestName: name.trim() } : {}), ...(p ? { plate: p } : {}) } }), 'جای مهمان گرفته شد و لابی خبردار شد.').then(onDone); }}>
+    <form className="form" onSubmit={(e) => { e.preventDefault(); if (!free) return; void act(() => api(`/buildings/${buildingId}/parking/holds`, { json: { unitId, startsAt: startsAt.toISOString(), hours, ...(name.trim() ? { guestName: name.trim() } : {}), ...(p ? { plate: p } : {}) } }), 'جای مهمان گرفته شد و لابی خبردار شد.').then(onDone); }}>
       {data.units.length > 1 ? <div className="filters" role="group" aria-label="واحد">{data.units.map((u) => <button key={u.id} type="button" aria-pressed={unitId === u.id} onClick={() => setUnitId(u.id)}>واحد {faDigits(u.number)}</button>)}</div> : null}
       <div className="wk days" role="group" aria-label="روز">{Array.from({ length: data.limits.aheadDays }, (_, i) => <button key={i} type="button" aria-pressed={plus === i} onClick={() => setPlus(i)}>{dayFa(i)}</button>)}</div>
       <div className="grid2">
         <div className="field"><label htmlFor="hh">از ساعت</label><select id="hh" value={h} onChange={(e) => setHour(Number(e.target.value))}>{Array.from({ length: 24 - firstHour }, (_, i) => firstHour + i).map((x) => <option key={x} value={x}>{faDigits(String(x).padStart(2, '0'))}:۰۰</option>)}</select></div>
         <div className="field"><label htmlFor="hs">چند ساعت</label><select id="hs" value={hours} onChange={(e) => setHours(Number(e.target.value))}>{[1, 2, 3, 4, 6, 8, 12, 24].map((x) => <option key={x} value={x}>{faDigits(x)} ساعت</option>)}</select></div>
       </div>
-      <span className={`lbl ${free === 0 ? 'crit-t' : ''}`}>{free === null ? '…' : free === 0 ? 'در این ساعت همهٔ جاهای مهمان پر است.' : `${faDigits(free)} از ${faDigits(day!.length)} جای مهمان در این ساعت خالی است.`}</span>
+      {dayError ? <Retry message={dayError} retry={refresh} /> : <span className={`lbl ${free === 0 ? 'crit-t' : ''}`}>{free === null ? '…' : free === 0 ? 'در این ساعت همهٔ جاهای مهمان پر است.' : `${faDigits(free)} از ${faDigits(day!.length)} جای مهمان در این ساعت خالی است.`}</span>}
       <div className="field"><label htmlFor="gn">نام مهمان (اختیاری)</label><input id="gn" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></div>
       <div className="field"><span>پلاک مهمان (اختیاری، لابی با آن راهش می‌دهد)</span><PlateInput idPrefix="gp" value={plate} onChange={setPlate} /></div>
-      <div className="grid2"><button className="btn sec" type="button" onClick={onDone}>انصراف</button><button className="btn" type="submit" disabled={busy || free === 0}>گرفتن جا</button></div>
+      <div className="grid2"><button className="btn sec" type="button" onClick={onDone}>انصراف</button><button className="btn" type="submit" disabled={busy || !free}>گرفتن جا</button></div>
     </form>
   );
 }
@@ -180,16 +175,13 @@ function DeskLookup({ buildingId }: { buildingId: string | null }) {
   );
 }
 
-function GuestBoard({ buildingId, tick }: { buildingId: string | null; tick: number }) {
-  const [day, setDay] = useState<GuestSpotDay[] | null>(null);
-  useEffect(() => {
-    if (buildingId) api<GuestSpotDay[]>(`/buildings/${buildingId}/parking/guest?day=${tehranDay(0)}`).then(setDay).catch(() => setDay([]));
-  }, [buildingId, tick]);
+function GuestBoard({ buildingId }: { buildingId: string | null; }) {
+  const { data: day, error: dayError, refresh } = useLoad<GuestSpotDay[]>(buildingId ? `/buildings/${buildingId}/parking/guest?day=${tehranDay(0)}` : '');
   return (
     <Card>
       <span className="lbl cardh">جاهای مهمان امروز</span>
       <div className="list">
-        {day === null ? <Skeleton h={48} n={2} /> : day.length === 0 ? <Empty text="جای مهمانی تعریف نشده است." /> : day.map((s) => (
+        {dayError ? <Retry message={dayError} retry={refresh} /> : !day ? <Skeleton h={48} n={2} /> : day.length === 0 ? <Empty text="جای مهمانی تعریف نشده است." /> : day.map((s) => (
           <Row key={s.id} title={`جای ${s.code}${s.level ? ` · طبقهٔ ${faDigits(s.level)}` : ''}`} sub={s.holds.length ? s.holds.map((h) => `${hm(h.startsAt)}–${hm(h.endsAt)} واحد ${faDigits(h.unit ?? '')}${h.guestName ? ` (${h.guestName})` : ''}`).join(' · ') : 'تمام روز خالی'} trailing={s.holds.length ? <span className="chip warn">{faDigits(s.holds.length)} نوبت</span> : <span className="chip ok">خالی</span>} />
         ))}
       </div>

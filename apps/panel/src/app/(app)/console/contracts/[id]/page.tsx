@@ -38,7 +38,7 @@ function ContractView() {
     if (buildingId) api<Contract>(`/buildings/${buildingId}/contracts/${id}`).then(setC).catch((e) => setError(e.message));
   }, [buildingId, id]);
 
-  if (!c) return <><TopBar title="قرارداد" back="/console/contracts" /><main className="screen">{error ? <ErrorNote message={error} /> : <Skeleton h={180} />}</main></>;
+  if (!c) return <><TopBar title="قرارداد" back="/console/contracts" /><main className="screen financeDesk">{error ? <ErrorNote message={error} /> : <Skeleton h={180} />}</main></>;
 
   const st = STATUS[c.status];
   const open = c.status !== 'RENEWED' && c.status !== 'ENDED';
@@ -60,7 +60,7 @@ function ContractView() {
   return (
     <>
       <TopBar title={`${KIND[c.kind]} ${faDigits(c.number)}`} back="/console/contracts" />
-      <main className="screen">
+      <main className="screen financeDesk">
         {error ? <ErrorNote message={error} /> : null}
         <Card className="royal">
           <Eyebrow brand={CATEGORY[c.category] ?? c.category}>{KIND[c.kind]}</Eyebrow>

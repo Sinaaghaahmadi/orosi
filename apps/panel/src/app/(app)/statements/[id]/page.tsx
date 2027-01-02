@@ -1,9 +1,11 @@
 'use client';
+import { Retry } from '@/components/Retry';
+import { useLoad } from '@/components/ServiceHub';
 import Link from 'next/link';
-import { use, useEffect, useState } from 'react';
+import { use } from 'react';
 import { TopBar } from '@/components/Shell';
-import { Amount, Card, ErrorNote, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
-import { api, type Statement } from '@/lib/api';
+import { Amount, Card, Row, Seal, Skeleton, StatusChip } from '@/components/ui';
+import { type Statement } from '@/lib/api';
 import { toman, area, faDigits, jalaliDate } from '@/lib/format';
 import { DocStrip } from '@/components/Docs';
 import { statementDocs } from '@/lib/docs';
@@ -11,9 +13,11 @@ import { statementDocs } from '@/lib/docs';
 /** OA-05 Statement detail: every line with its basis and evidence; the closing seal; pay. */
 export default function StatementPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [s, setS] = useState<Statement | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => { api<Statement>(`/statements/${id}`).then(setS).catch((e) => setError(e.message)); }, [id]);
+  return <StatementDetail key={id} id={id} />;
+}
+
+function StatementDetail({ id }: { id: string }) {
+  const { data: s, error, refresh } = useLoad<Statement>(`/statements/${id}`);
 
   const assigned=s?.lines.filter(l=>l.split) ?? [];
   const owners=assigned.reduce((t,l)=>t+BigInt(l.split!.owner),0n);
@@ -28,13 +32,13 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
           <div>مستأجر · {toman(String(tenants))} تومان</div>
           <span className="lbl">فقط اقلام تفکیک‌شده در این جمع هستند. پرداخت‌ها از ماندهٔ کل واحد کسر می‌شوند.</span>
         </Card>}
-        {error ? <ErrorNote message={error} /> : null}
-        {!s ? <><Skeleton h={120} /><Skeleton h={200} /></> : (
+        {error ? <Retry message={error} retry={refresh} /> : !s ? <><Skeleton h={120} /><Skeleton h={200} /></> : (
           <>
             {s.status === 'OVERDUE' ? <div className="banner crit">شارژ {s.period.label} از {jalaliDate(s.dueDate)} سررسید گذشته است. برای پرداخت یا گفت‌وگو با مدیر ساختمان، از همین‌جا اقدام کنید.</div> : null}
             <Card className="royal">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="lbl cardh">{s.status === 'PAID' ? 'پرداخت‌شده' : 'قابل پرداخت'}</span><StatusChip status={s.status} /></div>
-              <Amount rial={s.amountRial} size="hero" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span className="lbl cardh">{s.outstandingRial == null ? 'مبلغ اولیه' : 'ماندهٔ این صورت‌حساب'}</span><StatusChip status={s.status} /></div>
+              <Amount rial={s.outstandingRial ?? s.amountRial} size="hero" />
+              {s.outstandingRial != null && <span className="lbl">مبلغ اولیه {toman(s.amountRial)} تومان</span>}
               <span className="lbl">مهلت پرداخت: {jalaliDate(s.dueDate, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
             </Card>
             <Card className="parch">
@@ -60,13 +64,12 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
             </Card>
             {s.status !== 'PAID' ? (
               <>
-                <button className="btn" type="button" disabled title="درگاه بانک در نسخه‌ی ۰٫۳ فعال می‌شود">پرداخت <Amount rial={s.amountRial} /></button>
-                <Link className="btn sec" href={`/dues?amount=${s.amountRial}`}>کارت‌به‌کارت یا واریز کرده‌ام: گزارش واریز</Link>
-                <p className="lbl" style={{ textAlign: 'center', fontSize: '.8125rem', color: 'var(--text2)' }}>درگاه بانک بعداً فعال می‌شود. تا آن موقع واریزتان را گزارش کنید تا حسابدار با صورت‌حساب بانک تطبیق دهد و در دفتر بنشیند.</p>
+                <p className="lbl">درگاه بانکی فعال نیست. اگر قبلاً واریز کرده‌اید، مبلغ روی رسید را گزارش کنید.</p>
+                <Link className="btn sec" href={`/dues?statement=${encodeURIComponent(s.id)}`}>گزارش واریز انجام‌شده</Link>
               </>
             ) : null}
-            <Link className="btn sec" href="/help">سؤال درباره‌ی یک قلم</Link>
-            <p className="lbl" style={{ fontSize: '.75rem', color: 'var(--text3)' }}>معادل رسمی: {faDigits(s.amountRial.replace(/\B(?=(\d{3})+(?!\d))/g, '٬'))} ریال</p>
+            <Link className="btn sec" href={`/support?statement=${encodeURIComponent(s.id)}`}>پرسش دربارهٔ این صورت‌حساب</Link>
+            <p className="lbl" style={{ fontSize: '.75rem', color: 'var(--text3)' }}>مبلغ اولیه: {faDigits(s.amountRial.replace(/\B(?=(\d{3})+(?!\d))/g, '٬'))} ریال</p>
           </>
         )}
       </main>

@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {api} from '@/lib/api';
+import {api, type Statement} from '@/lib/api';
 import {useSession} from '@/lib/session';
 import {TopBar} from './Shell';
 import {faDigits} from '@/lib/format';
@@ -39,23 +39,39 @@ export function Thread({ticket,root,admin=false,done}:{ticket:Ticket;root:string
  <button className="btn sec" type="button" disabled={busy} onClick={()=>void respond('',true)}>بستن تیکت</button></form>}
  <button className="btn sec" onClick={done}>بازگشت به فهرست</button></section>
 }
-export function Hub({page}:{page:'support'|'notify'|'identity'}){
+export function StatementSupport({ id }: { id: string }) {
+  const { buildingId, setBuildingId, loading } = useSession();
+  const { data: statement, error, refresh } = useLoad<Statement>('/statements/' + encodeURIComponent(id));
+  if (error) return <main className="screen"><p role="alert">{error}</p>
+    <button className="btn" onClick={refresh}>تلاش دوباره</button><Link href="/statements">صورت‌حساب‌ها</Link></main>;
+  if (loading || !statement) return <main className="screen">در حال دریافت صورت‌حساب…</main>;
+  if (buildingId !== statement.building.id) return <main className="screen">
+    <p>این پرسش مربوط به {statement.building.name} است.</p>
+    <button className="btn" onClick={() => setBuildingId(statement.building.id)}>تغییر ساختمان به {statement.building.name}</button>
+    <Link href="/statements">انصراف</Link>
+  </main>;
+  return <Hub page="support" statement={statement} />;
+}
+
+export function Hub({page,statement}:{statement?:Statement;page:'support'|'notify'|'identity'}){
  const {buildingId,unit,atDesk,crewOnly,isStaff}=useSession();
  const root='/buildings/'+buildingId+'/services';
  const back=crewOnly?atDesk?'/lobby':'/console/requests':isStaff?'/console':'/home';
  return <><TopBar back={back} title={{support:'تیکت‌ها',notify:'اعلان حسابداری',identity:'مشخصات واحد'}[page]}/>
- <main className="screen hub" key={root+unit?.id}>{buildingId&&(page==='support'?<Support root={root}/>:page==='notify'?<Notify root={root}/>:unit?<Identity root={root} id={unit.id} number={unit.number}/>:<Link href="/profile">انتخاب واحد</Link>)}</main></>
+ <main className="screen hub" key={root+unit?.id}>{buildingId&&(page==='support'?<Support root={root} statement={statement}/>:page==='notify'?<Notify root={root}/>:unit?<Identity root={root} id={unit.id} number={unit.number}/>:<Link href="/profile">انتخاب واحد</Link>)}</main></>
 }
-function Support({root}:{root:string}){
+function Support({root,statement}:{root:string;statement?:Statement}){
  const {data,error,refresh}=useLoad<{available:string[];tickets:Ticket[]}>(root+'/tickets');
- const [selected,pick]=useState<Ticket>(),[form,create]=useState(false),[message,say]=useState(''),[busy,set]=useState(false);
+ const [selected,pick]=useState<Ticket>(),[form,create]=useState(!!statement),[message,say]=useState(''),[busy,set]=useState(false);
  if(selected)return <Thread root={root} ticket={selected} done={()=>{pick(undefined);refresh()}}/>;
  if(!data)return <p>{error||'در حال دریافت…'}</p>;
  return <>{message&&<p role="status">{message}</p>}
  {form?<form className="card" onSubmit={async e=>{e.preventDefault();set(true);try{await api(root+'/tickets',{json:Object.fromEntries(new FormData(e.currentTarget))});say('تیکت ثبت شد');create(false);refresh()}catch(err){say(msg(err))}finally{set(false)}}}>
  <label>چه کسی پیام را ببیند؟<select required name="destination" defaultValue=""><option disabled value="">انتخاب مقصد</option>{data.available.map(r=><option key={r} value={r}>{destinations[r]}</option>)}</select></label>
  <small>همهٔ اعضای تیم انتخاب‌شده پیام را می‌بینند. رمز یا اطلاعات کارت ننویسید.</small>
- <label>موضوع<input required name="subject" maxLength={90}/></label><label>شرح درخواست<textarea required name="body" maxLength={1800}/></label>
+ {statement && <strong>{statement.building.name} · واحد {faDigits(statement.unit.number)}</strong>}
+ <label>موضوع<input required name="subject" maxLength={90} defaultValue={statement ? `صورت‌حساب ${statement.period.label} · واحد ${faDigits(statement.unit.number)}` : ''}/></label>
+ <label>شرح درخواست<textarea required name="body" maxLength={1800} defaultValue={statement ? `شناسهٔ صورت‌حساب ${statement.id}\n` : ''}/></label>
  <button className="btn" disabled={busy}>ارسال تیکت</button><button type="button" className="btn sec" onClick={()=>create(false)}>انصراف</button></form>:
  <><button className="btn" onClick={()=>{say('');create(true)}}>تیکت جدید</button>
  {data.tickets.length===0&&<p>هنوز تیکتی ندارید.</p>}

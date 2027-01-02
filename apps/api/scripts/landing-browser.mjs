@@ -28,6 +28,8 @@ export async function landingChecks(browser) {
     await el('.watch').click();
     await el('#simulation .action button').click();
     await el('#simulation .action button').click();
+    assert.equal(await el(".figures b").last().innerText(),locale?"26,000,000":"۲۶٬۰۰۰٬۰۰۰");
+    await el("#simulation .action button").click();
     assert.equal(await el('.figures b').last().innerText(),locale?'23,600,000':'۲۳٬۶۰۰٬۰۰۰');
     await fits();
     await el('.roles button').nth(2).click();

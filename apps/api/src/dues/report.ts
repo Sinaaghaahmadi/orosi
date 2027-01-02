@@ -15,7 +15,7 @@ export async function financeReport(db:PrismaService,buildingId:string){
    const days=due===undefined?0:Math.ceil((Date.now()-due)/86400000);
    ages[due===undefined?4:days<=0?0:days<=30?1:days<=90?2:3]+=balance;
  }
- const commitments=await tx.expense.groupBy({by:['fund','category','status'],where:{buildingId,status:{in:['PENDING','APPROVED']}},_sum:{amountRial:true}});
+ const commitments=await tx.expense.groupBy({by:['fund','category','status'],where:{buildingId,status:'PENDING'},_sum:{amountRial:true}});
  return {trial:trial.map(x=>({fund:x.fund,account:x.account,debit:String(x._sum.debitRial??0),credit:String(x._sum.creditRial??0)})),ages:ages.map(String),credit:String(credit),commitments:commitments.map(x=>({fund:x.fund,category:x.category,status:x.status,amount:String(x._sum.amountRial??0)}))};
  },{isolationLevel:'RepeatableRead'});
 }

@@ -9,7 +9,7 @@ import { InboxService } from '../inbox/inbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { looksLike } from '../requests/requests.service.js';
 import { PHOTO_MAX_BYTES, PHOTO_MIME } from '../requests/policy.js';
-import { sweepOverdue } from '../statements/statement-status.js';
+import { statementAllocation, sweepOverdue } from '../statements/statement-status.js';
 
 const RESIDENT: Role[] = ['OWNER', 'TENANT', 'PROXY'];
 const OFFICE: Role[] = ['MANAGER', 'ACCOUNTANT', 'BOARD', 'ADMIN'];
@@ -43,7 +43,7 @@ export class DuesService {
    * The resident says «I paid»: amount, bank tracking number, day, optional receipt photo. It waits as PENDING, exactly
    * like a payment the manager writes down, until the accountant confirms it against the bank statement.
    */
-  async report(buildingId: string, input: { unitId?: string; amountRial: string; bankReference: string; paidOn: string; memo?: string; receipt?: { mime: string; dataBase64: string } }, userId: string) {
+  async report(buildingId: string, input: { unitId?: string; statementId?: string; expectedOutstandingRial?: string; amountRial: string; bankReference: string; paidOn: string; memo?: string; receipt?: { mime: string; dataBase64: string } }, userId: string) {
     const unitId = await this.residentUnit(buildingId, userId, input.unitId);
     const amount = parseRial(input.amountRial);
     if (amount <= 0n) throw new BadRequestException('مبلغ باید بزرگ‌تر از صفر باشد');
@@ -62,11 +62,26 @@ export class DuesService {
       receipt = { receiptMime: input.receipt.mime, receipt: new Uint8Array(bytes), receiptSha256: createHash('sha256').update(bytes).digest('hex') };
     }
     const p = await this.prisma.$transaction(async (tx) => {
+      if (input.statementId != null || input.expectedOutstandingRial != null) {
+        if (!input.unitId || !input.statementId || !input.expectedOutstandingRial) {
+          throw new BadRequestException('اطلاعات صورت‌حساب کامل نیست');
+        }
+        await lockBuildingLedger(tx, buildingId);
+        const source = await tx.statement.findFirst({
+          where: { id: input.statementId, buildingId, unitId, period: { publishedAt: { not: null } } },
+          select: { id: true },
+        });
+        if (!source) throw new ForbiddenException('صورت‌حساب برای این واحد در دسترس نیست');
+        const current = await statementAllocation(tx, unitId, source.id);
+        if (!current || current.outstandingRial <= 0n || current.outstandingRial.toString() !== input.expectedOutstandingRial) {
+          throw new ConflictException('مانده تغییر کرده است. صورت‌حساب را دوباره باز کنید.');
+        }
+      }
       const p = await tx.payment.create({
         data: { buildingId, unitId, amountRial: rialToString(amount), bankReference: ref, memo: input.memo?.trim() || 'گزارش واریز ساکن', makerId: userId, source: 'RESIDENT', paidOn, ...receipt },
         include: { unit: { select: { number: true } } },
       });
-      await this.audit.record(tx, { buildingId, actorId: userId, action: 'payment.report', targetType: 'Payment', targetId: p.id, payload: { unitId, amountRial: rialToString(amount), receipt: !!receipt } });
+      await this.audit.record(tx, { buildingId, actorId: userId, action: 'payment.report', targetType: 'Payment', targetId: p.id, payload: { unitId, ...(input.statementId ? { statementId: input.statementId, expectedOutstandingRial: input.expectedOutstandingRial } : {}), amountRial: rialToString(amount), receipt: !!receipt } });
       return p;
     });
     await this.inbox.toRoles(buildingId, { in: ['ACCOUNTANT'] }, {

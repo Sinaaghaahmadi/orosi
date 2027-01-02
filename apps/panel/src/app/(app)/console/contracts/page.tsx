@@ -32,7 +32,7 @@ function Contracts() {
   return (
     <>
       <TopBar title="قراردادها" back="/console" />
-      <main className="screen">
+      <main className="screen financeDesk">
         {error ? <ErrorNote message={error} /> : null}
         {manager ? <Link className="btn" href="/console/contracts/new">ثبت قرارداد، بیمه‌نامه یا پروانه</Link> : null}
         <p className="lbl" style={{ margin: 0 }}>اُرُسی تاریخ پایان را به یاد دارد: وقتی قراردادی به روزهای یادآوری‌اش برسد، و اگر تمدید نشده تمام شود، به مدیر و هیئت‌مدیره خبر می‌دهد.</p>

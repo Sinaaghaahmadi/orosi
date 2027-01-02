@@ -1,0 +1,1 @@
+ALTER TABLE "SiteLead" ADD COLUMN "plan" TEXT;

@@ -12,7 +12,7 @@ import {Atlas} from './Atlas';
 
 type Person={id:string;phone:string;contact:string;displayName:string|null;createdAt:string;lastSeenAt:string|null;memberships:{id:string;guardDuty:boolean;buildingId:string;role:string;unit:{id:string;number:string}|null}[]};
 type Building={facilities:{name:string}[];city:string|null;latitude:number|null;longitude:number|null;id:string;slug:string;name:string;createdAt:string;units:{id:string;number:string;floor:number;block:string|null;areaM2:string}[]};
-type Data={billState:Record<string,string>;sampleMap:boolean;asOf:number;requests:{id:string;number:number;unitId:string|null;title:string;body:string|null;requesterId:string;assigneeId:string|null;buildingId:string;createdAt:string;status:string;dueAt:string}[];pending:{id:string;unitId:string;makerId:string;bankReference:string;memo:string|null;source:string;paidOn:string|null;receiptMime:string|null;buildingId:string;createdAt:string;amountRial:string}[];invites:{id:string;unitId:string|null;displayName:string|null;phone:string;role:string;invitedById:string|null;expiresAt:string;buildingId:string;createdAt:string;usedAt:string|null}[];username:string;plans:Plan[];flows:{debitRial:string;creditRial:string;entry:{seq:number;memo:string;createdAt:string;buildingId:string}}[];people:Person[];buildings:Building[];balances:{id:string;fund:string;amount:string}[];activity:{buildingId:string;action:string;_count:number}[];events:{userId:string;region:string|null;createdAt:string}[];devices:number;ms:number;analytics:boolean;push:boolean};
+type Data={financeEnabled:boolean;billState:Record<string,string>;sampleMap:boolean;asOf:number;requests:{id:string;number:number;unitId:string|null;title:string;body:string|null;requesterId:string;assigneeId:string|null;buildingId:string;createdAt:string;status:string;dueAt:string}[];pending:{id:string;unitId:string;makerId:string;bankReference:string;memo:string|null;source:string;paidOn:string|null;receiptMime:string|null;buildingId:string;createdAt:string;amountRial:string}[];invites:{id:string;unitId:string|null;displayName:string|null;phone:string;role:string;invitedById:string|null;expiresAt:string;buildingId:string;createdAt:string;usedAt:string|null}[];username:string;plans:Plan[];flows:{debitRial:string;creditRial:string;entry:{seq:number;memo:string;createdAt:string;buildingId:string}}[];people:Person[];buildings:Building[];balances:{id:string;fund:string;amount:string}[];activity:{buildingId:string;action:string;_count:number}[];events:{userId:string;region:string|null;createdAt:string}[];devices:number;ms:number;analytics:boolean;push:boolean};
 const roles:Record<string,string>={OWNER:'مالک',TENANT:'مستأجر',PROXY:'وکیل',BOARD:'هیئت‌مدیره',MANAGER:'مدیر',ACCOUNTANT:'حسابدار',STAFF:'خدمات',ADMIN:'ادمین',LOBBY:'لابی',TECHNICIAN:'تکنسین'};
 const names='مرکزی|گیلان|مازندران|آذربایجان شرقی|آذربایجان غربی|کرمانشاه|خوزستان|فارس|کرمان|خراسان رضوی|اصفهان|سیستان و بلوچستان|کردستان|همدان|چهارمحال و بختیاری|لرستان|ایلام|کهگیلویه و بویراحمد|بوشهر|زنجان|سمنان|یزد|هرمزگان|تهران|اردبیل|قم|قزوین|گلستان|خراسان شمالی|خراسان جنوبی|البرز'.split('|');
 const fmt=(n:number|bigint)=>n.toLocaleString('fa-IR');
@@ -182,7 +182,7 @@ function BuildingDesk({b,d,refresh,now,initial}:{initial:string;b:Building;d:Dat
  <Heading title="صورت‌حساب‌ها" help="مبلغ اصلی صورتحساب با مانده فعلی واحد متفاوت است."/>
  {statements.filter(x=>x.unitId===u.id).map(x=><p key={x.dueDate+x.period.month}>{fmt(x.period.year)}/{fmt(x.period.month)} • {money(x.amountRial)} • {label(x.status)} • سررسید {date(x.dueDate)}</p>)}</details>)}
  {list.length>limit&&<button onClick={()=>more(limit+40)}>نمایش بیشتر</button>}</>}
- {view===1&&<><FinanceReview key={b.id} building={b.id} platform/><Heading title="وضعیت مالی" help="مانده بانک از دفتر کل محاسبه می‌شود. بدهی و اعتبار واحدها جداگانه جمع شده‌اند و با هم تهاتر نشده‌اند."/>
+ {view===1&&<>{d.financeEnabled&&<FinanceReview key={b.id} building={b.id} platform/>}<Heading title="وضعیت مالی" help="مانده بانک از دفتر کل محاسبه می‌شود. بدهی و اعتبار واحدها جداگانه جمع شده‌اند و با هم تهاتر نشده‌اند."/>
  <div className="tiles">{d.balances.filter(x=>x.id===b.id).map(x=><article className="card" key={x.fund}>{label(x.fund)}<strong>{money(x.amount)}</strong></article>)}
  {[true,false].map(flag=><button className="card" key={String(flag)} onClick={()=>{open(0);selectBalance(flag?'due':'credit')}}>{flag?'طلب از واحدها':'اعتبار واحدها'}<strong>{money(flag?sum(true):-sum(false))}</strong></button>)}</div>
  <div className="tools">{['پرداخت','هزینه','دفتر مالی','تأیید هزینه'].map(k=><button key={k} onClick={()=>{open(2);category(k)}}>{k}</button>)}</div>
@@ -652,7 +652,7 @@ export default function Desk(){
 }
 
 
-type Inbox = {total:number;rows:{verified:boolean;id:string;phone:string;name:string;area:string;units:number;createdAt:string}[]};
+type Inbox = {total:number;rows:{plan?:'price'|'hall'|'house'|null;verified:boolean;id:string;phone:string;name:string;area:string;units:number;createdAt:string}[]};
 function MenuGroup({title,children}:{title:string;children:React.ReactNode}){
  const [open,toggle]=useState(true);
  return <div className="navGroup"><button className="groupLabel" aria-expanded={open} onClick={()=>toggle(!open)}>{title}<span aria-hidden="true">{open?'−':'+'}</span></button>
@@ -678,6 +678,7 @@ function LeadInbox(){
     {data?.rows.slice(0,all?50:3).map(r=><article key={r.id} style={{paddingBlock:16,borderBottom:'1px solid #8886'}}>
       <strong>{r.name} · {fmt(r.units)} واحد</strong> {r.area}
       <p>{new Date(r.createdAt).toLocaleString('fa-IR')} · {r.id.slice(0,8).toUpperCase()}</p>
+      {r.plan && <p>طرح پیشنهادی کاربر · {({price:'پنجره',hall:'تالار',house:'عمارت'})[r.plan]}</p>}
       <span style={{color:r.verified?'#92eadc':'#ffda93'}}>{r.verified?'شماره تأییدشده':'نیازمند تأیید تلفنی'}</span>
       <a dir="ltr" href={'tel:'+r.phone}>{r.phone}</a>{' '}
       <button onClick={async()=>{

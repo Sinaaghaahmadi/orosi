@@ -122,7 +122,7 @@ function Payments() {
   return (
     <>
       <TopBar title="پرداخت‌ها" back="/console" />
-      <main className="screen">
+      <main className="screen financeDesk pairedDesk">
         {buildingId&&process.env.NEXT_PUBLIC_FINANCE_V2==='true'&&<Compare key={buildingId} building={buildingId}/>} 
         {error ? <ErrorNote message={error} /> : null}
         {ok ? <div className="banner ok" role="status">{ok}</div> : null}
@@ -159,55 +159,57 @@ function Payments() {
           <span className="lbl">{checker ? 'پرداختی که شما (حسابدار) ثبت می‌کنید مستقیم در دفتر می‌نشیند.' : 'پرداختی که مدیر ثبت می‌کند تا تأیید حسابدار در دفتر نمی‌نشیند. هیچ گره‌ای تنها نیست.'}</span>
         </Card>
 
-        <Card>
-          <span className="lbl cardh">در انتظار تأیید حسابدار</span>
-          <div className="list">
-            {pending === null ? <Skeleton h={56} n={2} /> : pending.length === 0 ? <Empty text="پرداختی در انتظار تأیید نیست." /> : pending.map((p) => {
-              const mine = p.maker.id === me?.id;
-              return (
-                <div key={p.id} style={{ display: 'grid', gap: 8 }}>
-                  <Row title={`واحد ${faDigits(p.unit.number)} · ${p.bankReference}`} sub={`${p.maker.displayName ?? 'مدیر'} · ${p.paidOn ? `واریز ${jalaliDate(p.paidOn)} · ` : ''}${jalaliDateTime(p.createdAt)}${p.memo ? ' · ' + p.memo : ''}`} trailing={<><Amount rial={p.amountRial} size="table" />{p.source === 'RESIDENT' ? <span className="chip">گزارش ساکن</span> : null}</>} />
-                  {p.hasReceipt ? <DocStrip items={[{ key: p.id, src: apiUrl(`/buildings/${buildingId}/dues/payments/${p.id}/receipt`), mime: 'image/jpeg', label: 'رسید واریز', sub: `واحد ${faDigits(p.unit.number)}` }]} /> : null}
-                  {checker && !mine ? (
-                    rejecting === p.id ? (
-                      <div className="form">
-                        <div className="field"><label htmlFor={`r-${p.id}`}>دلیل رد (دست‌کم ۱۰ کاراکتر)</label><input id={`r-${p.id}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثلاً: در صورت‌حساب بانک پیدا نشد." /></div>
-                        <div className="grid2"><button className="btn sec" type="button" onClick={() => { setRejecting(null); setReason(''); }}>انصراف</button><button className="btn crit" type="button" disabled={busy || reason.trim().length < 10} onClick={() => void decide(p, 'reject')}>ثبت رد</button></div>
-                      </div>
-                    ) : (
-                      <div className="grid2"><button className="btn crit" type="button" disabled={busy} onClick={() => setRejecting(p.id)}>رد</button><button className="btn" type="button" disabled={busy} onClick={() => void decide(p, 'confirm')}>تأیید و ثبت</button></div>
-                    )
-                  ) : checker && mine ? <span className="lbl">ثبت‌کننده‌ی این پرداخت شمایید؛ حسابدار دیگری باید تأیید کند.</span> : null}
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+        <div className="payment-lists">
+          <Card>
+            <span className="lbl cardh">در انتظار تأیید حسابدار</span>
+            <div className="list">
+              {pending === null ? <Skeleton h={56} n={2} /> : pending.length === 0 ? <Empty text="پرداختی در انتظار تأیید نیست." /> : pending.map((p) => {
+                const mine = p.maker.id === me?.id;
+                return (
+                  <div key={p.id} style={{ display: 'grid', gap: 8 }}>
+                    <Row title={`واحد ${faDigits(p.unit.number)} · ${p.bankReference}`} sub={`${p.maker.displayName ?? 'مدیر'} · ${p.paidOn ? `واریز ${jalaliDate(p.paidOn)} · ` : ''}${jalaliDateTime(p.createdAt)}${p.memo ? ' · ' + p.memo : ''}`} trailing={<><Amount rial={p.amountRial} size="table" />{p.source === 'RESIDENT' ? <span className="chip">گزارش ساکن</span> : null}</>} />
+                    {p.hasReceipt ? <DocStrip items={[{ key: p.id, src: apiUrl(`/buildings/${buildingId}/dues/payments/${p.id}/receipt`), mime: 'image/jpeg', label: 'رسید واریز', sub: `واحد ${faDigits(p.unit.number)}` }]} /> : null}
+                    {checker && !mine ? (
+                      rejecting === p.id ? (
+                        <div className="form">
+                          <div className="field"><label htmlFor={`r-${p.id}`}>دلیل رد (دست‌کم ۱۰ کاراکتر)</label><input id={`r-${p.id}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثلاً: در صورت‌حساب بانک پیدا نشد." /></div>
+                          <div className="grid2"><button className="btn sec" type="button" onClick={() => { setRejecting(null); setReason(''); }}>انصراف</button><button className="btn crit" type="button" disabled={busy || reason.trim().length < 10} onClick={() => void decide(p, 'reject')}>ثبت رد</button></div>
+                        </div>
+                      ) : (
+                        <div className="grid2"><button className="btn crit" type="button" disabled={busy} onClick={() => setRejecting(p.id)}>رد</button><button className="btn" type="button" disabled={busy} onClick={() => void decide(p, 'confirm')}>تأیید و ثبت</button></div>
+                      )
+                    ) : checker && mine ? <span className="lbl">ثبت‌کننده‌ی این پرداخت شمایید؛ حسابدار دیگری باید تأیید کند.</span> : null}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
 
-        <Card>
-          <span className="lbl cardh">واحدهای بدهکار</span>
-          {debtors && debtors.length ? <span className="lbl">{faDigits(debtors.length)} واحد · جمع مانده {toman(owedTotal.toString())} تومان</span> : null}
-          <div className="list">
-            {balanceError ? <p>مانده‌ها در دسترس نیستند.</p> : debtors === null ? <Skeleton h={48} n={2} /> : debtors.length === 0 ? <Empty text="هیچ واحدی بدهکار نیست." /> : debtors.map((d) => (
-              <Row key={d.unitId} title={`واحد ${faDigits(d.number)}`} sub={`${d.overdue ? `${faDigits(d.overdue)} صورت‌حساب سررسیدگذشته${d.overdueSince ? ` از ${jalaliDate(d.overdueSince)}` : ''}` : 'هنوز سررسید نشده'}${d.remindedAt ? ` · یادآوری ${jalaliDate(d.remindedAt)}` : !d.reachable ? ' · هنوز ساکنی در اُرُسی ندارد' : ''}`} trailing={<Amount rial={d.owedRial} size="table" />} />
-            ))}
-          </div>
-          {debtors && debtors.some((d) => d.overdue > 0) ? (
-            <>
-              <button className="btn sec" type="button" disabled={busy || remindable === 0} onClick={() => void remind()}>{remindable ? `یادآوری به ${faDigits(remindable)} واحد سررسیدگذشته` : 'یادآوری‌ها فرستاده شده'}</button>
-              <span className="lbl">یادآوری داخل اپ و پیامک به مالک و ساکن واحد می‌رسد. هر واحد هر سه روز یک بار.</span>
-            </>
-          ) : null}
-        </Card>
+          <Card>
+            <span className="lbl cardh">واحدهای بدهکار</span>
+            {debtors && debtors.length ? <span className="lbl">{faDigits(debtors.length)} واحد · جمع مانده {toman(owedTotal.toString())} تومان</span> : null}
+            <div className="list">
+              {balanceError ? <p>مانده‌ها در دسترس نیستند.</p> : debtors === null ? <Skeleton h={48} n={2} /> : debtors.length === 0 ? <Empty text="هیچ واحدی بدهکار نیست." /> : debtors.map((d) => (
+                <Row key={d.unitId} title={`واحد ${faDigits(d.number)}`} sub={`${d.overdue ? `${faDigits(d.overdue)} صورت‌حساب سررسیدگذشته${d.overdueSince ? ` از ${jalaliDate(d.overdueSince)}` : ''}` : 'هنوز سررسید نشده'}${d.remindedAt ? ` · یادآوری ${jalaliDate(d.remindedAt)}` : !d.reachable ? ' · هنوز ساکنی در اُرُسی ندارد' : ''}`} trailing={<Amount rial={d.owedRial} size="table" />} />
+              ))}
+            </div>
+            {debtors && debtors.some((d) => d.overdue > 0) ? (
+              <>
+                <button className="btn sec" type="button" disabled={busy || remindable === 0} onClick={() => void remind()}>{remindable ? `یادآوری به ${faDigits(remindable)} واحد سررسیدگذشته` : 'یادآوری‌ها فرستاده شده'}</button>
+                <span className="lbl">یادآوری داخل اپ و پیامک به مالک و ساکن واحد می‌رسد. هر واحد هر سه روز یک بار.</span>
+              </>
+            ) : null}
+          </Card>
 
-        <Card>
-          <span className="lbl cardh">پرداخت‌های اخیر</span>
-          <div className="list">
-            {recent === null ? <Skeleton h={56} n={2} /> : recent.length === 0 ? <Empty text="هنوز پرداختی ثبت نشده است." /> : recent.map((p) => (
-              <Row key={p.id} title={`واحد ${faDigits(p.unit.number)} · ${p.bankReference}`} sub={`${p.source === 'RESIDENT' ? 'گزارش ساکن · ' : ''}${jalaliDateTime(p.decidedAt ?? p.createdAt)}${p.reason ? ' · ' + p.reason : ''}`} trailing={<><Amount rial={p.amountRial} size="table" /><span className={`chip ${PAY_STATUS[p.status].tone}`}>{PAY_STATUS[p.status].label}</span></>} />
-            ))}
-          </div>
-        </Card>
+          <Card>
+            <span className="lbl cardh">پرداخت‌های اخیر</span>
+            <div className="list">
+              {recent === null ? <Skeleton h={56} n={2} /> : recent.length === 0 ? <Empty text="هنوز پرداختی ثبت نشده است." /> : recent.map((p) => (
+                <Row key={p.id} title={`واحد ${faDigits(p.unit.number)} · ${p.bankReference}`} sub={`${p.source === 'RESIDENT' ? 'گزارش ساکن · ' : ''}${jalaliDateTime(p.decidedAt ?? p.createdAt)}${p.reason ? ' · ' + p.reason : ''}`} trailing={<><Amount rial={p.amountRial} size="table" /><span className={`chip ${PAY_STATUS[p.status].tone}`}>{PAY_STATUS[p.status].label}</span></>} />
+              ))}
+            </div>
+          </Card>
+        </div>
       </main>
     </>
   );

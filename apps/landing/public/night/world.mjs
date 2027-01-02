@@ -12,9 +12,9 @@ window.atmosphere=()=>{
  }
  function render(now){
  if(!canvas.isConnected)return
- raf=requestAnimationFrame(render)
- if(now-last<33)return
  const stop=document.body.classList.contains('stop')
+ if(!stop)raf=requestAnimationFrame(render)
+ if(!stop&&now-last<33)return
  if(!stop)clock+=Math.min(.04,(now-last)/1000)
  last=now
  const t=clock

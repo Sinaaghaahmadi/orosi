@@ -1,20 +1,9 @@
-/**
- * Plan prices, in tomans per unit per month. The only place the numbers live:
- * change them here and the page, the calculator and both languages follow.
- */
-export const PLAN_RATES = [15_000, 25_000, 35_000] as const;
+import pricing from '../public/night/pricing.js';
 
-/** Payment terms: months paid at once and the discount, in percent, that buys. */
-export const TERMS = [
-  { months: 3, off: 0 },
-  { months: 6, off: 5 },
-  { months: 12, off: 10 },
-] as const;
-
-export const UNITS = { min: 2, max: 2000, initial: 24 } as const;
-
-/** Free months before any payment. */
-export const FREE_MONTHS = 2;
+export const PLAN_RATES = pricing.rates;
+export const TERMS = pricing.terms;
+export const UNITS = pricing.units;
+export const FREE_MONTHS = pricing.freeMonths;
 
 export type Quote = { perUnit: number; monthly: number; upfront: number };
 

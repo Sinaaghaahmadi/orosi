@@ -37,7 +37,7 @@ export class AuthService {
   }
 
   /** Accounts exist only through an invite (I-06): an unknown phone cannot request a code. */
-  async requestOtp(rawPhone: string, ip?: string): Promise<{ sent: true; ttlSeconds: number; demo: boolean }> {
+  async requestOtp(rawPhone: string, ip?: string): Promise<{ sent: true; retryAfterSeconds: number; ttlSeconds: number; demo: boolean }> {
     const phone = this.normalizePhone(rawPhone);
     // checked before the phone lookup, so the limit also slows down probing which phones are registered
     if (ip) {
@@ -80,7 +80,7 @@ export class AuthService {
         throw error;
       }
     }
-    return { sent: true, demo: fixed, ttlSeconds: OTP_TTL_MS / 1000 };
+    return { sent: true, demo: fixed, retryAfterSeconds: OTP_MIN_INTERVAL_MS / 1000, ttlSeconds: OTP_TTL_MS / 1000 };
   }
 
   async verifyOtp(rawPhone: string, code: string, region?: string): Promise<{ token: string; user: SessionUser }> {

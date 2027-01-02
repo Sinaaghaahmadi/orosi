@@ -54,7 +54,7 @@ export function Nav({ c, locale }: { c: SiteCopy['nav']; locale: string }) {
         ))}
       </nav>
       <div className="tools">
-        <Link href="/" locale={locale === 'fa' ? 'en' : 'fa'} lang={locale === 'fa' ? 'en' : 'fa'}>
+        <Link href={`/?classic=1#${on || "window"}`} locale={locale === 'fa' ? 'en' : 'fa'} lang={locale === 'fa' ? 'en' : 'fa'}>
           {c.other}
         </Link>
         {/* the panel is a separate app (another zone) at /app: a full page load, not client navigation */}

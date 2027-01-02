@@ -14,7 +14,7 @@ function label(item:Change,s:string){return item.kind==='ROLE'?ROLE_FA[s]:item.k
 export function FontSize(){
  const [size,set]=useState('100');
  useEffect(()=>{const current=document.documentElement.style.fontSize.replace('%','');if(current)queueMicrotask(()=>set(current))},[]);
- return <section className="card"><b>اندازهٔ نوشته‌ها</b><div className="sizeRow">
+ return <section className="card"><b>اندازهٔ نوشته‌ها</b><div className="sizeRow" role="group" aria-label="اندازهٔ نوشته‌ها">
  {['100','112','125','140'].map((n,i)=><button type="button" key={n} aria-pressed={size===n} onClick={()=>{
   set(n);document.documentElement.style.fontSize=n+'%';
   try{localStorage.setItem('orosi-size',n)}catch{/* private browsing */}
